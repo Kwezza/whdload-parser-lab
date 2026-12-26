@@ -17,6 +17,10 @@
 #define FILTERING_TLV_SELECT_H
 
 #include "platform.h"
+#if WHDTLV_ENABLE_SELECTION_TRACE
+#include "whdtlv/filtering/tlv_select_trace.h"
+#endif
+
 #include "whdtlv/filtering/tlv_variant.h"
 #include "whdtlv/filtering/tlv_group.h"
 #include "whdtlv/filtering/profile_binder.h"
