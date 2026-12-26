@@ -244,8 +244,9 @@ allocation on ordinary open. The reader-only executable deliberately links no
 importer, XML, CSV, job or GUI object.
 
 All five current DATs produce deterministic bytes in host release/profile/debug
-and exact independent round trips. Games v1 is 337,972 bytes because complete
-typed facts are retained in extensions; the provisional 160–190 KiB model is
-not a licence to discard information. Faster-Amiga execution remains separate
-evidence from original-68000 cross-compilation and from an untested 2 MB
-minimum-machine run.
+and exact independent round trips. Games v1 is 389,260 bytes because reviewed
+display spellings, complete typed facts and their transitive definition
+meanings are retained. The provisional 160–190 KiB model is not a licence to
+discard self-contained facts. Faster-Amiga execution remains separate evidence
+from original-68000 cross-compilation and from an untested 2 MB minimum-machine
+run.

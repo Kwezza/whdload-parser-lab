@@ -62,7 +62,7 @@ CATALOGUE_READ := $(BUILD)/catalogue_read$(EXT)
 .PHONY: all test amiga-test benchmark verify regression source-check parser-test parser-audit catalogue-test
 all: $(APP)
 
-$(BUILD)/%.o: %.c $(wildcard include/*.h) Makefile
+$(BUILD)/%.o: %.c $(wildcard include/*.h) $(wildcard src/parser/internal.h) Makefile
 	@$(PYTHON) -c "from pathlib import Path; Path('$(@D)').mkdir(parents=True, exist_ok=True)"
 	$(CC) $(CFLAGS) -c $< -o $@
 
@@ -81,7 +81,7 @@ $(PARSER_AUDIT): $(PARSER) $(BUILD)/src/core/log.o $(BUILD)/src/core/job.o $(CLI
 $(PARSER_TEST): $(PARSER) $(BUILD)/src/core/log.o $(BUILD)/src/core/job.o $(BUILD)/tests/parser_test.o
 	$(CC) $(LDFLAGS) $^ -o $@
 
-$(CATALOGUE_BUILD): $(CATALOGUE_BUILDER) $(BUILD)/src/cli/catalogue_build.o
+$(CATALOGUE_BUILD): $(CATALOGUE_BUILDER) $(CLIENT) $(BUILD)/src/cli/catalogue_build.o
 	$(CC) $(LDFLAGS) $^ -o $@
 
 $(CATALOGUE_TEST): $(CATALOGUE_BUILDER) $(BUILD)/tests/catalogue_test.o
@@ -113,6 +113,9 @@ test: $(TEST) $(JOB_TEST) $(APP) $(PARSER_TEST) $(PARSER_AUDIT) $(CATALOGUE_TEST
 	$(PYTHON) tools/verify.py run-tests $(TEST) $(MODE)
 	$(PYTHON) tools/verify.py run-jobs $(JOB_TEST) $(APP)
 	$(PYTHON) tools/parser_verify.py $(PARSER_TEST) $(PARSER_AUDIT) $(MODE)
+	$(PYTHON) tools/catalogue_verify.py $(MODE)
+catalogue-test: $(CATALOGUE_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_READ) $(PARSER_AUDIT)
+	$(PYTHON) tools/catalogue_verify.py $(MODE)
 benchmark: $(BENCH) $(DIRECT)
 	$(PYTHON) tools/verify.py benchmark $(BENCH) $(DIRECT)
 else

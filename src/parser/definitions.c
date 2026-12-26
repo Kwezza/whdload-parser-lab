@@ -114,9 +114,13 @@ int whdf_reserve(void **data, size_t *cap, size_t need, size_t element, size_t l
 size_t whdf_store(WHDF_Definitions *d, const char *s)
 {
     size_t n = strlen(s) + 1, off = d->used;
-    if (n > 262144UL - d->used ||
-        !whdf_reserve((void **)&d->arena, &d->arena_capacity, d->used + n, 1, 262144UL))
+    if (n > 262144UL - d->used)
         return WHDF_NO_OFFSET;
+    if (!whdf_reserve((void **)&d->arena, &d->arena_capacity,
+                      d->used + n, 1, 262144UL)) {
+        d->memory_failure = 1;
+        return WHDF_NO_OFFSET;
+    }
     memcpy(d->arena + d->used, s, n);
     d->used += n;
     return off;
@@ -236,8 +240,11 @@ int whdf_defs_value(WHDF_Definitions *d, WHDF_Field f, unsigned int id, const ch
     if (!d || f < 0 || f >= WHDF_FIELD_COUNT || !id || id > 65535 || qualifier > 65535 || !token ||
         !*token || !description || strength < WHDF_UNKNOWN || strength > WHDF_REQUIRED)
         return 0;
-    if (!whdf_reserve((void **)&d->values, &d->value_capacity, d->value_count + 1, sizeof v, 2048))
+    if (!whdf_reserve((void **)&d->values, &d->value_capacity,
+                      d->value_count + 1, sizeof v, 2048)) {
+        d->memory_failure = 1;
         return 0;
+    }
     old = d->used;
     memset(&v, 0, sizeof v);
     v.field = f;
@@ -286,8 +293,11 @@ int whdf_defs_rule(WHDF_Definitions *d, unsigned long id, unsigned long scope,
         f >= WHDF_FIELD_COUNT || !value || value > 65535 || qualifier > 65535 || !token ||
         !(words = whdf_words(token)))
         return 0;
-    if (!whdf_reserve((void **)&d->rules, &d->rule_capacity, d->rule_count + 1, sizeof r, 4096))
+    if (!whdf_reserve((void **)&d->rules, &d->rule_capacity,
+                      d->rule_count + 1, sizeof r, 4096)) {
+        d->memory_failure = 1;
         return 0;
+    }
     old = d->used;
     memset(&r, 0, sizeof r);
     r.id = id;
@@ -330,8 +340,10 @@ int whdf_defs_ignore(WHDF_Definitions *d, unsigned int pack, const char *token, 
         !(r.words = whdf_words(token)))
         return 0;
     if (!whdf_reserve((void **)&d->ignores, &d->ignore_capacity, d->ignore_count + 1, sizeof r,
-                      1024))
+                      1024)) {
+        d->memory_failure = 1;
         return 0;
+    }
     old = d->used;
     r.pack = pack;
     r.token = whdf_store(d, token);
@@ -354,8 +366,10 @@ int whdf_defs_override(WHDF_Definitions *d, unsigned int pack, const char *key, 
         to > 65535 || from == to || !archive || !reason || !*reason || !source || !*source)
         return 0;
     if (!whdf_reserve((void **)&d->overrides, &d->override_capacity, d->override_count + 1,
-                      sizeof r, 1024))
+                      sizeof r, 1024)) {
+        d->memory_failure = 1;
         return 0;
+    }
     old = d->used;
     r.pack = pack;
     r.from = from;
@@ -729,6 +743,8 @@ static int load_file(WHDF_Definitions *d, const char *directory, const char *nam
             ok = *s[0] && *s[1] &&
                  whdf_reserve((void **)&d->titles, &d->title_capacity, d->title_count + 1, sizeof t,
                               1024);
+            if (!ok && *s[0] && *s[1])
+                d->memory_failure = 1;
             if (ok)
             {
                 t.key = whdf_store(d, s[0]);
@@ -769,7 +785,9 @@ static int load_file(WHDF_Definitions *d, const char *directory, const char *nam
         }
     }
     if (rc < 0 || !ok)
-        whdf_error(error, WHDF_PARSE_DEFINITION, path, csv->row_line,
+        whdf_error(error, d->memory_failure ? WHDF_PARSE_MEMORY :
+                          WHDF_PARSE_DEFINITION, path, csv->row_line,
+                   d->memory_failure ? "Definition allocation failed" :
                    csv->error ? csv->error : "Invalid schema, field, value or resource limit");
     if (fclose(file) != 0)
     {

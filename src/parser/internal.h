@@ -66,6 +66,7 @@ struct WHDF_Definitions
     unsigned int max_words;
     unsigned long review_count;
     int buckets[256];
+    int memory_failure;
 };
 int whdf_ascii(int c);
 int whdf_equal(const char *a, const char *b);

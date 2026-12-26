@@ -28,18 +28,22 @@ name, size and CRC semantics:
 
 | Pack | Archives | Titles | Prefixes | Catalogue bytes |
 |---|---:|---:|---:|---:|
-| Games | 3,973 | 2,904 | 269 | 337,972 |
-| Demos | 904 | 797 | 174 | 87,132 |
-| Magazines | 104 | 103 | 18 | 9,828 |
-| GamesBeta | 128 | 107 | 77 | 11,544 |
-| DemosBeta | 12 | 11 | 11 | 1,552 |
+| Games | 3,973 | 2,904 | 269 | 389,260 |
+| Demos | 904 | 797 | 174 | 99,620 |
+| Magazines | 104 | 103 | 18 | 11,540 |
+| GamesBeta | 128 | 107 | 77 | 13,368 |
+| DemosBeta | 12 | 11 | 11 | 1,740 |
 
-Host release/profile/debug checks include canonical byte decoding, corruption
-and truncated inputs, source removal after resident load, reader-only linking,
-job cancellation, allocation-failure load sweeps and T31's missing/header-only
-ignore byte equivalence. Real FILE-adapter faults cover partial reads, failed
-writes, flush, close and rename while proving the previous valid catalogue
-survives. Original-68000 catalogue binaries cross-compile.
+Host release/profile/debug checks now decode exact deterministic ordering,
+raw-key grouping, display data, language/platform/facts and the complete embedded
+definition use-set. Repaired-integrity mutations cover prefix membership,
+embedded NUL, fact domains, definition references, archive lengths and count
+overflow. T31 verifies missing/header-only ignore byte equivalence. A resumable
+build job tests external UI cancellation and chunked compose/verify work; FILE
+adapter faults cover partial reads, failed writes/flush/close and staged rename
+rollback. Debug tests sweep reader/build allocations, persistent exhaustion and
+zero budgets and assert NULL/old-state cleanup exactly. Original-68000 binaries
+cross-compile.
 
 The faster registered `Amiga` target (68040, no FPU, AmigaOS 3.2, about 2 MB
 Chip plus 128 MB Fast) ran the final release catalogue suite from an isolated
@@ -51,6 +55,15 @@ zero failures with cancellation and tracked-allocation checks. The Games MCP
 run exceeded the tool's request timeout but completed and was separately
 verified; no native timing claim is made. This is 68040 evidence, not stock
 68000/2 MB acceptance.
+
+The review-hardening build was rerun on that 68040 after the complete fix set.
+Release `catalogue_test` returned zero failures for all five packs; returned
+catalogues are byte-identical to the host release images. Profile and debug
+`DemosBeta` regressions also returned zero failures. A complete Games release
+test run (including sync/job/corruption/I/O/recovery checks, not a single pure
+build timing) completed between 19:29:29 and 19:29:41 on the Amiga clock (about
+12 seconds at one-second timestamp resolution). This is evidence for the
+68040/expanded-RAM target only, not a 7 MHz 68000 timing claim.
 
 Run `make parser-test`, `make parser-audit` and `make verify`. The full verifier
 passed after the native optional-ignore portability fix. All three modes

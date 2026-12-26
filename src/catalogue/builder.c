@@ -42,8 +42,8 @@ typedef struct VersionEntry {
 typedef struct Builder {
     WHDF_Definitions *definitions;
     WHDF_Parser *parser;
-    FILE *dat, *titles, *variants, *archives, *extensions, *prefix;
-    char scratch[8][512];
+    FILE *dat, *titles, *variants, *archives, *extensions, *prefix, *aliases;
+    char scratch[9][512];
     Range range;
     VersionEntry *versions;
     unsigned int version_count, pack, pack_id;
@@ -51,6 +51,9 @@ typedef struct Builder {
     unsigned long extension_count;
     unsigned long expected_archives;
     unsigned long source_crc;
+    unsigned long write_source_crc;
+    unsigned long source_length;
+    unsigned long dat_revision_id;
     WHDF_Job *job;
 } Builder;
 
@@ -107,14 +110,48 @@ static void build_progress(Builder *builder, unsigned long phase,
     progress.completed = completed;
     progress.total = total;
     progress.total_known = total != 0;
-    progress.counts.processed = completed;
-    progress.counts.accepted = completed;
+    progress.counts.processed =
+        phase == 2 ?
+            (builder->expected_archives <= 0xffffffffUL - completed ?
+             builder->expected_archives + completed : 0xffffffffUL) :
+            completed;
+    progress.counts.accepted = progress.counts.processed;
     whdf_job_progress(builder->job, &progress, item, "processing catalogue");
 }
 
 static unsigned long text_crc(const char *text)
 {
     return whdf_catalogue_crc32((const unsigned char *)text, text ? strlen(text) : 0);
+}
+
+static unsigned long crc_update(unsigned long crc, const unsigned char *bytes,
+                                size_t length)
+{
+    size_t i;
+    unsigned int bit;
+    for (i = 0; i < length; ++i) {
+        crc ^= bytes[i];
+        for (bit = 0; bit < 8; ++bit)
+            crc = (crc >> 1) ^ ((0UL - (crc & 1UL)) & 0xedb88320UL);
+    }
+    return crc;
+}
+
+static int compatible_header(const char *label, const char *name)
+{
+    static const char *const expected[] = {
+        "Commodore Amiga - WHDLoad - Games",
+        "Commodore Amiga - WHDLoad - Demos",
+        "Commodore Amiga - WHDLoad - Magazines",
+        "Commodore Amiga - WHDLoad - Games - Beta & Unofficial",
+        "Commodore Amiga - WHDLoad - Demos - Beta & Unofficial"
+    };
+    static const char prefix[] = "Commodore Amiga - WHDLoad - ";
+    unsigned int initial = whdf_pack_id(label);
+    if (initial)
+        return strcmp(name, expected[initial - 1]) == 0;
+    return strncmp(name, prefix, sizeof(prefix) - 1) == 0 &&
+           strcmp(name + sizeof(prefix) - 1, label) == 0;
 }
 
 static int build_item(Builder *builder, const WHDF_DatArchive *archive,
@@ -153,7 +190,7 @@ static int range_append(Range *range, const BuildItem *item)
             return 0;
         next = (BuildItem *)whdf_realloc(range->items, capacity * sizeof(*next));
         if (!next)
-            return 0;
+            return -1;
         range->items = next;
         range->capacity = capacity;
     }
@@ -293,7 +330,7 @@ static int write_archive(Builder *builder, const BuildItem *item,
     unsigned long position = file_position(builder->archives);
     unsigned int version = version_index(builder, item->version);
     unsigned int extension, language = item->language_mask;
-    unsigned int hardware = 0, i;
+    unsigned int hardware = 0;
     unsigned char variant[WHDF_CAT_VARIANT_STRIDE];
 
     if (item->crc_present)
@@ -308,13 +345,8 @@ static int write_archive(Builder *builder, const BuildItem *item,
     encoded_length = encode_suffix(suffix, encoded, sizeof(encoded));
     if (encoded_length == 0 && suffix[0] != 0)
         return 0;
-    for (i = 0; i < item->fact_count; ++i) {
-        if (item->facts[i].field == WHDF_CHIPSET &&
-            item->facts[i].id < 16)
-            hardware |= 1u << item->facts[i].id;
-        if (item->facts[i].field == WHDF_CPU && item->facts[i].id < 16)
-            hardware |= 1u << item->facts[i].id;
-    }
+    /* Typed facts remain in the extension. No overlapping chipset/CPU bits are
+     * assigned in this reserved v1 field. */
     if (!write_extension(builder, item, &extension))
         return 0;
     whdf_put_be32(header, item->size);
@@ -384,6 +416,30 @@ static int flush_range(Builder *builder)
                 return 0;
             ++i;
         }
+        {
+            char display[WHDF_NAME_CAP];
+            unsigned char alias[6];
+            size_t display_length, original_length;
+            if (!whdf_display_title(builder->definitions, key, display,
+                                    sizeof(display)))
+                return 0;
+            display_length = original_length = strlen(display);
+            if (strcmp(display, key) != 0) {
+                unsigned char zero = 0;
+                if (display_length > 65535)
+                    return 0;
+                whdf_put_be32(alias, builder->title_count);
+                whdf_put_be16(alias + 4, (unsigned int)display_length);
+                if (!write_exact(builder->aliases, alias, sizeof(alias)) ||
+                    !write_exact(builder->aliases, display, display_length))
+                    return 0;
+                while ((original_length + 6UL) & 3UL) {
+                    if (!write_exact(builder->aliases, &zero, 1))
+                        return 0;
+                    ++original_length;
+                }
+            }
+        }
         ++builder->title_count;
     }
     builder->range.count = 0;
@@ -400,7 +456,8 @@ static WHDF_CatalogueCode collect_pass(Builder *builder, const char *dat_path,
     FILE *input = fopen(dat_path, "rb");
     unsigned int previous = 0;
     BuildItem item;
-    int result;
+    int result, checked = 0;
+    unsigned char encoded[10];
 
     if (!input)
         return WHDF_CAT_IO;
@@ -414,12 +471,42 @@ static WHDF_CatalogueCode collect_pass(Builder *builder, const char *dat_path,
             result = -1;
             break;
         }
+        if (!checked) {
+            checked = 1;
+            if (!compatible_header(whdf_defs_pack_name(builder->definitions,
+                                                       builder->pack),
+                                   whdf_dat_name(reader))) {
+                whdf_dat_destroy(reader);
+                fclose(input);
+                return WHDF_CAT_FORMAT;
+            }
+            if (!write_sections) {
+                const char *revision = whdf_dat_revision(reader);
+                builder->dat_revision_id = text_crc(revision);
+                builder->source_crc =
+                    crc_update(builder->source_crc,
+                               (const unsigned char *)revision,
+                               strlen(revision));
+            } else if (builder->dat_revision_id !=
+                       text_crc(whdf_dat_revision(reader))) {
+                whdf_dat_destroy(reader);
+                fclose(input);
+                return WHDF_CAT_FORMAT;
+            }
+            if (write_sections)
+                builder->write_source_crc =
+                    crc_update(0xffffffffUL,
+                               (const unsigned char *)whdf_dat_revision(reader),
+                               strlen(whdf_dat_revision(reader)));
+        }
         if (!whdf_parse(builder->parser, builder->pack, archive.name, &parsed,
                         &error)) {
             whdf_dat_destroy(reader);
             fclose(input);
             return error.code == WHDF_PARSE_CANCELLED ?
-                WHDF_CAT_CANCELLED : WHDF_CAT_FORMAT;
+                WHDF_CAT_CANCELLED :
+                error.code == WHDF_PARSE_MEMORY ?
+                WHDF_CAT_MEMORY : WHDF_CAT_FORMAT;
         }
         if (!build_item(builder, &archive, parsed, &item)) {
             whdf_dat_destroy(reader);
@@ -435,7 +522,17 @@ static WHDF_CatalogueCode collect_pass(Builder *builder, const char *dat_path,
             }
             previous = current;
             ++builder->archive_count;
-            builder->source_crc ^= text_crc(archive.name);
+            whdf_put_be32(encoded, archive.size);
+            whdf_put_be32(encoded + 4, archive.crc32);
+            encoded[8] = (unsigned char)archive.crc_present;
+            encoded[9] = (unsigned char)archive.crc_valid;
+            builder->source_crc =
+                crc_update(builder->source_crc,
+                           (const unsigned char *)archive.name,
+                           strlen(archive.name) + 1);
+            builder->source_crc =
+                crc_update(builder->source_crc, encoded, sizeof(encoded));
+            builder->source_length += strlen(archive.name) + 1 + sizeof(encoded);
             build_progress(builder, 1, builder->archive_count, 0, archive.name);
         } else {
             unsigned int current = folded_prefix(parsed->key);
@@ -444,14 +541,51 @@ static WHDF_CatalogueCode collect_pass(Builder *builder, const char *dat_path,
                 result = -1;
             if (result < 0)
                 break;
+            {
+                unsigned char encoded[10];
+                whdf_put_be32(encoded, archive.size);
+                whdf_put_be32(encoded + 4, archive.crc32);
+                encoded[8] = (unsigned char)archive.crc_present;
+                encoded[9] = (unsigned char)archive.crc_valid;
+                builder->write_source_crc =
+                    crc_update(builder->write_source_crc,
+                               (const unsigned char *)archive.name,
+                               strlen(archive.name) + 1);
+                builder->write_source_crc =
+                    crc_update(builder->write_source_crc, encoded,
+                               sizeof(encoded));
+            }
             builder->range.prefix = current;
-            if (!range_append(&builder->range, &item)) {
-                result = -1;
-                break;
+            {
+                int append = range_append(&builder->range, &item);
+                if (append <= 0) {
+                    result = append < 0 ? -2 : -1;
+                    break;
+                }
             }
             build_progress(builder, 2, builder->archive_count,
                           builder->expected_archives, archive.name);
         }
+    }
+    if (result == 0 && !checked) {
+        if (!compatible_header(whdf_defs_pack_name(builder->definitions,
+                                                   builder->pack),
+                               whdf_dat_name(reader))) {
+            whdf_dat_destroy(reader);
+            fclose(input);
+            return WHDF_CAT_FORMAT;
+        }
+        builder->dat_revision_id = text_crc(whdf_dat_revision(reader));
+        if (!write_sections)
+            builder->source_crc =
+                crc_update(builder->source_crc,
+                           (const unsigned char *)whdf_dat_revision(reader),
+                           strlen(whdf_dat_revision(reader)));
+        else
+            builder->write_source_crc =
+                crc_update(0xffffffffUL,
+                           (const unsigned char *)whdf_dat_revision(reader),
+                           strlen(whdf_dat_revision(reader)));
     }
     if (result == 0 && write_sections && !flush_range(builder))
         result = -1;
@@ -460,6 +594,12 @@ static WHDF_CatalogueCode collect_pass(Builder *builder, const char *dat_path,
         return WHDF_CAT_IO;
     if (result == -1 && build_cancelled(builder))
         return WHDF_CAT_CANCELLED;
+    if (result == -2)
+        return WHDF_CAT_MEMORY;
+    if (result == 0 && write_sections &&
+        (builder->write_source_crc ^ 0xffffffffUL) !=
+            (builder->source_crc ^ 0xffffffffUL))
+        return WHDF_CAT_FORMAT;
     return result == 0 ? WHDF_CAT_OK : WHDF_CAT_FORMAT;
 }
 
@@ -532,12 +672,53 @@ static int write_dictionaries(FILE *out, Builder *builder)
     return 1;
 }
 
+static int definition_add(FILE *out, Builder *builder,
+                          unsigned int fields[2048],
+                          unsigned int ids[2048], unsigned int *count,
+                          unsigned int field, unsigned int id)
+{
+    unsigned char header[8], padding = 0;
+    const char *description = "", *base = "";
+    size_t description_length, base_length, size;
+    unsigned int i;
+    if (id == 0)
+        return 1;
+    for (i = 0; i < *count; ++i)
+        if (fields[i] == field && ids[i] == id)
+            return 1;
+    if (*count == 2048 || field >= WHDF_FIELD_COUNT)
+        return 0;
+    description = whdf_defs_text(builder->definitions, (WHDF_Field)field, id);
+    if (field == WHDF_PLATFORM)
+        base = whdf_defs_base(builder->definitions, id);
+    if (description[0] == 0 && base[0] == 0)
+        return 0;
+    fields[*count] = field;
+    ids[(*count)++] = id;
+    description_length = strlen(description);
+    base_length = strlen(base);
+    if (description_length > 65535 || base_length > 65535)
+        return 0;
+    header[0] = (unsigned char)field;
+    header[1] = (unsigned char)(field == WHDF_PLATFORM &&
+                               whdf_defs_arcade(builder->definitions, id));
+    whdf_put_be16(header + 2, id);
+    whdf_put_be16(header + 4, (unsigned int)description_length);
+    whdf_put_be16(header + 6, (unsigned int)base_length);
+    if (!write_exact(out, header, sizeof(header)) ||
+        !write_exact(out, description, description_length) ||
+        !write_exact(out, base, base_length))
+        return 0;
+    size = sizeof(header) + description_length + base_length;
+    return (size & 1UL) == 0 || write_exact(out, &padding, 1);
+}
+
 static int write_definitions(FILE *out, Builder *builder)
 {
-    unsigned char count_bytes[2], header[8], padding = 0;
+    unsigned char count_bytes[2], padding = 0;
     unsigned int fields[2048], ids[2048], count = 0;
     unsigned char block_header[6], fact[13];
-    unsigned long i, j, size;
+    unsigned long i, size;
     if (fseek(builder->extensions, 0, SEEK_SET) != 0)
         return 0;
     /* Reserve count space; definitions are de-duplicated in stable first use. */
@@ -546,47 +727,23 @@ static int write_definitions(FILE *out, Builder *builder)
     while (fread(block_header, 1, sizeof(block_header), builder->extensions) ==
            sizeof(block_header)) {
         unsigned int facts = whdf_be16(block_header);
+        if (!definition_add(out, builder, fields, ids, &count,
+                            WHDF_PLATFORM, whdf_be16(block_header + 2)) ||
+            !definition_add(out, builder, fields, ids, &count,
+                            WHDF_PLATFORM, whdf_be16(block_header + 4)))
+            return 0;
         for (i = 0; i < facts; ++i) {
-            const char *description, *base = "";
             unsigned int field, id;
-            size_t description_length, base_length;
             if (fread(fact, 1, sizeof(fact), builder->extensions) != sizeof(fact))
                 return 0;
             field = fact[0];
             id = whdf_be16(fact + 1);
-            for (j = 0; j < count; ++j)
-                if (fields[j] == field && ids[j] == id)
-                    break;
-            if (j != count)
-                continue;
-            if (count == 2048)
-                return 0;
-            description = whdf_defs_text(builder->definitions,
-                                         (WHDF_Field)field, id);
-            if (field == WHDF_PLATFORM)
-                base = whdf_defs_base(builder->definitions, id);
-            if (id == 0 || (description[0] == 0 && base[0] == 0))
-                continue;
-            fields[count] = field;
-            ids[count++] = id;
-            description_length = strlen(description);
-            base_length = strlen(base);
-            if (description_length > 65535 || base_length > 65535)
-                return 0;
-            header[0] = (unsigned char)field;
-            header[1] = (unsigned char)(field == WHDF_PLATFORM &&
-                                       whdf_defs_arcade(builder->definitions, id));
-            whdf_put_be16(header + 2, id);
-            whdf_put_be16(header + 4, (unsigned int)description_length);
-            whdf_put_be16(header + 6, (unsigned int)base_length);
-            if (!write_exact(out, header, sizeof(header)) ||
-                !write_exact(out, description, description_length) ||
-                !write_exact(out, base, base_length))
-                return 0;
-            size = sizeof(header) + description_length + base_length;
-            if ((size & 1UL) && !write_exact(out, &padding, 1))
+            if (!definition_add(out, builder, fields, ids, &count, field, id) ||
+                !definition_add(out, builder, fields, ids, &count, field,
+                                whdf_be16(fact + 3)))
                 return 0;
         }
+
         size = 6UL + facts * 13UL;
         if ((size & 1UL) &&
             fread(&padding, 1, 1, builder->extensions) != 1)
@@ -596,6 +753,36 @@ static int write_definitions(FILE *out, Builder *builder)
         return 0;
     whdf_put_be16(count_bytes, count);
     return write_exact(out, count_bytes, sizeof(count_bytes));
+}
+
+static unsigned long stream_crc(FILE *file, int *ok)
+{
+    unsigned char buffer[4096];
+    unsigned long crc = 0xffffffffUL;
+    size_t count;
+    long position = ftell(file);
+    if (position < 0 || fseek(file, 0, SEEK_SET) != 0) {
+        *ok = 0;
+        return 0;
+    }
+
+    while ((count = fread(buffer, 1, sizeof(buffer), file)) != 0)
+        crc = crc_update(crc, buffer, count);
+    if (ferror(file) || fseek(file, position, SEEK_SET) != 0) {
+        *ok = 0;
+        return 0;
+    }
+    return crc ^ 0xffffffffUL;
+}
+
+static unsigned long release_identity(const Builder *builder)
+{
+    const char *pack =
+        whdf_defs_pack_name(builder->definitions, builder->pack);
+    return crc_update(
+        crc_update(builder->dat_revision_id,
+                   (const unsigned char *)pack, strlen(pack)),
+        (const unsigned char *)"\0", 1);
 }
 
 static WHDF_CatalogueCode compose(Builder *builder, const char *candidate)
@@ -614,10 +801,10 @@ static WHDF_CatalogueCode compose(Builder *builder, const char *candidate)
     if (!out || !write_exact(out, header, sizeof(header)))
         goto io_error;
     fflush(builder->titles); fflush(builder->variants); fflush(builder->archives);
-    fflush(builder->extensions); fflush(builder->prefix);
+    fflush(builder->extensions); fflush(builder->prefix); fflush(builder->aliases);
 
     /* Convert six-byte temporary entries into the split v1 key/range arrays. */
-    prefix_range = open_scratch(builder->scratch[5], sizeof(builder->scratch[5]),
+    prefix_range = open_scratch(builder->scratch[6], sizeof(builder->scratch[6]),
                                 candidate, "prefix");
     if (!prefix_range)
         goto io_error;
@@ -655,18 +842,25 @@ static WHDF_CatalogueCode compose(Builder *builder, const char *candidate)
         !append_file(out, builder->titles, offsets + 1, lengths + 1) ||
         !pad_file(out))
         goto io_error;
-    offsets[2] = file_position(out); lengths[2] = 0;
-    if (!append_file(out, builder->variants, offsets + 3, lengths + 3) ||
+    if (!append_file(out, builder->aliases, offsets + 2, lengths + 2) ||
+        !append_file(out, builder->variants, offsets + 3, lengths + 3) ||
         !append_file(out, builder->archives, offsets + 4, lengths + 4))
         goto io_error;
-    definitions = open_scratch(builder->scratch[6], sizeof(builder->scratch[6]),
+    definitions = open_scratch(builder->scratch[7], sizeof(builder->scratch[7]),
                                candidate, "definitions");
     if (!definitions || !write_definitions(definitions, builder))
         goto io_error;
     if (fflush(definitions) != 0 ||
         !append_file(out, definitions, offsets + 5, lengths + 5))
         goto io_error;
-    dictionary = open_scratch(builder->scratch[7], sizeof(builder->scratch[7]),
+    {
+        int definition_ok = 1;
+        unsigned long definition_crc = stream_crc(definitions, &definition_ok);
+        if (!definition_ok)
+            goto io_error;
+        whdf_put_be32(header + 36, definition_crc);
+    }
+    dictionary = open_scratch(builder->scratch[8], sizeof(builder->scratch[8]),
                               candidate, "dictionaries");
     if (!dictionary || !write_dictionaries(dictionary, builder) ||
         !append_file(out, dictionary, offsets + 6, lengths + 6) ||
@@ -680,10 +874,8 @@ static WHDF_CatalogueCode compose(Builder *builder, const char *candidate)
     whdf_put_be16(header + 10, WHDF_CAT_HEADER_SIZE);
     whdf_put_be32(header + 16, builder->pack_id);
     whdf_put_be32(header + 20, total);
-    whdf_put_be32(header + 24, builder->source_crc);
-    whdf_put_be32(header + 32, builder->source_crc);
-    whdf_put_be32(header + 36, text_crc(whdf_defs_text(builder->definitions,
-                                                       WHDF_CHIPSET, 1)));
+    whdf_put_be32(header + 24, release_identity(builder));
+    whdf_put_be32(header + 32, builder->source_crc ^ 0xffffffffUL);
     whdf_put_be32(header + 40, text_crc("WHDFCAT-v1"));
     whdf_put_be32(header + 44, builder->title_count);
     whdf_put_be32(header + 48, builder->variant_count);
@@ -726,16 +918,16 @@ format_error:
     if (prefix_range) fclose(prefix_range);
     if (definitions) fclose(definitions);
     if (dictionary) fclose(dictionary);
-    erase_file(builder->scratch[5]); erase_file(builder->scratch[6]);
-    erase_file(builder->scratch[7]);
+    erase_file(builder->scratch[6]); erase_file(builder->scratch[7]);
+    erase_file(builder->scratch[8]);
     return WHDF_CAT_FORMAT;
 io_error:
     if (out) fclose(out);
     if (prefix_range) fclose(prefix_range);
     if (definitions) fclose(definitions);
     if (dictionary) fclose(dictionary);
-    erase_file(builder->scratch[5]); erase_file(builder->scratch[6]);
-    erase_file(builder->scratch[7]);
+    erase_file(builder->scratch[6]); erase_file(builder->scratch[7]);
+    erase_file(builder->scratch[8]);
     return WHDF_CAT_IO;
 }
 
@@ -752,9 +944,10 @@ static void builder_cleanup(Builder *builder)
     if (builder->archives) fclose(builder->archives);
     if (builder->extensions) fclose(builder->extensions);
     if (builder->prefix) fclose(builder->prefix);
+    if (builder->aliases) fclose(builder->aliases);
     whdf_free(builder->range.items);
     whdf_free(builder->versions);
-    for (i = 0; i < 8; ++i)
+    for (i = 0; i < 9; ++i)
         if (builder->scratch[i][0])
             erase_file(builder->scratch[i]);
     builder->range.items = NULL;
@@ -764,45 +957,39 @@ static WHDF_CatalogueCode promote(const char *candidate, const char *output)
 {
     char backup[600], previous[600];
     FILE *probe;
-    int had_old = 0;
+    int had_old = 0, had_backup = 0;
     if (snprintf(backup, sizeof(backup), "%s.backup", output) >= (int)sizeof(backup) ||
         snprintf(previous, sizeof(previous), "%s.previous", output) >=
             (int)sizeof(previous))
         return WHDF_CAT_ARGUMENT;
     probe = fopen(output, "rb");
-    if (!probe) {
-        FILE *backup_file = fopen(backup, "rb");
-        if (backup_file) {
-            fclose(backup_file);
-            if (rename(backup, output) != 0)
-                return WHDF_CAT_IO;
-            probe = fopen(output, "rb");
-        }
+    if (!probe && whdf_catalogue_verify(backup) == WHDF_CAT_OK) {
+        if (rename(backup, output) != 0)
+            return WHDF_CAT_IO;
+        probe = fopen(output, "rb");
     }
     if (probe) {
-        fclose(probe);
-        erase_file(previous);
-        {
-            FILE *backup_file = fopen(backup, "rb");
-            if (backup_file) {
-                fclose(backup_file);
-                /* A completed candidate plus its backup is an interrupted
-                 * post-switch state: retain the new output and retire the old. */
-                erase_file(backup);
-            }
+        if (fclose(probe) != 0)
+            return WHDF_CAT_IO;
+        had_backup = whdf_catalogue_verify(backup) == WHDF_CAT_OK;
+        if (had_backup) {
+            erase_file(previous);
+            if (rename(backup, previous) != 0)
+                return WHDF_CAT_IO;
+        } else {
+            erase_file(backup);
         }
         if (rename(output, backup) != 0)
             return WHDF_CAT_IO;
         had_old = 1;
     }
-
     if (rename(candidate, output) != 0) {
-        if (had_old)
-            rename(backup, output);
+        if (had_old && rename(backup, output) != 0)
+            return WHDF_CAT_IO;
         return WHDF_CAT_IO;
     }
-    if (had_old)
-        rename(backup, previous);
+    if (had_backup)
+        erase_file(previous);
     return WHDF_CAT_OK;
 }
 
@@ -827,11 +1014,8 @@ static WHDF_CatalogueCode build_internal(const WHDF_CatalogueBuildOptions *optio
     if (!options || !options->definitions_directory || !options->dat_path ||
         !options->pack || !options->output_path)
         return WHDF_CAT_ARGUMENT;
-    builder.pack_id = whdf_pack_id(options->pack);
-    if (!builder.pack_id)
-        return WHDF_CAT_ARGUMENT;
-    builder.pack = builder.pack_id;
     builder.job = job;
+    builder.source_crc = 0xffffffffUL;
     if (snprintf(candidate, sizeof(candidate), "%s.candidate",
                  options->output_path) >= (int)sizeof(candidate))
         return WHDF_CAT_ARGUMENT;
@@ -845,6 +1029,12 @@ static WHDF_CatalogueCode build_internal(const WHDF_CatalogueBuildOptions *optio
         builder_cleanup(&builder);
         return error.code == WHDF_PARSE_MEMORY ? WHDF_CAT_MEMORY : WHDF_CAT_FORMAT;
     }
+    builder.pack_id = whdf_defs_pack_id(builder.definitions, options->pack);
+    if (!builder.pack_id) {
+        builder_cleanup(&builder);
+        return WHDF_CAT_ARGUMENT;
+    }
+    builder.pack = builder.pack_id;
     builder.parser = whdf_parser_create(builder.definitions, NULL);
     builder.titles = open_scratch(builder.scratch[0], sizeof(builder.scratch[0]),
                                   candidate, "titles");
@@ -856,8 +1046,11 @@ static WHDF_CatalogueCode build_internal(const WHDF_CatalogueBuildOptions *optio
                                       candidate, "extensions");
     builder.prefix = open_scratch(builder.scratch[4], sizeof(builder.scratch[4]),
                                   candidate, "prefix-input");
+    builder.aliases = open_scratch(builder.scratch[5], sizeof(builder.scratch[5]),
+                                   candidate, "aliases");
     if (!builder.parser || !builder.titles || !builder.variants ||
-        !builder.archives || !builder.extensions || !builder.prefix) {
+        !builder.archives || !builder.extensions || !builder.prefix ||
+        !builder.aliases) {
         builder_cleanup(&builder);
         return WHDF_CAT_MEMORY;
     }
@@ -894,14 +1087,239 @@ WHDF_CatalogueCode whdf_catalogue_build(const WHDF_CatalogueBuildOptions *option
     return build_internal(options, NULL);
 }
 
+typedef struct JobCompose {
+    FILE *out, *prefix, *definitions, *dictionary;
+    FILE *sections[WHDF_CAT_SECTION_COUNT];
+    unsigned char header[WHDF_CAT_HEADER_SIZE];
+    unsigned long offsets[WHDF_CAT_SECTION_COUNT];
+    unsigned long lengths[WHDF_CAT_SECTION_COUNT];
+    unsigned long total, crc, absolute;
+    unsigned int section, prepared, final_header, section_started;
+} JobCompose;
+
 typedef struct BuildJobContext {
     WHDF_CatalogueBuildOptions options;
     char *definitions, *dat, *pack, *output;
+    char candidate[512];
+    Builder builder;
+    FILE *input;
+    WHDF_DatReader *reader;
+    unsigned int stage, substage, first_archive, previous_prefix, section_index;
+    WHDF_Catalogue *verification;
+    FILE *verify_file;
+    unsigned long verify_size, verify_absolute, verify_crc, verify_stored;
+    unsigned long verify_variant;
+    unsigned long write_processed;
+    JobCompose compose;
 } BuildJobContext;
+
+enum {
+    BUILD_JOB_PREPARE,
+    BUILD_JOB_INSPECT,
+    BUILD_JOB_WRITE_OPEN,
+    BUILD_JOB_WRITE,
+    BUILD_JOB_COMPOSE,
+    BUILD_JOB_VERIFY_OPEN,
+    BUILD_JOB_VERIFY_CRC,
+    BUILD_JOB_VERIFY_NAMES,
+    BUILD_JOB_ACTIVATE
+};
+
+static void build_job_close_input(BuildJobContext *context)
+{
+    if (context->reader) {
+        whdf_dat_destroy(context->reader);
+        context->reader = NULL;
+    }
+    if (context->input) {
+        fclose(context->input);
+        context->input = NULL;
+    }
+}
+
+static void job_compose_cleanup(BuildJobContext *context)
+{
+    unsigned int i;
+    JobCompose *compose = &context->compose;
+    if (compose->out)
+        fclose(compose->out);
+    compose->out = NULL;
+    if (compose->prefix)
+        fclose(compose->prefix);
+    if (compose->definitions)
+        fclose(compose->definitions);
+    if (compose->dictionary)
+        fclose(compose->dictionary);
+    compose->prefix = compose->definitions = compose->dictionary = NULL;
+    for (i = 0; i < WHDF_CAT_SECTION_COUNT; ++i)
+        compose->sections[i] = NULL;
+}
+
+static int job_compose_prepare(BuildJobContext *context)
+{
+    Builder *builder = &context->builder;
+    JobCompose *compose = &context->compose;
+    unsigned char record[6];
+    unsigned int count = 0;
+    int definition_ok = 1;
+    unsigned long definition_crc;
+    memset(compose, 0, sizeof(*compose));
+    compose->out = fopen(context->candidate, "wb+");
+    compose->prefix = open_scratch(builder->scratch[6],
+                                   sizeof(builder->scratch[6]),
+                                   context->candidate, "prefix-job");
+    compose->definitions = open_scratch(builder->scratch[7],
+                                        sizeof(builder->scratch[7]),
+                                        context->candidate, "definitions-job");
+    compose->dictionary = open_scratch(builder->scratch[8],
+                                       sizeof(builder->scratch[8]),
+                                       context->candidate, "dictionary-job");
+    if (!compose->out || !compose->prefix || !compose->definitions ||
+        !compose->dictionary ||
+        !write_exact(compose->out, compose->header,
+                     sizeof(compose->header)) ||
+        !write_definitions(compose->definitions, builder) ||
+        !write_dictionaries(compose->dictionary, builder))
+        return 0;
+    if (fseek(builder->prefix, 0, SEEK_SET) != 0)
+        return 0;
+    while (fread(record, 1, sizeof(record), builder->prefix) ==
+           sizeof(record)) {
+        if (!write_exact(compose->prefix, record, 2))
+            return 0;
+        ++count;
+    }
+    if (!feof(builder->prefix) || count != builder->prefix_count)
+        return 0;
+    while (file_position(compose->prefix) & 3UL) {
+        unsigned char zero = 0;
+        if (!write_exact(compose->prefix, &zero, 1))
+            return 0;
+    }
+    if (fseek(builder->prefix, 0, SEEK_SET) != 0)
+        return 0;
+    while (fread(record, 1, sizeof(record), builder->prefix) ==
+           sizeof(record))
+        if (!write_exact(compose->prefix, record + 2, 4))
+            return 0;
+    whdf_put_be32(record, (file_position(builder->titles) + 3UL) & ~3UL);
+    if (!feof(builder->prefix) || !write_exact(compose->prefix, record, 4))
+        return 0;
+    definition_crc = stream_crc(compose->definitions, &definition_ok);
+    if (!definition_ok)
+        return 0;
+    compose->sections[0] = compose->prefix;
+    compose->sections[1] = builder->titles;
+    compose->sections[2] = builder->aliases;
+    compose->sections[3] = builder->variants;
+    compose->sections[4] = builder->archives;
+    compose->sections[5] = compose->definitions;
+    compose->sections[6] = compose->dictionary;
+    compose->sections[7] = builder->extensions;
+    for (count = 0; count < WHDF_CAT_SECTION_COUNT; ++count)
+        if (fseek(compose->sections[count], 0, SEEK_SET) != 0)
+            return 0;
+    memcpy(compose->header, WHDF_CAT_MAGIC, 8);
+    whdf_put_be16(compose->header + 8, WHDF_CAT_VERSION);
+    whdf_put_be16(compose->header + 10, WHDF_CAT_HEADER_SIZE);
+    whdf_put_be32(compose->header + 16, builder->pack_id);
+    whdf_put_be32(compose->header + 24, release_identity(builder));
+    whdf_put_be32(compose->header + 32,
+                  builder->source_crc ^ 0xffffffffUL);
+    whdf_put_be32(compose->header + 36, definition_crc);
+    whdf_put_be32(compose->header + 40, text_crc("WHDFCAT-v1"));
+    whdf_put_be32(compose->header + 44, builder->title_count);
+    whdf_put_be32(compose->header + 48, builder->variant_count);
+    whdf_put_be32(compose->header + 52, builder->archive_count);
+    whdf_put_be32(compose->header + 56, builder->prefix_count);
+    whdf_put_be16(compose->header + 28, WHDF_CAT_SECTION_COUNT);
+    compose->prepared = 1;
+    compose->crc = 0xffffffffUL;
+    return 1;
+}
+
+static int job_compose_step(BuildJobContext *context)
+{
+    JobCompose *compose = &context->compose;
+    unsigned char buffer[4096];
+    size_t count, index;
+    if (!compose->prepared)
+        return job_compose_prepare(context);
+    if (compose->section < WHDF_CAT_SECTION_COUNT) {
+        FILE *section = compose->sections[compose->section];
+        if (!compose->section_started) {
+            compose->offsets[compose->section] = file_position(compose->out);
+            compose->section_started = 1;
+        }
+        count = fread(buffer, 1, sizeof(buffer), section);
+        if (count) {
+            if (!write_exact(compose->out, buffer, count))
+                return 0;
+            return 1;
+        }
+        if (ferror(section) || !pad_file(compose->out))
+            return 0;
+        compose->lengths[compose->section] =
+            file_position(compose->out) - compose->offsets[compose->section];
+        ++compose->section;
+        compose->section_started = 0;
+        return 1;
+    }
+    if (!compose->final_header) {
+        unsigned int i;
+        compose->total = file_position(compose->out);
+        whdf_put_be32(compose->header + 20, compose->total);
+        for (i = 0; i < WHDF_CAT_SECTION_COUNT; ++i) {
+            whdf_put_be32(compose->header + 64 + i * 8,
+                          compose->offsets[i]);
+            whdf_put_be32(compose->header + 68 + i * 8,
+                          compose->lengths[i]);
+        }
+        if (fseek(compose->out, 0, SEEK_SET) != 0 ||
+            !write_exact(compose->out, compose->header,
+                         sizeof(compose->header)) ||
+            fflush(compose->out) != 0 ||
+            fseek(compose->out, 0, SEEK_SET) != 0)
+            return 0;
+        compose->final_header = 1;
+        return 1;
+    }
+    count = fread(buffer, 1, sizeof(buffer), compose->out);
+    for (index = 0; index < count; ++index) {
+        unsigned char byte =
+            compose->absolute + index >= 60 &&
+            compose->absolute + index < 64 ? 0 : buffer[index];
+        compose->crc = crc_update(compose->crc, &byte, 1);
+    }
+    compose->absolute += (unsigned long)count;
+    if (ferror(compose->out))
+        return 0;
+    if (compose->absolute == compose->total) {
+        unsigned char integrity[4];
+        whdf_put_be32(integrity, compose->crc ^ 0xffffffffUL);
+        if (fseek(compose->out, 60, SEEK_SET) != 0 ||
+            !write_exact(compose->out, integrity, sizeof(integrity)) ||
+            fflush(compose->out) != 0)
+            return 0;
+        if (fclose(compose->out) != 0)
+            return 0;
+        compose->out = NULL;
+        return 1;
+    }
+    return count != 0;
+}
 
 static void build_job_cleanup(void *opaque)
 {
     BuildJobContext *context = (BuildJobContext *)opaque;
+    build_job_close_input(context);
+    if (context->verify_file)
+        fclose(context->verify_file);
+    job_compose_cleanup(context);
+    whdf_catalogue_close(&context->verification);
+    builder_cleanup(&context->builder);
+    if (context->candidate[0])
+        erase_file(context->candidate);
     whdf_free(context->definitions);
     whdf_free(context->dat);
     whdf_free(context->pack);
@@ -909,20 +1327,364 @@ static void build_job_cleanup(void *opaque)
     whdf_free(context);
 }
 
-static WHDF_Result build_job_work(void *opaque, WHDF_Job *job)
+static int job_cancel_hook(void *opaque)
 {
-    BuildJobContext *context = (BuildJobContext *)opaque;
-    WHDF_CatalogueCode code = build_internal(&context->options, job);
-    if (code == WHDF_CAT_OK)
-        return WHDF_DONE;
-    if (code == WHDF_CAT_CANCELLED)
-        return WHDF_MORE;
+    return whdf_job_cancel_requested((WHDF_Job *)opaque);
+}
+
+static int prepare_job_builder(BuildJobContext *context, WHDF_Job *job)
+{
+    WHDF_ParseError error;
+    WHDF_ParseControl control;
+    Builder *builder = &context->builder;
+    memset(builder, 0, sizeof(*builder));
+    builder->job = job;
+    control.context = job;
+    control.cancelled = job_cancel_hook;
+    control.advance = NULL;
+    builder->source_crc = 0xffffffffUL;
+    if (snprintf(context->candidate, sizeof(context->candidate), "%s.candidate",
+                 context->options.output_path) >=
+            (int)sizeof(context->candidate))
+        return 0;
+    erase_file(context->candidate);
+    builder->versions =
+        (VersionEntry *)whdf_calloc(VERSION_CAP, sizeof(*builder->versions));
+    if (!builder->versions ||
+        !whdf_defs_load_controlled(context->options.definitions_directory,
+                                   &builder->definitions, &control, &error))
+        return 0;
+    builder->pack_id =
+        whdf_defs_pack_id(builder->definitions, context->options.pack);
+    if (!builder->pack_id)
+        return 0;
+    builder->pack = builder->pack_id;
+    builder->parser = whdf_parser_create(builder->definitions, NULL);
+    if (builder->parser)
+        whdf_parser_control(builder->parser, &control);
+    builder->titles = open_scratch(builder->scratch[0],
+                                   sizeof(builder->scratch[0]),
+                                   context->candidate, "titles");
+    builder->variants = open_scratch(builder->scratch[1],
+                                     sizeof(builder->scratch[1]),
+                                     context->candidate, "variants");
+    builder->archives = open_scratch(builder->scratch[2],
+                                     sizeof(builder->scratch[2]),
+                                     context->candidate, "archives");
+    builder->extensions = open_scratch(builder->scratch[3],
+                                       sizeof(builder->scratch[3]),
+                                       context->candidate, "extensions");
+    builder->prefix = open_scratch(builder->scratch[4],
+                                   sizeof(builder->scratch[4]),
+                                   context->candidate, "prefix-input");
+    builder->aliases = open_scratch(builder->scratch[5],
+                                    sizeof(builder->scratch[5]),
+                                    context->candidate, "aliases");
+    return builder->parser && builder->titles && builder->variants &&
+           builder->archives && builder->extensions && builder->prefix &&
+           builder->aliases;
+}
+
+static int open_job_input(BuildJobContext *context, WHDF_Job *job)
+{
+    WHDF_ParseControl control;
+    context->input = fopen(context->options.dat_path, "rb");
+    if (!context->input)
+        return 0;
+    context->reader = whdf_dat_create(context->input);
+    if (!context->reader) {
+        fclose(context->input);
+        context->input = NULL;
+        return 0;
+    }
+    control.context = job;
+    control.cancelled = job_cancel_hook;
+    control.advance = NULL;
+    whdf_dat_control(context->reader, &control);
+    context->first_archive = 0;
+    return 1;
+}
+
+static WHDF_Result job_error(BuildJobContext *context, WHDF_Job *job,
+                             WHDF_CatalogueCode code)
+{
+    char message[64];
+    snprintf(message, sizeof(message), "catalogue stage %u failed: %d",
+             context->stage, (int)code);
     whdf_job_fail(job, code == WHDF_CAT_MEMORY ? WHDF_REASON_MEMORY :
                       code == WHDF_CAT_IO ? WHDF_REASON_WRITE :
                       WHDF_REASON_VALIDATION,
                       0, context->options.output_path,
-                      "catalogue build failed");
+                      message);
     return WHDF_ERROR;
+}
+
+static WHDF_Result build_job_work(void *opaque, WHDF_Job *job)
+{
+    BuildJobContext *context = (BuildJobContext *)opaque;
+    Builder *builder = &context->builder;
+    WHDF_DatArchive archive;
+    WHDF_ParseError error;
+    const WHDF_ParseResult *parsed;
+    BuildItem item;
+    int dat_result;
+    WHDF_CatalogueCode code;
+    context->builder.job = job;
+
+    if (context->stage == BUILD_JOB_PREPARE) {
+        if (!prepare_job_builder(context, job)) {
+            if (whdf_job_cancel_requested(job))
+                return WHDF_MORE;
+            return job_error(context, job, WHDF_CAT_MEMORY);
+        }
+        if (!open_job_input(context, job))
+            return job_error(context, job, WHDF_CAT_IO);
+        context->stage = BUILD_JOB_INSPECT;
+        return WHDF_MORE;
+    }
+    if (context->stage == BUILD_JOB_INSPECT) {
+        dat_result = whdf_dat_next(context->reader, &archive, &error);
+        if (dat_result < 0) {
+            if (error.code == WHDF_PARSE_CANCELLED)
+                return WHDF_MORE;
+            return job_error(context, job, WHDF_CAT_FORMAT);
+        }
+        if (dat_result == 0) {
+            if (!context->first_archive &&
+                !compatible_header(whdf_defs_pack_name(
+                    builder->definitions, builder->pack),
+                    whdf_dat_name(context->reader)))
+                return job_error(context, job, WHDF_CAT_FORMAT);
+            if (!context->first_archive) {
+                builder->dat_revision_id =
+                    text_crc(whdf_dat_revision(context->reader));
+                builder->source_crc =
+                    crc_update(builder->source_crc,
+                               (const unsigned char *)whdf_dat_revision(
+                                   context->reader),
+                               strlen(whdf_dat_revision(context->reader)));
+            }
+            build_job_close_input(context);
+            builder->expected_archives = builder->archive_count;
+            builder->archive_count = 0;
+            context->stage = BUILD_JOB_WRITE_OPEN;
+            return WHDF_MORE;
+        }
+        if (!context->first_archive++) {
+            if (!compatible_header(whdf_defs_pack_name(builder->definitions,
+                                                       builder->pack),
+                                   whdf_dat_name(context->reader)))
+                return job_error(context, job, WHDF_CAT_FORMAT);
+            builder->dat_revision_id =
+                text_crc(whdf_dat_revision(context->reader));
+            builder->source_crc =
+                crc_update(builder->source_crc,
+                           (const unsigned char *)whdf_dat_revision(
+                               context->reader),
+                           strlen(whdf_dat_revision(context->reader)));
+        }
+        if (!whdf_parse(builder->parser, builder->pack, archive.name,
+                        &parsed, &error)) {
+            if (error.code == WHDF_PARSE_CANCELLED)
+                return WHDF_MORE;
+            return job_error(context, job, error.code == WHDF_PARSE_MEMORY ?
+                                              WHDF_CAT_MEMORY : WHDF_CAT_FORMAT);
+        }
+        if (!build_item(builder, &archive, parsed, &item))
+            return job_error(context, job, WHDF_CAT_FORMAT);
+        {
+            unsigned int current = folded_prefix(parsed->key);
+            unsigned char encoded[10];
+            if (builder->archive_count &&
+                current < context->previous_prefix)
+                return job_error(context, job, WHDF_CAT_UNSUPPORTED);
+            context->previous_prefix = current;
+            whdf_put_be32(encoded, archive.size);
+            whdf_put_be32(encoded + 4, archive.crc32);
+            encoded[8] = (unsigned char)archive.crc_present;
+            encoded[9] = (unsigned char)archive.crc_valid;
+            builder->source_crc =
+                crc_update(builder->source_crc,
+                           (const unsigned char *)archive.name,
+                           strlen(archive.name) + 1);
+            builder->source_crc =
+                crc_update(builder->source_crc, encoded, sizeof(encoded));
+            ++builder->archive_count;
+            build_progress(builder, 1, builder->archive_count, 0, archive.name);
+        }
+        return WHDF_MORE;
+    }
+    if (context->stage == BUILD_JOB_WRITE_OPEN) {
+        if (!open_job_input(context, job))
+            return job_error(context, job, WHDF_CAT_IO);
+        context->stage = BUILD_JOB_WRITE;
+        return WHDF_MORE;
+    }
+    if (context->stage == BUILD_JOB_WRITE) {
+        dat_result = whdf_dat_next(context->reader, &archive, &error);
+        if (dat_result < 0) {
+            if (error.code == WHDF_PARSE_CANCELLED)
+                return WHDF_MORE;
+            return job_error(context, job, WHDF_CAT_FORMAT);
+        }
+        if (dat_result == 0) {
+            if (!context->first_archive) {
+                if (!compatible_header(whdf_defs_pack_name(
+                        builder->definitions, builder->pack),
+                        whdf_dat_name(context->reader)))
+                    return job_error(context, job, WHDF_CAT_FORMAT);
+                builder->write_source_crc =
+                    crc_update(0xffffffffUL,
+                               (const unsigned char *)whdf_dat_revision(
+                                   context->reader),
+                               strlen(whdf_dat_revision(context->reader)));
+            }
+            if ((builder->write_source_crc ^ 0xffffffffUL) !=
+                    (builder->source_crc ^ 0xffffffffUL))
+                return job_error(context, job, WHDF_CAT_FORMAT);
+            if (!flush_range(builder))
+                return job_error(context, job, WHDF_CAT_FORMAT);
+            build_job_close_input(context);
+            context->stage = BUILD_JOB_COMPOSE;
+            return WHDF_MORE;
+        }
+        if (!context->first_archive++) {
+            if (!compatible_header(whdf_defs_pack_name(builder->definitions,
+                                                       builder->pack),
+                                   whdf_dat_name(context->reader)) ||
+                builder->dat_revision_id !=
+                    text_crc(whdf_dat_revision(context->reader)))
+                return job_error(context, job, WHDF_CAT_FORMAT);
+            builder->write_source_crc =
+                crc_update(0xffffffffUL,
+                           (const unsigned char *)whdf_dat_revision(
+                               context->reader),
+                           strlen(whdf_dat_revision(context->reader)));
+        }
+        if (!whdf_parse(builder->parser, builder->pack, archive.name,
+                        &parsed, &error)) {
+            if (error.code == WHDF_PARSE_CANCELLED)
+                return WHDF_MORE;
+            return job_error(context, job, error.code == WHDF_PARSE_MEMORY ?
+                                              WHDF_CAT_MEMORY : WHDF_CAT_FORMAT);
+        }
+        if (!build_item(builder, &archive, parsed, &item))
+            return job_error(context, job, WHDF_CAT_FORMAT);
+        {
+            unsigned int current = folded_prefix(parsed->key);
+            if (builder->range.count &&
+                current != builder->range.prefix &&
+                !flush_range(builder))
+                return job_error(context, job, WHDF_CAT_FORMAT);
+            {
+                unsigned char encoded[10];
+                whdf_put_be32(encoded, archive.size);
+                whdf_put_be32(encoded + 4, archive.crc32);
+                encoded[8] = (unsigned char)archive.crc_present;
+                encoded[9] = (unsigned char)archive.crc_valid;
+                builder->write_source_crc =
+                    crc_update(builder->write_source_crc,
+                               (const unsigned char *)archive.name,
+                               strlen(archive.name) + 1);
+                builder->write_source_crc =
+                    crc_update(builder->write_source_crc, encoded,
+                               sizeof(encoded));
+            }
+            builder->range.prefix = current;
+            {
+                int append = range_append(&builder->range, &item);
+                if (append <= 0)
+                    return job_error(context, job,
+                                     append < 0 ? WHDF_CAT_MEMORY :
+                                                  WHDF_CAT_FORMAT);
+            }
+            ++context->write_processed;
+            build_progress(builder, 2, context->write_processed,
+                           builder->expected_archives, archive.name);
+        }
+        return WHDF_MORE;
+    }
+    if (context->stage == BUILD_JOB_COMPOSE) {
+        if (!job_compose_step(context))
+            return job_error(context, job, WHDF_CAT_IO);
+        if (!context->compose.out &&
+            context->compose.final_header &&
+            context->compose.absolute == context->compose.total)
+            context->stage = BUILD_JOB_VERIFY_OPEN;
+        return WHDF_MORE;
+    }
+    if (context->stage == BUILD_JOB_VERIFY_OPEN) {
+        WHDF_CatalogueInfo info;
+        code = whdf_catalogue_open(context->candidate, &context->verification);
+        if (code != WHDF_CAT_OK)
+            return job_error(context, job, code);
+        context->verify_file = fopen(context->candidate, "rb");
+        if (!context->verify_file)
+            return job_error(context, job, WHDF_CAT_IO);
+        if (whdf_catalogue_info(context->verification, &info) != WHDF_CAT_OK)
+            return job_error(context, job, WHDF_CAT_FORMAT);
+        context->verify_size = info.total_size;
+        context->verify_stored = info.integrity;
+        context->verify_crc = 0xffffffffUL;
+        context->verify_variant = 0;
+        context->stage = BUILD_JOB_VERIFY_CRC;
+        return WHDF_MORE;
+    }
+    if (context->stage == BUILD_JOB_VERIFY_CRC) {
+        unsigned char block[4096];
+        size_t count = fread(block, 1, sizeof(block), context->verify_file);
+        size_t index;
+        for (index = 0; index < count; ++index) {
+            unsigned char byte =
+                context->verify_absolute + index >= 60 &&
+                context->verify_absolute + index < 64 ? 0 : block[index];
+            context->verify_crc = crc_update(context->verify_crc,
+                                             &byte,
+                                             1);
+        }
+        context->verify_absolute += (unsigned long)count;
+        if (ferror(context->verify_file) ||
+            (count == 0 && context->verify_absolute !=
+             context->verify_size))
+            return job_error(context, job, WHDF_CAT_IO);
+        if (context->verify_absolute == context->verify_size) {
+            if (fclose(context->verify_file) != 0)
+                return job_error(context, job, WHDF_CAT_IO);
+            context->verify_file = NULL;
+            if ((context->verify_crc ^ 0xffffffffUL) !=
+                    context->verify_stored)
+                return job_error(context, job, WHDF_CAT_INTEGRITY);
+            context->stage = BUILD_JOB_VERIFY_NAMES;
+        }
+        return WHDF_MORE;
+    }
+    if (context->stage == BUILD_JOB_VERIFY_NAMES) {
+        unsigned char name[WHDF_NAME_CAP];
+        size_t written;
+        unsigned long variant_count =
+            whdf_catalogue_variant_count(context->verification);
+        if (context->verify_variant < variant_count) {
+            if (!whdf_catalogue_archive_name(context->verification,
+                    context->verify_variant, name, sizeof(name), &written))
+                return job_error(context, job, WHDF_CAT_FORMAT);
+            ++context->verify_variant;
+            return WHDF_MORE;
+        }
+        whdf_catalogue_close(&context->verification);
+        context->stage = BUILD_JOB_ACTIVATE;
+        return WHDF_MORE;
+    }
+    {
+        PromoteContext activation = {context->candidate,
+                                     context->options.output_path};
+        WHDF_Result result = whdf_job_activate(job, activate_candidate,
+                                               &activation);
+        if (result == WHDF_DONE || result == WHDF_DONE_WARNINGS)
+            return WHDF_DONE;
+        if (result == WHDF_CANCELLED)
+            return WHDF_MORE;
+        return WHDF_ERROR;
+    }
 }
 
 WHDF_Result whdf_catalogue_build_begin(const WHDF_CatalogueBuildOptions *options,

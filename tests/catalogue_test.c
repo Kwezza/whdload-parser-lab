@@ -14,6 +14,29 @@ static int failures;
     fprintf(stderr, "catalogue check failed at line %d: %s\n", __LINE__, #test); \
     ++failures; } } while (0)
 
+    static int same_file_bytes(const char *left, const char *right)
+    {
+        unsigned char a[512], b[512];
+        size_t ac, bc;
+        FILE *fa = fopen(left, "rb"), *fb = fopen(right, "rb");
+        if (!fa || !fb) {
+            if (fa) fclose(fa);
+            if (fb) fclose(fb);
+            return 0;
+        }
+        do {
+            ac = fread(a, 1, sizeof(a), fa);
+            bc = fread(b, 1, sizeof(b), fb);
+            if (ac != bc || memcmp(a, b, ac) != 0) {
+                fclose(fa); fclose(fb);
+                return 0;
+            }
+        } while (ac != 0);
+        if (ferror(fa) || ferror(fb) || fclose(fa) || fclose(fb))
+            return 0;
+        return 1;
+    }
+
 static void synthetic_bytes(void)
 {
     unsigned char bytes[4] = {0x12, 0x34, 0x56, 0x78};
@@ -30,6 +53,16 @@ typedef struct CancelObserver {
     unsigned long events;
     int cancel_at;
 } CancelObserver;
+
+typedef struct CancelControl {
+    unsigned long calls, cancel_at;
+} CancelControl;
+
+static int cancel_control(void *opaque)
+{
+    CancelControl *control = (CancelControl *)opaque;
+    return ++control->calls >= control->cancel_at;
+}
 
 static int cancel_event(void *opaque, const WHDF_Event *event)
 {
@@ -83,6 +116,19 @@ static int failed_rename(void *opaque, const char *old_path,
     (void)opaque; (void)old_path; (void)new_path;
     return -1;
 }
+
+typedef struct RenameFault {
+    unsigned int calls, fail_at;
+} RenameFault;
+
+static int staged_rename(void *opaque, const char *old_path,
+                         const char *new_path)
+{
+    RenameFault *fault = (RenameFault *)opaque;
+    if (++fault->calls == fault->fail_at)
+        return -1;
+    return rename(old_path, new_path);
+}
 #endif
 
 int main(int argc, char **argv)
@@ -115,15 +161,30 @@ int main(int argc, char **argv)
         CHECK(whdf_catalogue_info(catalogue, &info) == WHDF_CAT_OK);
         CHECK(info.variant_count == info.archive_count);
         CHECK(info.title_count <= info.variant_count);
+        CHECK(whdf_catalogue_title(catalogue, info.title_count, NULL) ==
+              WHDF_CAT_ARGUMENT);
+        CHECK(whdf_catalogue_variant(catalogue, info.variant_count, NULL) ==
+              WHDF_CAT_ARGUMENT);
+        CHECK(whdf_catalogue_archive_name(catalogue, info.variant_count,
+              (unsigned char *)name, sizeof(name), &written) == 0);
+        CHECK(written == 0);
         for (i = 0; i < info.variant_count; ++i)
             CHECK(whdf_catalogue_archive_name(catalogue, i,
                   (unsigned char *)name, sizeof(name), &written));
 #if WHDF_MEMDEBUG
-        for (i = 0; i <= 8; ++i) {
+        for (i = 0; i < 11; ++i) {
             whdf_mem_fail_after((size_t)i, 0);
-            CHECK(whdf_catalogue_open(argv[4], &probe) ==
-                  WHDF_CAT_OK || whdf_mem_stats().failures != 0);
+            CHECK(whdf_catalogue_open(argv[4], &probe) == WHDF_CAT_MEMORY);
+            CHECK(probe == NULL);
             whdf_mem_clear_failure();
+            whdf_catalogue_close(&probe);
+        }
+        whdf_mem_fail_after(11, 0);
+        CHECK(whdf_catalogue_open(argv[4], &probe) == WHDF_CAT_OK);
+        whdf_mem_clear_failure();
+        whdf_catalogue_close(&probe);
+        for (i = 0; i < 100; ++i) {
+            CHECK(whdf_catalogue_open(argv[4], &probe) == WHDF_CAT_OK);
             whdf_catalogue_close(&probe);
         }
 #endif
@@ -135,9 +196,57 @@ int main(int argc, char **argv)
     CHECK(whdf_catalogue_build(&options) == WHDF_CAT_OK);
     CHECK(whdf_catalogue_build_begin(&options, &observer, &job) == WHDF_MORE);
     if (job) {
+        WHDF_Result result = WHDF_ERROR;
         cancel.job = job;
+        do {
+            result = whdf_job_step(job, 1);
+        } while (result == WHDF_MORE && cancel.events < 50);
+        CHECK(result == WHDF_CANCELLED);
+        CHECK(cancel.events >= (unsigned long)cancel.cancel_at);
+        CHECK(whdf_job_end(&job));
+    }
+    CHECK(whdf_catalogue_build_begin(&options, NULL, &job) == WHDF_MORE);
+    if (job) {
+        WHDF_Result result = WHDF_ERROR;
+        unsigned int steps = 0;
+        do {
+            result = whdf_job_step(job, 1);
+            ++steps;
+        } while (result == WHDF_MORE && steps < 4);
+        CHECK(result == WHDF_MORE);
+        whdf_job_cancel(job);
         CHECK(whdf_job_step(job, 1) == WHDF_CANCELLED);
         CHECK(whdf_job_end(&job));
+    }
+    {
+        CancelControl cancel_verify = {0, 2};
+        WHDF_CatalogueControl control = {&cancel_verify, cancel_control};
+        CHECK(whdf_catalogue_verify_controlled(argv[4], &control) ==
+              WHDF_CAT_CANCELLED);
+    }
+    if (strcmp(argv[2], "DemosBeta") == 0) {
+        char job_output[600], observed_output[600];
+        WHDF_Result result = WHDF_ERROR;
+        CancelObserver observed = {NULL, 0, 0};
+        WHDF_Observer enabled = {&observed, cancel_event, never_cancel};
+        snprintf(job_output, sizeof(job_output), "%s.job", argv[4]);
+        options.output_path = job_output;
+        CHECK(whdf_catalogue_build_begin(&options, NULL, &job) == WHDF_MORE);
+        while (job && (result = whdf_job_step(job, 1)) == WHDF_MORE) {}
+        CHECK(result == WHDF_DONE);
+        CHECK(whdf_job_end(&job));
+        options.output_path = argv[4];
+        CHECK(same_file_bytes(argv[4], job_output));
+        snprintf(observed_output, sizeof(observed_output), "%s.observed",
+                 argv[4]);
+        options.output_path = observed_output;
+        CHECK(whdf_catalogue_build_begin(&options, &enabled, &job) == WHDF_MORE);
+        while (job && (result = whdf_job_step(job, 1)) == WHDF_MORE) {}
+        CHECK(result == WHDF_DONE);
+        CHECK(observed.events != 0);
+        CHECK(whdf_job_end(&job));
+        CHECK(same_file_bytes(job_output, observed_output));
+        options.output_path = argv[4];
     }
     CHECK(whdf_catalogue_verify(argv[4]) == WHDF_CAT_OK);
 #if !WHDF_MEMDEBUG
@@ -163,12 +272,50 @@ int main(int argc, char **argv)
         fault.close = failed_close;
         whdf_catalogue_io_set(&fault);
         CHECK(whdf_catalogue_open(argv[4], &catalogue) != WHDF_CAT_OK);
+        CHECK(catalogue == NULL);
         whdf_catalogue_io_reset();
         fault.close = NULL;
         fault.rename = failed_rename;
         whdf_catalogue_io_set(&fault);
         CHECK(whdf_catalogue_build(&options) != WHDF_CAT_OK);
         whdf_catalogue_io_reset();
+        {
+            RenameFault rename_fault = {0, 2};
+            memset(&fault, 0, sizeof(fault));
+            fault.context = &rename_fault;
+            fault.rename = staged_rename;
+            whdf_catalogue_io_set(&fault);
+            CHECK(whdf_catalogue_build(&options) != WHDF_CAT_OK);
+            whdf_catalogue_io_reset();
+            CHECK(whdf_catalogue_verify(argv[4]) == WHDF_CAT_OK);
+        }
+        CHECK(whdf_catalogue_verify(argv[4]) == WHDF_CAT_OK);
+    }
+#endif
+#if WHDF_MEMDEBUG
+    if (strcmp(argv[2], "DemosBeta") == 0) {
+        WHDF_CatalogueCode build_code;
+        unsigned int attempted = 0;
+        do {
+            whdf_mem_fail_after((size_t)attempted, 0);
+            build_code = whdf_catalogue_build(&options);
+            whdf_mem_clear_failure();
+            if (build_code != WHDF_CAT_OK &&
+                build_code != WHDF_CAT_MEMORY)
+                fprintf(stderr, "allocation failure %u returned %d\n",
+                        attempted, (int)build_code);
+            if (build_code != WHDF_CAT_OK)
+                CHECK(build_code == WHDF_CAT_MEMORY);
+            CHECK(whdf_catalogue_verify(argv[4]) == WHDF_CAT_OK);
+            ++attempted;
+        } while (build_code != WHDF_CAT_OK && attempted < 128);
+        CHECK(build_code == WHDF_CAT_OK);
+        whdf_mem_fail_after(0, 1);
+        CHECK(whdf_catalogue_build(&options) == WHDF_CAT_MEMORY);
+        whdf_mem_clear_failure();
+        whdf_mem_set_budget(0);
+        CHECK(whdf_catalogue_build(&options) == WHDF_CAT_MEMORY);
+        whdf_mem_clear_budget();
         CHECK(whdf_catalogue_verify(argv[4]) == WHDF_CAT_OK);
     }
 #endif

@@ -67,6 +67,16 @@ typedef struct WHDF_FactView {
     unsigned long number;
 } WHDF_FactView;
 
+typedef struct WHDF_DefinitionView {
+    const unsigned char *description, *base;
+    unsigned int description_length, base_length, arcade;
+} WHDF_DefinitionView;
+
+typedef struct WHDF_CatalogueControl {
+    void *context;
+    int (*cancelled)(void *context);
+} WHDF_CatalogueControl;
+
 typedef struct WHDF_CatalogueInfo {
     unsigned long pack_id, total_size, release_id, source_id;
     unsigned long definition_id, build_id, title_count, variant_count;
@@ -89,7 +99,12 @@ WHDF_Result whdf_catalogue_build_begin(const WHDF_CatalogueBuildOptions *options
 
 /* Ordinary open performs structural validation but does not recompute integrity. */
 WHDF_CatalogueCode whdf_catalogue_open(const char *path, WHDF_Catalogue **out);
+WHDF_CatalogueCode whdf_catalogue_open_controlled(
+    const char *path, const WHDF_CatalogueControl *control,
+    WHDF_Catalogue **out);
 WHDF_CatalogueCode whdf_catalogue_verify(const char *path);
+WHDF_CatalogueCode whdf_catalogue_verify_controlled(
+    const char *path, const WHDF_CatalogueControl *control);
 void whdf_catalogue_close(WHDF_Catalogue **catalogue);
 WHDF_CatalogueCode whdf_catalogue_info(const WHDF_Catalogue *catalogue,
                                        WHDF_CatalogueInfo *out);
@@ -105,6 +120,9 @@ unsigned long whdf_catalogue_title_count(const WHDF_Catalogue *catalogue);
 WHDF_CatalogueCode whdf_catalogue_title(const WHDF_Catalogue *catalogue,
                                        unsigned long index,
                                        WHDF_TitleView *out);
+WHDF_CatalogueCode whdf_catalogue_display_title(
+    const WHDF_Catalogue *catalogue, unsigned long index,
+    const unsigned char **text, unsigned int *length);
 unsigned long whdf_catalogue_variant_count(const WHDF_Catalogue *catalogue);
 WHDF_CatalogueCode whdf_catalogue_variant(const WHDF_Catalogue *catalogue,
                                          unsigned long index,
@@ -122,6 +140,9 @@ WHDF_CatalogueCode whdf_catalogue_fact(const WHDF_Catalogue *catalogue,
                                        unsigned long variant_index,
                                        unsigned long fact_index,
                                        WHDF_FactView *out);
+WHDF_CatalogueCode whdf_catalogue_definition(
+    const WHDF_Catalogue *catalogue, unsigned int field, unsigned int id,
+    WHDF_DefinitionView *out);
 
 /*
  * Recover an exact XML-decoded archive name. The caller owns output. Success
