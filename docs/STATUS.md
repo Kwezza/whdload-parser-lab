@@ -1,7 +1,8 @@
 # Status
 
-Parser/definitions are implemented on the memory/logging/job foundation.
-**The catalogue format has not started.**
+Parser/definitions and the first versioned catalogue/resident reader are
+implemented on the memory/logging/job foundation. Search and ranking have not
+started.
 Changes are committed locally on `rewrite/whdfetch`; no push or merge is authorised.
 
 ## Parser milestone — 26 December 2026
@@ -12,6 +13,44 @@ uses cooperative jobs with progress/cancellation. Reviewed vocabulary lives in
 `assets/defs/`; production ignores are empty. See [PARSER.md](PARSER.md) for
 schemas, ownership, limits and deferred assertions, and
 [DEFINITION_MIGRATION.json](DEFINITION_MIGRATION.json) for legacy review records.
+
+## Catalogue/resident-reader milestone
+
+`src/catalogue/` now provides v1 big-endian writer, structural/full verifier and
+resident accessors. The reader-only CLI links without parser/XML/CSV/job/GUI
+objects. The cooperative build job polls cancellation at archive boundaries,
+reports progress, verifies a closed sibling candidate and uses the existing
+activation barrier. Temporary files, failed candidates and backup names are
+local siblings; the previous valid output survives cancellation.
+
+Independent Python byte decoding covers deterministic all-pack builds and exact
+name, size and CRC semantics:
+
+| Pack | Archives | Titles | Prefixes | Catalogue bytes |
+|---|---:|---:|---:|---:|
+| Games | 3,973 | 2,904 | 269 | 337,972 |
+| Demos | 904 | 797 | 174 | 87,132 |
+| Magazines | 104 | 103 | 18 | 9,828 |
+| GamesBeta | 128 | 107 | 77 | 11,544 |
+| DemosBeta | 12 | 11 | 11 | 1,552 |
+
+Host release/profile/debug checks include canonical byte decoding, corruption
+and truncated inputs, source removal after resident load, reader-only linking,
+job cancellation, allocation-failure load sweeps and T31's missing/header-only
+ignore byte equivalence. Real FILE-adapter faults cover partial reads, failed
+writes, flush, close and rename while proving the previous valid catalogue
+survives. Original-68000 catalogue binaries cross-compile.
+
+The faster registered `Amiga` target (68040, no FPU, AmigaOS 3.2, about 2 MB
+Chip plus 128 MB Fast) ran the final release catalogue suite from an isolated
+`RAM:` directory. Demos, Magazines, GamesBeta and DemosBeta returned zero
+failures; Games produced the exact final image and the native reader's full
+verification returned zero. Returned release bytes for all five packs are
+identical to host output. Final profile and debug DemosBeta suites also returned
+zero failures with cancellation and tracked-allocation checks. The Games MCP
+run exceeded the tool's request timeout but completed and was separately
+verified; no native timing claim is made. This is 68040 evidence, not stock
+68000/2 MB acceptance.
 
 Run `make parser-test`, `make parser-audit` and `make verify`. The full verifier
 passed after the native optional-ignore portability fix. All three modes
@@ -26,7 +65,8 @@ cross-compile for original 68000. Existing host suites and checks below still pa
 T01–T34 pass in each mode. Additional checks cover malformed CSV/XML, bounds,
 semantic errors, allocation-failure sweeps, real job inner-loop cancellation,
 custom packs and shuffled CSV rows. T31 compares complete classification
-fingerprints; its catalogue-byte assertion is deferred. T27 checks metadata and
+fingerprints and verifies identical catalogue bytes for missing versus
+header-only ignore definitions. T27 checks metadata and
 explicit hardware constraints, not a completed selector. Appendix A is unchanged.
 
 | Pack | Archives | Raw groups (host) | Review keys | Unresolved occurrences | Native requested peak bytes |
@@ -182,14 +222,14 @@ it was not exercised. The connector offered Amigent 1.9.0 while this PC uses
 
 ## Boundaries and next step
 
-No catalogue format, resident reader, search/ranking engine, binary activation,
-Workbench window or network client was added. Text reports may remain partial
-on cancellation. Foundation activation faults are synthetic, not filesystem
-recovery tests. Eventual catalogue observer equivalence remains future acceptance
-work. The 2 MB 68000 baseline, expanded 68030 measurements, manual native Ctrl-C,
-fragmentation and real search/profile stress remain pending.
+The catalogue format, bounded writer, resident reader and verified local
+activation are now implemented. Search/ranking, profiles, selection, a
+Workbench window and network client remain out of scope. Parser audit reports
+may remain partial on cancellation. The 2 MB 68000 baseline, expanded 68030
+measurements, manual native Ctrl-C, fragmented-memory stress and search/profile
+stress remain pending.
 
-Stop here pending the user's next instruction; do not start the catalogue format.
+Stop before search or ranking.
 The original checkout stays
 clean on main at `8806a06`; the separate WHDFetch project is untouched. Legacy
 material remains available in `afe20e0`; see [DECISIONS.md](DECISIONS.md).

@@ -218,3 +218,34 @@ T27 exercises metadata and typed constraints, not a completed selector. All five
 native audits match host CSVs byte-for-byte and source data exactly. These 68040
 results and measured project heap peaks do not establish the 2 MB original-68000
 baseline or meaningful performance at a 50 Hz timer resolution.
+
+## Catalogue v1 — measured format and resident boundary
+
+Use an eight-byte title header rather than the six-byte escape prototype. The
+reference titles and group counts fit 16-bit lengths/counts, and the fixed width
+removes escape branches while costing the documented 5,808 bytes of directory
+space in Games. Preserve a 12-byte variant core because complete typed facts
+require a sparse extension stream in either case; compacting the core did not
+remove the extension cost. The split prefix key/range arrays remain directly
+searchable and are validated before access.
+
+Choose exact, directly addressable sections over whole-image compression. Facts
+that do not fit the compact core use dense even-aligned extension records;
+embedded definitions retain the stable IDs' readable meanings, and exact
+version spellings are stored in a dictionary. Archive names use a bounded
+32-entry suffix table, escaped high bytes and literal fallback, with no
+recursive expansion.
+
+All catalogue integers are explicit big-endian fields. Ordinary open performs
+bounded structural validation only; full verification recomputes integrity
+streamingly and reconstructs every name. This separates safe resident access
+from the stronger trust operation without imposing a full CRC or a second image
+allocation on ordinary open. The reader-only executable deliberately links no
+importer, XML, CSV, job or GUI object.
+
+All five current DATs produce deterministic bytes in host release/profile/debug
+and exact independent round trips. Games v1 is 337,972 bytes because complete
+typed facts are retained in extensions; the provisional 160–190 KiB model is
+not a licence to discard information. Faster-Amiga execution remains separate
+evidence from original-68000 cross-compilation and from an untested 2 MB
+minimum-machine run.

@@ -1,0 +1,142 @@
+/*
+ * Versioned catalogue writer and resident-reader boundary. Every on-disk value
+ * is explicitly encoded; native structures in this header are API state only.
+ * Reader strings and records are borrowed from an open resident catalogue.
+ */
+#ifndef WHDF_CATALOGUE_H
+#define WHDF_CATALOGUE_H
+#include <stddef.h>
+#include <stdio.h>
+#include "job.h"
+
+#define WHDF_CAT_MAGIC "WHDFCAT\0"
+#define WHDF_CAT_VERSION 1u
+#define WHDF_CAT_HEADER_SIZE 128u
+#define WHDF_CAT_SECTION_COUNT 8u
+#define WHDF_CAT_ARCHIVE_HEADER 14u
+#define WHDF_CAT_VARIANT_STRIDE 12u
+#define WHDF_CAT_TITLE_HEADER 8u
+#define WHDF_CAT_MISSING16 0xffffu
+
+typedef enum WHDF_CatalogueSection {
+    WHDF_SECTION_PREFIX = 0,
+    WHDF_SECTION_TITLES,
+    WHDF_SECTION_ALIASES,
+    WHDF_SECTION_VARIANTS,
+    WHDF_SECTION_ARCHIVES,
+    WHDF_SECTION_DEFINITIONS,
+    WHDF_SECTION_DICTIONARIES,
+    WHDF_SECTION_EXTENSIONS
+} WHDF_CatalogueSection;
+
+typedef enum WHDF_CatalogueCode {
+    WHDF_CAT_OK = 0,
+    WHDF_CAT_ARGUMENT,
+    WHDF_CAT_IO,
+    WHDF_CAT_MEMORY,
+    WHDF_CAT_FORMAT,
+    WHDF_CAT_UNSUPPORTED,
+    WHDF_CAT_INTEGRITY,
+    WHDF_CAT_CANCELLED
+} WHDF_CatalogueCode;
+
+typedef struct WHDF_Catalogue WHDF_Catalogue;
+typedef struct WHDF_CatalogueSectionView {
+    const unsigned char *data;
+    unsigned long size;
+} WHDF_CatalogueSectionView;
+
+typedef struct WHDF_TitleView {
+    const unsigned char *key;
+    unsigned long key_length, variant_index, variant_count;
+} WHDF_TitleView;
+
+typedef struct WHDF_VariantView {
+    unsigned long archive_offset, version_index, extension_index;
+    unsigned int language_mask, hardware_flags;
+} WHDF_VariantView;
+
+typedef struct WHDF_ArchiveView {
+    unsigned long size, crc32, expanded_length;
+    const unsigned char *encoded;
+    unsigned int encoded_length, crc_present, crc_valid, title_stripped;
+} WHDF_ArchiveView;
+
+typedef struct WHDF_FactView {
+    unsigned int field, id, qualifier, strength, conflict, occurrences;
+    unsigned long number;
+} WHDF_FactView;
+
+typedef struct WHDF_CatalogueInfo {
+    unsigned long pack_id, total_size, release_id, source_id;
+    unsigned long definition_id, build_id, title_count, variant_count;
+    unsigned long archive_count, prefix_count;
+    unsigned long integrity;
+} WHDF_CatalogueInfo;
+
+typedef struct WHDF_CatalogueBuildOptions {
+    const char *definitions_directory;
+    const char *dat_path;
+    const char *pack;
+    const char *output_path;
+} WHDF_CatalogueBuildOptions;
+
+/* Build, fully verify and atomically install a sibling candidate with backup. */
+WHDF_CatalogueCode whdf_catalogue_build(const WHDF_CatalogueBuildOptions *options);
+WHDF_Result whdf_catalogue_build_begin(const WHDF_CatalogueBuildOptions *options,
+                                       const WHDF_Observer *observer,
+                                       WHDF_Job **job);
+
+/* Ordinary open performs structural validation but does not recompute integrity. */
+WHDF_CatalogueCode whdf_catalogue_open(const char *path, WHDF_Catalogue **out);
+WHDF_CatalogueCode whdf_catalogue_verify(const char *path);
+void whdf_catalogue_close(WHDF_Catalogue **catalogue);
+WHDF_CatalogueCode whdf_catalogue_info(const WHDF_Catalogue *catalogue,
+                                       WHDF_CatalogueInfo *out);
+
+/* All iteration is bounded, resident-only and allocation-free. */
+unsigned long whdf_catalogue_prefix_count(const WHDF_Catalogue *catalogue);
+WHDF_CatalogueCode whdf_catalogue_prefix(const WHDF_Catalogue *catalogue,
+                                         unsigned long index,
+                                         unsigned int *key,
+                                         unsigned long *first_title,
+                                         unsigned long *title_count);
+unsigned long whdf_catalogue_title_count(const WHDF_Catalogue *catalogue);
+WHDF_CatalogueCode whdf_catalogue_title(const WHDF_Catalogue *catalogue,
+                                       unsigned long index,
+                                       WHDF_TitleView *out);
+unsigned long whdf_catalogue_variant_count(const WHDF_Catalogue *catalogue);
+WHDF_CatalogueCode whdf_catalogue_variant(const WHDF_Catalogue *catalogue,
+                                         unsigned long index,
+                                         WHDF_VariantView *out);
+WHDF_CatalogueCode whdf_catalogue_archive(const WHDF_Catalogue *catalogue,
+                                         unsigned long variant_index,
+                                         WHDF_ArchiveView *out);
+WHDF_CatalogueCode whdf_catalogue_platforms(const WHDF_Catalogue *catalogue,
+                                            unsigned long variant_index,
+                                            unsigned int *source,
+                                            unsigned int *resolved);
+unsigned long whdf_catalogue_fact_count(const WHDF_Catalogue *catalogue,
+                                        unsigned long variant_index);
+WHDF_CatalogueCode whdf_catalogue_fact(const WHDF_Catalogue *catalogue,
+                                       unsigned long variant_index,
+                                       unsigned long fact_index,
+                                       WHDF_FactView *out);
+
+/*
+ * Recover an exact XML-decoded archive name. The caller owns output. Success
+ * returns bytes written excluding the terminator. No I/O or allocation occurs.
+ */
+int whdf_catalogue_archive_name(const WHDF_Catalogue *catalogue,
+                                unsigned long variant_index,
+                                unsigned char *output, size_t capacity,
+                                size_t *written);
+
+/* Internal format helpers remain public to let tests avoid native packed structs. */
+unsigned int whdf_be16(const unsigned char *bytes);
+unsigned long whdf_be32(const unsigned char *bytes);
+void whdf_put_be16(unsigned char *bytes, unsigned int value);
+void whdf_put_be32(unsigned char *bytes, unsigned long value);
+unsigned long whdf_catalogue_crc32(const unsigned char *bytes, size_t length);
+
+#endif

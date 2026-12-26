@@ -1,0 +1,162 @@
+# Catalogue format and resident reader
+
+The version 1 catalogue is a self-contained, per-pack binary. The writer reads
+the existing bounded DAT/parser inputs, sorts each populated folded prefix
+range, emits independent aligned streams and verifies the sibling candidate
+before activation. The resident reader is a separate linkable module: it needs
+only `memory.o`, `format.o` and `reader.o`.
+
+## Version 1 byte contract
+
+All integers are unsigned big-endian values. Offsets are relative to the start
+of the file, record lengths exclude the following alignment bytes, and section
+lengths include their canonical four-byte tail padding. There are no native
+structures, pointers, ABI enums or host-sized values in the image.
+
+The 128-byte header is:
+
+| Offset | Width | Value |
+|---:|---:|---|
+| 0 | 8 | magic `57 48 44 46 43 41 54 00` (`WHDFCAT\0`) |
+| 8 | 2 | format version, currently 1 |
+| 10 | 2 | header size, 128 |
+| 12 | 4 | feature bits, zero for version 1 |
+| 16 | 4 | pack ID |
+| 20 | 4 | total file size |
+| 24 | 4 | release identity |
+| 28 | 2 | section count, 8 |
+| 30 | 2 | reserved zero |
+| 32 | 4 | source/DAT identity |
+| 36 | 4 | definition identity |
+| 40 | 4 | build identity |
+| 44 | 4 | title count |
+| 48 | 4 | variant count |
+| 52 | 4 | archive count |
+| 56 | 4 | populated-prefix count |
+| 60 | 4 | whole-image CRC32 |
+| 64 | 64 | eight `(offset, length)` 32-bit section pairs |
+
+The CRC32 uses the standard reflected `0xEDB88320` polynomial. The four bytes at
+60 are treated as zero while calculating it. This catalogue integrity value is
+independent of each archive's DAT CRC.
+
+## Sections and records
+
+Sections occur in this order, are four-byte aligned and are separately
+allocated so a fragmented Amiga does not need one catalogue-sized block:
+
+0. **Prefix**: sorted unique folded 16-bit keys, zero padding to four bytes,
+   then N+1 title-directory byte boundaries. The last boundary is the padded
+   title-section length.
+1. **Titles**: each record has a 32-bit first-variant index, 16-bit key length,
+   16-bit variant count and raw key bytes. Every record is padded to an even
+   address. Empty keys and zero counts are rejected. This is the simpler tested
+   eight-byte header; the reference directories need no 65,536-byte escape and
+   the six-byte alternative did not justify extra branches.
+2. **Aliases**: reserved empty section in version 1. Basic query aliases are not
+   implemented.
+3. **Variants**: fixed 12-byte records containing archive section offset,
+   language mask, compact hardware flags, exact-version dictionary index and
+   extension-block index. `0xFFFF` means absent.
+4. **Archives**: 14-byte header (`size`, CRC32, flags, encoded suffix length,
+   full recovered-name length), encoded bytes and one canonical pad byte if
+   required. Flags distinguish CRC absent, valid zero, and byte-exact title
+   stripping.
+5. **Definitions**: stable use-set of `(field, ID)` meanings, descriptions and
+   platform base/arcade facts. This makes the stored IDs readable without CSVs.
+6. **Dictionaries**: up to 32 suffix strings and exact version spellings, each
+   reached by a 32-bit payload offset and 16-bit length. Literal `0x80..0x9F`
+   tokens refer to suffix entries. `0xFE xx` is a literal escaped byte. Other
+   values through `0x7F` are literal; raw bytes `0xA0..0xFF` are rejected.
+   Expansion is one pass and cannot recurse.
+7. **Extensions**: dense even-length blocks. Each begins with fact count,
+   source-platform ID and resolved-platform ID, followed by 13-byte facts:
+   field, ID, qualifier, number, strength, conflict and occurrence count.
+
+Archive records retain exact unsigned 32-bit sizes and CRC values. CRC absent
+is different from a valid all-zero CRC. A title is removed from an archive name
+only when the exact key bytes match the start of the archive. Otherwise the full
+name is encoded literally, so unknown suffixes and both EmeraldMines CD
+extensions remain recoverable.
+
+ASCII A-Z folding is used only by prefix ordering and comparison. Other bytes
+are preserved as unsigned values. Keys are ordered by folded bytes, exact raw
+bytes, exact archive name and identity. Folding never merges case-only Games
+pairs.
+
+## Small fixture
+
+The independent tests include this minimal logical arrangement (offsets shown
+before section assembly):
+
+```text
+title  : 00 00 00 00 00 01 00 01  41 00
+           first variant 0, key length 1, count 1, "A", zero pad
+variant: 00 00 00 00 00 00 00 00  ff ff ff ff
+           archive offset 0, language/hardware zero, absent version/extension
+archive: 00 00 00 07 12 34 56 78  00 07 00 01 00 05  80 00
+           size 7, CRC 0x12345678, present+valid+stripped,
+           one encoded token 0x80, recovered name length 5, even padding.
+```
+
+The actual reference images are decoded byte-for-byte by
+`tools/catalogue_verify.py`; it does not call the C decoder.
+
+## Reader contract and trust
+
+`whdf_catalogue_open` validates the fixed header, section bounds, counts,
+alignment, padding, references, records, escapes, extensions and dictionary
+indices before exposing data. It allocates required sections largest-first,
+reads in physical file order and closes the file on every success and failure.
+Only section bases/lengths remain resident. The normal open deliberately does
+not recompute the whole-file CRC: structural validation protects access but
+cannot detect every byte change in an arbitrary image.
+
+`whdf_catalogue_verify` is the full trust path for a new or untrusted candidate.
+It performs ordinary open, streams the source through CRC32 with the stored
+integrity field zeroed, reconstructs every exact archive name and closes all
+resources before returning. The catalogue remains usable after the source file
+is removed. Accessors and iterators perform no I/O or heap allocation.
+
+Borrowed title/fact/archive views remain valid only until
+`whdf_catalogue_close`. Reconstructed names are copied into caller storage and
+survive closure. Bad indexes or undersized buffers return failure without
+reading beyond a section.
+
+## Build, activation and recovery
+
+`whdf_catalogue_build` and the cooperative job API build a sibling
+`<output>.candidate` on the destination volume. The existing DAT/parser path is
+used in a bounded inspect pass and a second range-writing pass. Prefix decreases
+are rejected explicitly; no invalid image is silently emitted. Work is reported
+through the existing job progress/cancellation path.
+
+The candidate is closed and fully reopened and verified before promotion. An
+existing output is renamed to `.backup`; the candidate is renamed only after
+verification and the final cancellation poll. If promotion fails, the previous
+file is restored. After a successful switch, the backup is retained as
+`.previous` through the next successful replacement. Interrupted states are
+resolved by replacing or restoring only these sibling names.
+
+Cancellation removes candidate/work files and leaves the active catalogue
+unchanged. Normal errors close all owned files and release all project-owned
+heap. No backup or temporary file is required by a loaded catalogue.
+
+## Commands and evidence
+
+```bat
+make TARGET=host catalogue-test
+build\host\release\catalogue_build.exe assets\defs Games "assets\dats\Game(2026-04-17).dat" build\Games.cat
+build\host\release\catalogue_read.exe --full build\Games.cat
+python tools\catalogue_verify.py release
+make verify
+```
+
+The reader-only executable demonstrates link separation from XML, CSV, parser,
+job and GUI objects. Host release/profile/debug builds and original-68000
+cross-builds are covered by verification. Hardware runs are reported separately.
+
+For Games, v1 currently occupies 337,972 bytes: prefix 1,620; titles 60,872;
+variants 47,676; archives 94,244; definitions 2,512; dictionaries 1,264; and
+extensions 129,656 bytes. The extension section intentionally prioritises
+complete typed facts over the provisional compact-file estimate.

@@ -168,8 +168,9 @@ def verify():
     if make is None:
         raise RuntimeError("GNU Make is required")
     from parser_verify import prepare, run_tests as run_parser
+    from catalogue_verify import main as run_catalogues
     prepare()
-    evidence = {"parser_tests": {}, "host_tests": {}, "job_tests": {}, "host_smoke": {}, "cross_compile": {}, "benchmarks": {}}
+    evidence = {"parser_tests": {}, "catalogue_tests": {}, "host_tests": {}, "job_tests": {}, "host_smoke": {}, "cross_compile": {}, "benchmarks": {}}
     logs = Path("build/verification")
     logs.mkdir(parents=True, exist_ok=True)
     # Override both flags, including flags inherited through parent MAKEFLAGS.
@@ -181,6 +182,9 @@ def verify():
                     f"build/host/{mode}/job_test.exe",
                     f"build/host/{mode}/parser_test.exe",
                     f"build/host/{mode}/parser_audit.exe",
+                    f"build/host/{mode}/catalogue_test.exe",
+                    f"build/host/{mode}/catalogue_build.exe",
+                    f"build/host/{mode}/catalogue_read.exe",
                     f"build/host/{mode}/memory_bench.exe",
                     f"build/host/{mode}/memory_direct.exe", "source-check"])
         (logs / f"host-{mode}.log").write_text(text, encoding="utf-8")
@@ -193,6 +197,7 @@ def verify():
                                              f"build/host/{mode}/catalogue.exe")
         evidence["parser_tests"][mode] = run_parser(f"build/host/{mode}/parser_test.exe",
                                                      f"build/host/{mode}/parser_audit.exe",mode)
+        evidence["catalogue_tests"][mode] = run_catalogues(mode)
         smoke = run([Path(f"build/host/{mode}/catalogue.exe").resolve()])
         if "job foundation ready" not in smoke:
             raise RuntimeError(f"bootstrap smoke test failed: {smoke}")
@@ -201,7 +206,9 @@ def verify():
             f"build/host/{mode}/memory_bench.exe", f"build/host/{mode}/memory_direct.exe")
         text = run([make, "TARGET=amiga", *flags, "amiga-test"])
         (logs / f"amiga-{mode}.log").write_text(text, encoding="utf-8")
-        for name in ("catalogue", "memory_test", "job_test", "parser_test", "parser_audit", "memory_bench", "memory_direct"):
+        for name in ("catalogue", "memory_test", "job_test", "parser_test", "parser_audit",
+                     "catalogue_test", "catalogue_build", "catalogue_read",
+                     "memory_bench", "memory_direct"):
             path = Path(f"build/amiga/{mode}/{name}")
             # HUNK_HEADER, big-endian; verifies output is not a host executable.
             if path.read_bytes()[:4] != b"\x00\x00\x03\xf3":

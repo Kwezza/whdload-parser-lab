@@ -32,11 +32,14 @@ and record significant choices and their reasoning in DECISIONS.md.
 
 ## Current implementation boundary
 
-The user authorised the parser, editable definitions and T01–T34 regressions,
-extending the memory/logging/job foundation. Do not start the catalogue format
-or later engine modules in this session. Read docs/STATUS.md for implemented commands and remaining hardware
-checks. Create source and test directories only as modules appear. Retrieve
-legacy examples from Git history rather than restoring old project clutter.
+The user authorised the parser, editable definitions, the versioned catalogue
+format, bounded writer/import path and resident reader through verification.
+Stop at build/load/verify, structural inspection, title/variant/archive
+iteration and exact name recovery. Do not start search/ranking, profiles,
+selection, network/publishing, Workbench UI or later engine modules. Read
+docs/STATUS.md for implemented commands and remaining hardware checks. Create
+source and test directories only as modules appear. Retrieve legacy examples
+from Git history rather than restoring old project clutter.
 
 Use C:/Amiga/Programming/whdload-catalogue for this rewrite worktree. Preserve the
 original checkout and the separate C:/Amiga/Programming/WHDFetch project.
