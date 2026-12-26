@@ -114,8 +114,8 @@ may remain. These reports have no catalogue activation or recovery semantics.
 `make verify` checks T01–T34, malformed CSV/XML, limits, definition errors,
 allocation failures, cancellation, custom packs, shuffled rows and all five DATs.
 Python's independent XML reader verifies all 5,121 names, sizes and CRCs.
-T31 compares the complete parsed classification fingerprint for missing versus
-empty ignore files; its catalogue-byte assertion is deferred until that format
-exists. T27 checks platform metadata and explicit hardware constraints, not a
+T31 verifies that a missing `ignore_tokens.csv` and a header-only file produce
+the same classification fingerprint and byte-identical Games catalogues.
+T27 checks platform metadata and explicit hardware constraints, not a
 finished selector. Appendix A remains unchanged. See [STATUS.md](STATUS.md) for
 separate host and native results and the outstanding minimum-machine validation.
