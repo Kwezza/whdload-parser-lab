@@ -1,7 +1,7 @@
 # Decisions
 
 The preparation decisions below are historical. The memory-foundation decision
-at the end records the newly authorised implementation scope.
+and jobs-foundation decisions at the end record the newly authorised scope.
 
 ## Preserve history, keep the rewrite tree minimal
 
@@ -117,3 +117,59 @@ Amiga was reachable in the session, so hardware execution, low-memory baseline,
 fragmentation and native timing remain pending. The release benchmark has coarse
 Windows CPU-time resolution and is not proof of zero wrapper overhead or Amiga
 performance. No parser files or modules were created.
+
+## Logging, cooperative lifecycle and activation boundary
+
+The user authorised stage 1C–E: logging, jobs, progress, cancellation and tests,
+committed locally, explicitly stopping before the parser. Implement a generic
+worker interface instead of fake ImportBegin routines that imply a DAT importer
+exists. Begin only validates/copies options; each Step schedules at most a bounded
+unit count; the backend is responsible for bounding each unit's time and I/O.
+A fixed job allocation and owned diagnostic arrays keep failure reporting
+allocation-free. Oversize durable strings fail explicitly instead of truncating.
+
+Callbacks receive typed borrowed events and caller-owned context. The engine
+has no progress printing, UI polling, time throttle or log file ownership. The
+client coalesces repainting and the core polls cancellation separately between
+units. Structured logger/event failures disable only their failed channel and
+are recorded separately; they do not change output bytes or activation results.
+Recursive Step/End/report calls are rejected without poisoning the outer job.
+
+Clean resources on terminal transition before notifying observers; keep the
+small job/owned summary until End clears its handle. Caller-owned observer
+contexts must outlive worker cleanup. This gives GUI close/cancel a single
+cleanup path and lets callers copy terminal diagnostics before disposal.
+
+Activation is a short backend-owned action behind a final cancellation poll.
+The backend must finish or restore before returning. Successful activation wins
+over a cancel flag raised during the action; an action failure stays ERROR.
+This is not a real file replacement implementation. Synthetic full-disk,
+validation and rename failures prove lifecycle behaviour only; filesystem crash
+recovery and all-DAT observer equivalence remain importer-stage work.
+
+The CLI demo generates/validates 16 bytes and copies an in-memory result. It
+supports plain/interactive/quiet/silent modes, deterministic cancellation and
+success/warning/cancel/error statuses 0/5/10/20. Host SIGINT and Amiga task break
+signals feed the same cancellation-query path. The CLI overrides vbcc's
+__chkabort with the documented __regargs ABI to preserve cleanup during I/O.
+A simulated GUI test drains cancellation/close between Steps; no Workbench UI
+is claimed. A CPU-clock repaint throttle is initial policy, not measured 68000
+wall-clock responsiveness. Native testing uses the reported faster 68040 target;
+the user noted that the Amiga 500 may be too slow, so it was not exercised.
+
+## Defensive native allocation boundary after interrupted testing
+
+The target restarted during an original release allocator run; the cause remains
+unconfirmed. The old release wrapper could pass near-address-space sizes into
+the native pool allocator, whose internal headers/rounding are not covered by
+project unsigned-size checks. Avoid repeating that unguarded path. Native builds
+now bound total runtime requests to LONG_MAX/2, reserving signed arithmetic
+headroom without adding allocation metadata or tracking. Prefix bytes count
+against the bound in tracked modes; host behaviour remains unchanged. This
+backend bound is far above supported-machine RAM and is not a binary format
+ceiling. Revisit it only with a verified alternative runtime/backend requirement.
+
+Added malloc/calloc/NULL-realloc maximum-size regressions. Guarded native memory
+and job suites passed in all three modes, as did eight native negative detector
+cases and the demo CLI result mappings. The interrupted run is retained as an
+unresolved observation rather than being relabelled as a pass or a proved cause.

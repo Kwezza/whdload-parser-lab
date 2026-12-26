@@ -92,6 +92,39 @@ def benchmark(api, direct):
     return samples
 
 
+def run_jobs(binary, app):
+    output = run([Path(binary).resolve()])
+    if "0 failures" not in output:
+        raise RuntimeError(output)
+    print(output.strip())
+    exe = Path(app).resolve()
+    cases = [([], 0), (["--interactive"], 0), (["--quiet"], 0),
+             (["--silent"], 0), (["--warning"], 5),
+             (["--quiet", "--fail"], 20), (["--cancel-after", "0"], 10),
+             (["--quiet", "--cancel-after", "3"], 10),
+             (["--interactive", "--cancel-after", "16"], 10)]
+    for args, code in cases:
+        result = subprocess.run([str(exe), "--demo", *args], capture_output=True)
+        if result.returncode != code:
+            raise RuntimeError(f"CLI {args}: {result.returncode}, expected {code}: {result.stderr!r}")
+        if "--quiet" in args or "--silent" in args:
+            if result.stdout:
+                raise RuntimeError(f"quiet/silent CLI printed routine output: {result.stdout!r}")
+        if "--silent" in args and result.stderr:
+            raise RuntimeError("silent successful job emitted diagnostics")
+        if "--interactive" not in args and b"\r" in result.stdout.replace(b"\r\n", b"\n"):
+            raise RuntimeError("redirected/plain output contains a redraw")
+        if "--interactive" in args and b"\r" not in result.stdout:
+            raise RuntimeError("interactive renderer did not redraw")
+        if "--fail" in args and b"validation failure" not in result.stderr:
+            raise RuntimeError("quiet mode lost its error")
+    for bad in (["--cancel-after", "-1"], ["--cancel-after", "1x"],
+                ["--cancel-after", "9999999999999999999999999"], ["--unknown"]):
+        run([exe, "--demo", *bad], expected=20)
+    print(f"PASS CLI modes/return codes/cancellation and {len(cases)+4} process scenarios")
+    return output.strip()
+
+
 def release_evidence():
     obj = Path("build/host/release/src/core/memory.o")
     symbols = run(["nm", "-a", obj])
@@ -113,6 +146,9 @@ def release_evidence():
     amiga_symbols = run(["vlink", "-bamigahunk", "-x", "-Bstatic", "-Cvbcc",
                          "-nostdlib", "-mrel", lib / "startup.o",
                          "build/amiga/release/src/core/memory.o",
+                         "build/amiga/release/src/core/log.o",
+                         "build/amiga/release/src/core/job.o",
+                         "build/amiga/release/src/platform/cli_break.o",
                          "build/amiga/release/src/cli/main.o", f"-L{lib}",
                          "-lamiga", "-lauto", "-lvc", "-s", "-Rshort", "-M",
                          "-o", "build/amiga/release/catalogue-map"])
@@ -130,7 +166,7 @@ def verify():
     make = shutil.which("make")
     if make is None:
         raise RuntimeError("GNU Make is required")
-    evidence = {"host_tests": {}, "host_smoke": {}, "cross_compile": {}, "benchmarks": {}}
+    evidence = {"host_tests": {}, "job_tests": {}, "host_smoke": {}, "cross_compile": {}, "benchmarks": {}}
     logs = Path("build/verification")
     logs.mkdir(parents=True, exist_ok=True)
     # Override both flags, including flags inherited through parent MAKEFLAGS.
@@ -139,6 +175,7 @@ def verify():
                         ("debug", ["MEMDEBUG=1", "MEMPROFILE=0"])):
         text = run([make, "TARGET=host", *flags, "all",
                     f"build/host/{mode}/memory_test.exe",
+                    f"build/host/{mode}/job_test.exe",
                     f"build/host/{mode}/memory_bench.exe",
                     f"build/host/{mode}/memory_direct.exe", "source-check"])
         (logs / f"host-{mode}.log").write_text(text, encoding="utf-8")
@@ -147,15 +184,17 @@ def verify():
             if "checks," in line or line.startswith("PASS ") or line.startswith("benchmark CPU"):
                 print(line)
         evidence["host_tests"][mode] = run_tests(f"build/host/{mode}/memory_test.exe", mode)
+        evidence["job_tests"][mode] = run_jobs(f"build/host/{mode}/job_test.exe",
+                                             f"build/host/{mode}/catalogue.exe")
         smoke = run([Path(f"build/host/{mode}/catalogue.exe").resolve()])
-        if "memory foundation ready" not in smoke:
+        if "job foundation ready" not in smoke:
             raise RuntimeError(f"bootstrap smoke test failed: {smoke}")
         evidence["host_smoke"][mode] = smoke.strip()
         evidence["benchmarks"][mode] = benchmark(
             f"build/host/{mode}/memory_bench.exe", f"build/host/{mode}/memory_direct.exe")
         text = run([make, "TARGET=amiga", *flags, "amiga-test"])
         (logs / f"amiga-{mode}.log").write_text(text, encoding="utf-8")
-        for name in ("catalogue", "memory_test", "memory_bench", "memory_direct"):
+        for name in ("catalogue", "memory_test", "job_test", "memory_bench", "memory_direct"):
             path = Path(f"build/amiga/{mode}/{name}")
             # HUNK_HEADER, big-endian; verifies output is not a host executable.
             if path.read_bytes()[:4] != b"\x00\x00\x03\xf3":
@@ -180,7 +219,7 @@ def verify():
     evidence["release"] = release_evidence()
     evidence["toolchain"] = {"gcc": run(["gcc", "--version"]).splitlines()[0],
                              "make": run([make, "--version"]).splitlines()[0]}
-    evidence["hardware"] = "not run: no reachable Amiga at session check"
+    evidence["hardware"] = "not exercised by verify; see docs/STATUS.md for separate native runs"
     (logs / "results.json").write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
     print("PASS verification; evidence in build/verification/results.json")
 
@@ -192,6 +231,8 @@ if __name__ == "__main__":
             source_check()
         elif command == "run-tests":
             run_tests(*sys.argv[2:])
+        elif command == "run-jobs":
+            run_jobs(*sys.argv[2:])
         elif command == "benchmark":
             benchmark(*sys.argv[2:])
         elif command == "verify":

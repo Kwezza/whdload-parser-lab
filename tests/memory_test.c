@@ -34,6 +34,9 @@ static int basic_contract(void)
     CHECK(whdf_calloc(0, 8) == NULL);
     CHECK(whdf_calloc(8, 0) == NULL);
     CHECK(whdf_calloc(impossible, 2) == NULL);
+    CHECK(whdf_malloc(impossible) == NULL);
+    CHECK(whdf_calloc(1, impossible) == NULL);
+    CHECK(whdf_realloc(NULL, impossible) == NULL);
     CHECK(whdf_realloc(NULL, 0) == NULL);
     CHECK(whdf_strdup(NULL) == NULL);
     whdf_free(NULL);
@@ -94,7 +97,8 @@ static int basic_contract(void)
     CHECK(p != NULL);
     if (p != NULL) {
         p[0] = 0x71;
-        /* Reaches the runtime allocator, unlike tracked prefix overflow. */
+        /* Host exercises a runtime rejection. Native protects the legacy pool
+         * allocator from extreme address-space-sized requests at its boundary. */
         CHECK(whdf_realloc(p, impossible / 2) == NULL);
         CHECK(p[0] == 0x71);
     }

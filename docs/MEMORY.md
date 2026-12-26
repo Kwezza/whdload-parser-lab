@@ -17,6 +17,11 @@ still be paired with their OS release functions. The manager is single-threaded.
   On success use the returned pointer; previous borrowed pointers are invalid.
 - Multiplication and tracked-prefix additions are checked before allocation.
   `whdf_strdup(NULL)` returns NULL; an empty string still owns a one-byte copy.
+- The native Amiga backend rejects runtime requests above `LONG_MAX / 2`
+  (1 GiB minus one), with tracking prefixes deducted in tracked modes. This
+  defensive headroom prevents near-address-space requests reaching the legacy
+  pool allocator. It is a per-allocation backend bound, not a catalogue format
+  limit. Host runtime limits are unchanged.
 - Prefixes use a scalar-alignment union. Whole prefixes preserve runtime malloc
   alignment for supported C99 scalar types on GCC and vbcc. Do not request
   compiler-specific over-aligned types through this interface.
@@ -113,3 +118,15 @@ pointers to prevent dead-allocation elimination; small timing differences are
 not a strict wrapper-overhead measurement. Executable-size differences also
 include the other API functions linked from memory.o. Do not extrapolate Windows
 results to the Amiga or claim runtime allocator overhead has disappeared.
+
+## Native extreme-size regression
+
+During this session the original release memory suite coincided with a restart
+of the registered Amiga target. Its cause is unconfirmed. The old release API
+could forward `(size_t)-1` resize requests directly to the native runtime.
+A defensive native backend bound now rejects such requests (also calloc,
+strdup and tracked-prefix paths) before the pool allocator can perform its own
+size/header arithmetic. Three explicit maximum-size regressions were added.
+The guarded memory suite and eight negative detectors subsequently passed on
+the reported 68040 target. This does not establish the restart's root cause or
+validate the minimum 2 MB 68000 profile. See STATUS.md for the native record.

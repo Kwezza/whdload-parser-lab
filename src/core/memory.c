@@ -12,6 +12,18 @@
 #include <string.h>
 
 #define WHDF_SIZE_MAX ((size_t)-1)
+#if WHDF_PLATFORM_AMIGA
+/*
+ * Native testing exposed a restart during the old extreme-size suite. Do not
+ * pass near-address-space requests to the vbcc/Amiga pool allocator: its own
+ * headers/rounding are outside our unsigned-overflow checks. This conservative
+ * 1 GiB-minus-one backend ceiling leaves signed arithmetic headroom; it is not
+ * a catalogue/file-format limit. Host runtime limits remain unchanged.
+ */
+#define WHDF_RUNTIME_LIMIT ((size_t)LONG_MAX / 2)
+#else
+#define WHDF_RUNTIME_LIMIT WHDF_SIZE_MAX
+#endif
 
 #if WHDF_MEMDEBUG || WHDF_MEMPROFILE
 
@@ -55,7 +67,7 @@ static int valid_size(size_t size, size_t previous)
 {
     if (size > stats.largest_request)
         stats.largest_request = size;
-    if (size > WHDF_SIZE_MAX - OVERHEAD ||
+    if (size > WHDF_RUNTIME_LIMIT - OVERHEAD ||
         size > WHDF_SIZE_MAX - (stats.live_bytes - previous)) {
         stats.failures++;
         stats.last_failed_request = size;
@@ -483,12 +495,12 @@ int whdf_mem_reset(void)
 
 void *whdf_malloc(size_t size)
 {
-    return size != 0 ? malloc(size) : NULL;
+    return size != 0 && size <= WHDF_RUNTIME_LIMIT ? malloc(size) : NULL;
 }
 
 void *whdf_calloc(size_t count, size_t size)
 {
-    if (count == 0 || size == 0 || count > WHDF_SIZE_MAX / size)
+    if (count == 0 || size == 0 || count > WHDF_RUNTIME_LIMIT / size)
         return NULL;
     return calloc(count, size);
 }
@@ -501,6 +513,7 @@ void *whdf_realloc(void *ptr, size_t size)
         free(ptr);
         return NULL;
     }
+    if (size > WHDF_RUNTIME_LIMIT) return NULL;
     return realloc(ptr, size);
 }
 
@@ -511,7 +524,7 @@ char *whdf_strdup(const char *text)
     if (text == NULL)
         return NULL;
     length = strlen(text);
-    if (length == WHDF_SIZE_MAX)
+    if (length >= WHDF_RUNTIME_LIMIT)
         return NULL;
     ptr = malloc(length + 1);
     if (ptr != NULL)

@@ -30,38 +30,44 @@ BUILD := build/$(TARGET)/$(MODE)
 DEFINES := -DWHDF_MEMDEBUG=$(MEMDEBUG) -DWHDF_MEMPROFILE=$(MEMPROFILE)
 ifeq ($(TARGET),host)
 CC := $(HOST_CC)
-CFLAGS := -std=c99 -O2 -Wall -Wextra -Werror -pedantic -Iinclude $(DEFINES)
+CFLAGS := -std=c99 -O2 -Wall -Wextra -Werror -pedantic -Iinclude $(DEFINES) -DWHDF_PLATFORM_AMIGA=0
 EXT := .exe
 LDFLAGS :=
 else ifeq ($(TARGET),amiga)
 CC := $(AMIGA_CC)
-CFLAGS := +aos68k -c99 -cpu=68000 -O2 -Iinclude $(DEFINES)
+CFLAGS := +aos68k -c99 -cpu=68000 -O2 -Iinclude $(DEFINES) -DWHDF_PLATFORM_AMIGA=1
 EXT :=
 LDFLAGS := +aos68k -cpu=68000 -lamiga -lauto
 else
 $(error TARGET must be host or amiga)
 endif
 
-CORE := $(BUILD)/src/core/memory.o
+MEMORY := $(BUILD)/src/core/memory.o
+CORE := $(MEMORY) $(BUILD)/src/core/log.o $(BUILD)/src/core/job.o
+CLIENT := $(BUILD)/src/platform/cli_break.o
 APP := $(BUILD)/catalogue$(EXT)
 TEST := $(BUILD)/memory_test$(EXT)
+JOB_TEST := $(BUILD)/job_test$(EXT)
 BENCH := $(BUILD)/memory_bench$(EXT)
 DIRECT := $(BUILD)/memory_direct$(EXT)
 
 .PHONY: all test amiga-test benchmark verify regression source-check
 all: $(APP)
 
-$(BUILD)/%.o: %.c include/memory.h Makefile
+$(BUILD)/%.o: %.c $(wildcard include/*.h) Makefile
 	@$(PYTHON) -c "from pathlib import Path; Path('$(@D)').mkdir(parents=True, exist_ok=True)"
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(APP): $(CORE) $(BUILD)/src/cli/main.o
+$(APP): $(CORE) $(CLIENT) $(BUILD)/src/cli/main.o
 	$(CC) $(LDFLAGS) $^ -o $@
 
-$(TEST): $(CORE) $(BUILD)/tests/memory_test.o
+$(TEST): $(MEMORY) $(BUILD)/tests/memory_test.o
 	$(CC) $(LDFLAGS) $^ -o $@
 
-$(BENCH): $(CORE) $(BUILD)/benchmarks/memory_bench.o
+$(JOB_TEST): $(CORE) $(CLIENT) $(BUILD)/tests/job_test.o
+	$(CC) $(LDFLAGS) $^ -o $@
+
+$(BENCH): $(MEMORY) $(BUILD)/benchmarks/memory_bench.o
 	$(CC) $(LDFLAGS) $^ -o $@
 
 # The comparison intentionally bypasses the API, in this one benchmark only.
@@ -73,13 +79,14 @@ source-check:
 	$(PYTHON) tools/verify.py source-check
 
 ifeq ($(TARGET),host)
-test: $(TEST) source-check
+test: $(TEST) $(JOB_TEST) $(APP) source-check
 	$(PYTHON) tools/verify.py run-tests $(TEST) $(MODE)
+	$(PYTHON) tools/verify.py run-jobs $(JOB_TEST) $(APP)
 benchmark: $(BENCH) $(DIRECT)
 	$(PYTHON) tools/verify.py benchmark $(BENCH) $(DIRECT)
 else
 test: amiga-test
-amiga-test: $(TEST) $(APP) $(BENCH) $(DIRECT) source-check
+amiga-test: $(TEST) $(JOB_TEST) $(APP) $(BENCH) $(DIRECT) source-check
 	@echo Cross-compiled 68000 binaries in $(BUILD). Hardware execution is a separate check.
 benchmark: $(BENCH) $(DIRECT)
 	@echo Cross-compiled 68000 benchmarks in $(BUILD). Run on Amiga to measure.

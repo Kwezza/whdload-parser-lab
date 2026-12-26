@@ -1,111 +1,135 @@
 # Status
 
-Minimal host/68000 builds and the unified memory manager are implemented.
-**The parser has not started.** Scope is limited to specification stages 0
-(build foundation) and 1A–B (memory foundation).
+Logging, cooperative jobs, progress and cancellation (stage 1C–E) are implemented
+on top of the memory foundation. **No parser or catalogue implementation exists.**
+Changes are committed locally on `rewrite/whdfetch`; no push or merge is authorised.
 
-## Implemented
+## Current implementation
 
-- `include/memory.h`, `src/core/memory.c`: malloc/calloc/realloc/free/portable
-  strdup, consistent zero-size handling, checked size arithmetic and ownership.
-- Release: runtime storage with no tracking prefix, state or diagnostic API.
-- Profile: aligned size prefix, allocations/releases/resizes/failures, live and
-  peak requested bytes, largest request and separate bookkeeping overhead.
-- Debug: live registry, source/owner/ID reports, front/back guards, exact identity
-  snapshots, one-shot/persistent failures and requested-byte budgets. Failed
-  resize preserves its original block. Debug resizes deliberately move.
-- `src/cli/main.c`: minimal shared-core executable, not a parser or reader.
-- `tests/memory_test.c`: shared host/Amiga contract, accounting, failure/cleanup,
-  checkpoint, budget and synthetic ownership stress tests, plus eight negatives.
-- `Makefile`, `tools/verify.py`, `benchmarks/memory_bench.c`: isolated builds,
-  raw-allocation source checks, all-mode verification and direct-runtime comparison.
-- See [MEMORY.md](MEMORY.md) for contracts, diagnostic limitations and native runs.
+- `include/memory.h`, `src/core/memory.c`: release/profile/debug allocation API,
+  ownership/guards/checkpoints/fault injection and a defensive native size bound.
+- `include/log.h`, `src/core/log.c`: structured threshold-filtered optional logging,
+  allocation-free dispatch, sink-failure isolation and recursive-write rejection.
+- `include/job.h`, `src/core/job.c`: Begin/Step/Cancel/Summary/End, bounded worker
+  scheduling, exact-once cleanup, owned terminal diagnostics, optional observers,
+  phase/count/overall validation and a final cancellation/activation barrier.
+- `src/cli/main.c`: deterministic synthetic demo, plain/interactive/quiet/silent
+  rendering and return codes 0/5/10/20. It never reads a DAT or writes a catalogue.
+- `src/platform/cli_break.c`: host SIGINT and Amiga Ctrl-C task-signal adapter,
+  including vbcc's __regargs __chkabort override for cooperative cleanup.
+- `tests/memory_test.c`, `tests/job_test.c`, `tools/verify.py`: shared C suites,
+  isolated negatives, simulated GUI, CLI subprocess checks and all-mode builds.
+- Contracts and limitations: [MEMORY.md](MEMORY.md), [JOBS.md](JOBS.md).
 
-## Commands
+## Repeatable commands
 
-Run from `C:/Amiga/Programming/whdload-catalogue` in PowerShell or cmd:
+From `C:/Amiga/Programming/whdload-catalogue`:
 
 ```bat
 make TARGET=host
 make TARGET=host test
 make TARGET=host MEMPROFILE=1 test
 make TARGET=host MEMDEBUG=1 test
-make TARGET=host benchmark
-make TARGET=host MEMPROFILE=1 benchmark
+build\host\release\catalogue.exe --demo
+build\host\release\catalogue.exe --demo --quiet --cancel-after 3
 make TARGET=amiga
-make TARGET=amiga MEMPROFILE=1 amiga-test
 make TARGET=amiga MEMDEBUG=1 amiga-test
+make TARGET=amiga MEMPROFILE=1 amiga-test
 make verify
 ```
 
-`regression` aliases `verify`. All outputs are ignored under
-`build/<host|amiga>/<release|profile|debug>/`. `amiga-test` cross-compiles only.
-`verify` works without hardware, writes build logs and results to
-`build/verification/`, and checks fixtures and release tracking removal.
-No bundle target is implemented yet. No generated reports/binaries are tracked.
+The cancel-after example intentionally exits 10. `regression` aliases `verify`.
+Outputs are isolated under ignored `build/<platform>/<mode>/`. `amiga-test`
+compiles; it does not run remotely. `verify` requires no hardware and writes
+build logs and results to `build/verification/results.json`. Native tool replies
+are separately saved locally as `build/verification/native-results.json`.
+No bundle target or importer commands exist yet.
 
-## Validation evidence
+## Host and cross-compilation evidence
 
-Toolchains: GCC 15.1.0 (MSYS2 Rev5), GNU Make 4.4.1 (Windows32), Python 3.13,
-and installed vbcc at `C:/VBCC`. Host compilation uses C99, `-O2 -Wall -Wextra
--Werror -pedantic`; Amiga uses `+aos68k -c99 -cpu=68000 -O2`, with `-lamiga
--lauto` at link. The auto library supplies the test suite's soft-float helper
-library base; neither build requests an FPU. Minimal executables both build;
-the host executable prints its memory-foundation message and exits successfully.
+GCC 15.1.0 / GNU Make 4.4.1 Windows32 / Python 3.13; vbcc at `C:/VBCC`.
+Host flags: C99, `-O2 -Wall -Wextra -Werror -pedantic`.
+Amiga flags: `+aos68k -c99 -cpu=68000 -O2 -DWHDF_PLATFORM_AMIGA=1`, linked
+with `-lamiga -lauto`. No FPU instructions are requested. All objects remain
+isolated by memory mode. The Amiga runtime and ABI compile checks pass.
 
-| Check | Result |
-|---|---|
-| Host release suite | 730 checks, zero failures |
-| Host profiling suite | 749 checks, zero failures |
-| Host debug suite | 12,381 checks, zero failures |
-| Isolated debug negatives | Eight expected detector exits (20), each checked against its diagnostic |
-| Fault injection | Every allocation/resize in a five-attempt synthetic job, one-shot and persistent, unwinds to retained-owner checkpoint |
-| Budget/ownership | Every byte budget through job completion; equal-byte identity replacement; retry/cleanup; 10,000 allocation cycles and 1,000 synthetic job cancellations |
-| 68000 cross-compilation | Application, tests and both benchmark variants built in release/profile/debug; HUNK executable headers verified |
-| Release elision | Host nm/disassembly and 68000 linker map/objects contain no project tracking API/state or diagnostic strings |
-| Build/source boundaries | Mixed modes rejected by Make/header; raw allocator source check passes; five DAT hashes unchanged |
+| Suite | Release | Profile | Debug |
+|---|---:|---:|---:|
+| Host memory checks | 733 | 752 | 12,384 |
+| Host logging/job checks | 6,358 | 6,359 | 6,488 |
+| Failures | 0 | 0 | 0 |
 
-`build/verification/results.json` contains the full machine-readable host results,
-benchmark samples and cross-compilation labels. Release symbols/disassembly are
-under `build/host/release/`; the Amiga release map is
-`build/amiga/release/catalogue.map`. The host memory object was 1,419 bytes and
-Amiga memory object 792 bytes in the recorded release build. Those are object
-file sizes, not resident heap use. Host profiling/debug per-block bookkeeping
-was 16/72 bytes; requested payload peaks and overhead are reported separately.
+All three host modes also pass 13 CLI process scenarios, covering plain and
+interactive output, quiet/silent policies, warning/error/cancel return codes and
+invalid arguments. Eight isolated debug allocator negatives return expected
+status 20 and their required detector messages. Both C suites, CLI and benchmarks
+cross-compile for the original 68000; executable HUNK headers are verified.
 
-A seven-run Windows CPU-time comparison of 200,000 allocation/free iterations
-reported median release API/direct times of 7/7 ms, profile/direct 8/7 ms and
-debug/direct 10/7 ms, with matching checksums. Resolution is 1 ms; results are
-coarse host observations, not an Amiga speed claim or proof of zero wrapper cost.
-Re-running produces new samples; source/object inspection is the tracking-elision
-proof. Debug transient resize copies, runtime allocator overhead, stack and OS
-resources are excluded from requested-byte accounting.
+Lifecycle tests cover every synthetic unit's cancellation boundary, cancellation
+just before activation, late cancellation inside successful activation, failure
+with concurrent cancellation, aborted End, terminal immutability, bounded/zero
+budgets, re-entry rejection, exact-once cleanup and every fixture allocation
+failure. Successful observer configurations produce the same independently
+expected bytes. Failures retain the old active byte image and release only
+candidate resources. A simulated GUI coalesces paints and handles close/cancel
+between Step calls. Progress tests include unknown/empty totals, phase changes,
+regressions, early 100%, copied text boundaries and ULONG_MAX arithmetic.
 
-## Hardware and remaining limitations
+Raw-allocation source checks, fixture hashes, mixed-mode rejection and release
+tracking elision still pass. Host nm/disassembly and Amiga linker-map evidence
+live under the corresponding release build directory. Memory benchmarks remain
+coarse host CPU-time samples, not an Amiga speed claim. No generated evidence is
+tracked. See the JSON output for the latest samples rather than treating prior
+medians as performance requirements.
 
-Amigent at `127.0.0.1:7846` refused connection. The registered A600, Amiga and
-Amiga500+ were all reported offline. No hardware/emulator test, transfer, native
-memory-pressure run or Amiga timing was performed. Cross-compilation cannot
-establish actual 68000 alignment behaviour, OS/runtime compatibility or available
-memory. Run isolated tests on the 2 MB 68000 baseline and expanded 68030 when
-available, recording OS/CPU/RAM/largest block/stack and timings. Native test
-binaries and negative-case instructions are in [MEMORY.md](MEMORY.md).
+## Native target execution
 
-Search/profile modules do not exist, so the spec's real 10,000-search and
-1,000-profile-change stress checks remain pending. Synthetic allocator loops do
-not satisfy those later integration checks. Operation-level cache eviction,
-exactly-one retry and low-memory explanation remain future engine work; the
-allocator exposes failure size and controls without owning caches or jobs.
+Used registered `Amiga` at `192.168.11.100`, reported 68040 without FPU,
+AmigaOS 3.2 / Kickstart 47.102 / Workbench 47.5 / Exec 47.8. Reported installed
+memory: about 2 MB Chip + 8 MB Fast. Before guarded execution, free memory was
+about 7.6 MB with largest Fast block 5,444,264 bytes. Commands requested a
+32,768-byte stack. New executables were copied only to the isolated RAM directory
+`RAM:WHDLC-Jobs-Guarded-02`; no installed program or existing file was replaced.
 
-## Repository and next step
+| Guarded native suite | Release | Profile | Debug |
+|---|---:|---:|---:|
+| Memory checks | 733 | 752 | 12,348 |
+| Logging/job checks | 6,358 | 6,359 | 6,488 |
+| Failures | 0 | 0 | 0 |
 
-Worktree: `C:/Amiga/Programming/whdload-catalogue`, branch `rewrite/whdfetch`.
-Same GitHub repository: Kwezza/whdload-parser-lab. Changes remain local; no rewrite
-push/merge. Original checkout stays clean on main at `8806a06`; the occupied
-WHDFetch project is untouched. Legacy references remain in commit `afe20e0`.
+The debug memory count differs from host because size-based budget tests use
+native pointer/structure sizes. All eight native negative cases returned 20
+with the expected diagnostic. Native CLI plain/interactive/quiet/silent success,
+warning (5), quiet error (20) and early/mid/late cancellation (10) were exercised.
+The native task-break path was injected by the job suite. No mouse/keyboard
+automation was used. Native tests reported maximum measured Step CPU ticks of
+zero at 50 ticks/sec; the 20 ms timer resolution cannot establish actual latency
+or responsiveness on a stock 68000. Reported target properties do not establish
+whether it represents the required real/emulated baseline configuration.
 
-Stop before parser work. Hardware validation can be completed when reachable.
-When the user authorises the next implementation stage, add logging, operation
-lifecycle, observer/progress/cancellation interfaces and their cleanup tests
-(stage 1C–E) before long importer operations. Recheck the specification and
-record decisions; do not treat the binary format or performance models as frozen.
+An earlier unguarded release allocator run coincided with a target restart and
+lost its RAM log/job. The cause is unconfirmed; it was not marked passed. Review
+found that near-address-space requests could reach the runtime directly. A
+conservative native per-allocation runtime bound (LONG_MAX/2, about 1 GiB minus
+one; own prefixes deducted) now prevents that path. Host limits are unchanged.
+The guarded suites above and CLI runs completed without a further restart.
+This observation and the defensive change do not prove the original root cause.
+
+The A600 was also reachable and reported a 68040/64 MB Fast configuration but
+was not used for these executions. The user noted the Amiga 500 may be too slow;
+it was not exercised. The connector offered Amigent 1.9.0 while this PC uses
+1.8.0; the installed version was left unchanged.
+
+## Boundaries and next step
+
+No parser, XML reader, CSV compiler, real file writer/activation, Workbench window
+or network client was added. Full-disk/rename/validation faults in lifecycle
+checks are synthetic backend failures, not filesystem recovery tests. Real DAT
+observer equivalence and cancellation during import remain future acceptance
+work. The 2 MB 68000 baseline, expanded 68030 measurements, manual native Ctrl-C,
+fragmentation and real search/profile stress remain pending.
+
+Stop here pending the user's next instruction. The foundation is ready for the
+next parser/definitions milestone when authorised. The original checkout stays
+clean on main at `8806a06`; the separate WHDFetch project is untouched. Legacy
+material remains available in `afe20e0`; see [DECISIONS.md](DECISIONS.md).
