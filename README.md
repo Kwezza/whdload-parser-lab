@@ -17,7 +17,7 @@ The five unchanged reference DATs live in `assets/dats/`. Create source, test
 and build directories only as implementation begins. Legacy code, definitions,
 profiles, tests and documentation remain available in Git history.
 
-Worktree: `C:/Amiga/Programming/WHDFetch-database`, branch `rewrite/whdfetch`.
+Worktree: `C:/Amiga/Programming/whdload-catalogue`, branch `rewrite/whdfetch`.
 The original `whdload-parser-lab` checkout remains on `main`; the separate
 `C:/Amiga/Programming/WHDFetch` project is untouched. Preparation is committed
 locally. No rewrite changes have been published.

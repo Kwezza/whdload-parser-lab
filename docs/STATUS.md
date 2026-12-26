@@ -1,6 +1,6 @@
 # Status
 
-Repository cleanup complete. **C implementation has not started.**
+Repository cleanup and worktree rename complete. **C implementation has not started.**
 
 ## Current tree
 
@@ -12,7 +12,7 @@ catalogue snapshots were removed from this worktree. No source or test skeleton
 has been created. All legacy material is recoverable from pre-cleanup commit
 `afe20e0`; see [DECISIONS.md](DECISIONS.md) for retrieval commands.
 
-Worktree: `C:/Amiga/Programming/WHDFetch-database`, branch `rewrite/whdfetch`.
+Worktree: `C:/Amiga/Programming/whdload-catalogue`, branch `rewrite/whdfetch`.
 Original checkout: `C:/Amiga/Programming/whdload-parser-lab`, branch `main` at
 `8806a06`. The occupied `C:/Amiga/Programming/WHDFetch` project is untouched.
 Cleanup and earlier rewrite preparation remain local. No rewrite push or merge

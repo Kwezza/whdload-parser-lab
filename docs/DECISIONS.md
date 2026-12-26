@@ -52,7 +52,16 @@ and remote publication until authorised.
 ## Preserve separate projects and publication scope
 
 The proposed `C:/Amiga/Programming/WHDFetch` location already contains another
-project. The rewrite uses `C:/Amiga/Programming/WHDFetch-database` on
+project. The rewrite uses `C:/Amiga/Programming/whdload-catalogue` on
 `rewrite/whdfetch`. Do not touch the occupied project or original checkout.
 The cleanup is committed locally. No rewrite push, merge, new C implementation,
 build rules or executable tests are part of this preparation session.
+
+## Use a neutral worktree folder name
+
+The user chose `C:/Amiga/Programming/whdload-catalogue` to avoid tying the
+working folder to a product name. Git worktree move updated the registered
+location from the previous folder. This remains a worktree of the existing
+Kwezza/whdload-parser-lab repository on `rewrite/whdfetch`; no new repository,
+branch rename or product rename was requested. Current documentation paths were
+updated. C implementation remains deferred and this change is committed locally.

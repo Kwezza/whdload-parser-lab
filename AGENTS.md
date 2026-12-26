@@ -40,6 +40,6 @@ rewrite documentation and the five reference DATs in this clean starting tree.
 Retrieve legacy examples from Git history when needed; do not restore old agent
 instructions or assume legacy outputs define correct rewrite behaviour.
 
-Use C:/Amiga/Programming/WHDFetch-database for this rewrite worktree. Preserve the
+Use C:/Amiga/Programming/whdload-catalogue for this rewrite worktree. Preserve the
 original checkout and the separate C:/Amiga/Programming/WHDFetch project.
 Commit locally; remote publication requires user authorisation.
