@@ -574,14 +574,28 @@ static WHDF_CatalogueCode open_once(
         fclose(file);
         return WHDF_CAT_MEMORY;
     }
-    if (fread(header, 1, sizeof(header), file) != sizeof(header)) {
-        code = ferror(file) || !feof(file) ? WHDF_CAT_IO :
-                                             WHDF_CAT_FORMAT;
+    if (fseek(file, 0, SEEK_END) != 0) {
+        code = WHDF_CAT_IO;
         goto done;
     }
-    if (fseek(file, 0, SEEK_END) != 0 ||
-        (file_size = (unsigned long)ftell(file)) < sizeof(header)) {
+    {
+        long position = ftell(file);
+        if (position < 0) {
+            code = WHDF_CAT_IO;
+            goto done;
+        }
+        file_size = (unsigned long)position;
+    }
+    if (file_size < sizeof(header)) {
         code = WHDF_CAT_FORMAT;
+        goto done;
+    }
+    if (fseek(file, 0, SEEK_SET) != 0) {
+        code = WHDF_CAT_IO;
+        goto done;
+    }
+    if (fread(header, 1, sizeof(header), file) != sizeof(header)) {
+        code = WHDF_CAT_IO;
         goto done;
     }
     code = parse_header(catalogue, header, file_size);

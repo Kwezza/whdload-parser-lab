@@ -69,13 +69,12 @@ build timing) completed between 19:29:29 and 19:29:41 on the Amiga clock (about
 68040/expanded-RAM target only, not a 7 MHz 68000 timing claim.
 
 The follow-up close/recovery/qualifier/padding pass is host-verified in all
-three modes and cross-compiled for the original 68000. A native DemosBeta run
-on the registered A600 68040 completed far enough to exercise the new close
-and recovery faults; it rejected an over-strict rollback call-count assertion
-while the content checks passed. The assertion was changed to require the
-staged failure and verify restored/retained content instead. The subsequent
-rerun left the Amiga unreachable, so a fresh native pass is pending and that
-unresolved hardware observation is not marked as a pass.
+three modes and cross-compiled for the original 68000. Native DemosBeta
+release/profile runs on the registered 68040 verified exact-once close handling,
+seven-byte truncation as a format error, full-length damaged-magic recovery and
+a three-step failed-rename/rollback callback sequence. Both runs returned zero
+failures. Short-file classification now uses actual `seek`/`tell` length rather
+than vbcc `ferror`/`feof` state; genuine I/O failures remain fail-safe.
 
 Run `make parser-test`, `make parser-audit` and `make verify`. The full verifier
 passed after the native optional-ignore portability fix. All three modes

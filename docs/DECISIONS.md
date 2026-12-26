@@ -279,3 +279,13 @@ between semantic records. These avoid the previously monolithic prepare pass;
 complete open/backup verification is still one controlled worker call, so UI
 event-service timing remains separate from cancellation correctness until
 measured on the minimum target.
+
+## Catalogue short-read classification on vbcc
+
+Do not use C `ferror`/`feof` state to classify a header read shorter than the
+128-byte fixed header: vbcc may mark a confirmed short file as an I/O error.
+Seek to the end and obtain the actual length first. A known file shorter than the
+header is a structural format error; seek/tell failures and a short read after a
+known sufficient length remain I/O errors. This lets promotion classify a
+truncated active file without weakening fail-safe handling of genuine I/O
+failures.

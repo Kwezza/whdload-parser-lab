@@ -129,6 +129,10 @@ sections are allocated largest-first, read in physical file order and closed on
 every success and failure. Two small resident offset arrays make title access
 and name verification linear rather than repeatedly rescanning the directory.
 The output handle is published only after a successful close.
+File length is established with a seek/tell before reading the fixed header.
+Confirmed short files are format errors; seek/tell failures or an unexpected
+short read from a confirmed full-length file are I/O errors. This distinction
+is independent of runtime `ferror`/`feof` behaviour.
 
 Controlled open/verification accept a cancellation hook. Full verification is
 streamed in blocks and name recovery is one archive at a time. The normal open

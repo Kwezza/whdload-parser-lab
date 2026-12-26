@@ -60,6 +60,36 @@ static int copy_file_bytes(const char *source, const char *target)
         return !input_error && input_close == 0 && output_close == 0;
     }
 }
+
+static int copy_file_bad_magic(const char *source, const char *target)
+{
+    unsigned char bytes[512];
+    size_t count;
+    int first = 1;
+    FILE *input = fopen(source, "rb"), *output = fopen(target, "wb");
+    if (!input || !output) {
+        if (input) fclose(input);
+        if (output) fclose(output);
+        return 0;
+    }
+    while ((count = fread(bytes, 1, sizeof(bytes), input)) != 0) {
+        if (first && count) {
+            bytes[0] = 0;
+            first = 0;
+        }
+        if (fwrite(bytes, 1, count, output) != count) {
+            fclose(input); fclose(output);
+            return 0;
+        }
+    }
+    {
+        int input_error = ferror(input);
+        int input_close = fclose(input);
+        int output_close = fclose(output);
+        return !first && !input_error &&
+               input_close == 0 && output_close == 0;
+    }
+}
 #endif
 
 static void synthetic_bytes(void)
@@ -424,6 +454,7 @@ int main(int argc, char **argv)
             }
             {
                 char recovery_output[600], backup[650], previous[650];
+                char damaged[650];
                 RenameFault rename_fault = {0, 2};
                 FILE *active;
                 CHECK(snprintf(recovery_output, sizeof(recovery_output),
@@ -433,6 +464,8 @@ int main(int argc, char **argv)
                                recovery_output) < (int)sizeof(backup));
                 CHECK(snprintf(previous, sizeof(previous), "%s.previous",
                                recovery_output) < (int)sizeof(previous));
+                CHECK(snprintf(damaged, sizeof(damaged), "%s.damaged",
+                               recovery_output) < (int)sizeof(damaged));
                 CHECK(copy_file_bytes(argv[4], backup));
                 active = fopen(recovery_output, "wb");
                 CHECK(active != NULL);
@@ -440,6 +473,12 @@ int main(int argc, char **argv)
                     CHECK(fwrite("corrupt", 1, 7, active) == 7);
                     CHECK(fclose(active) == 0);
                 }
+                CHECK(whdf_catalogue_verify(recovery_output) ==
+                      WHDF_CAT_FORMAT);
+                CHECK(copy_file_bad_magic(argv[4], damaged));
+                CHECK(copy_file_bytes(damaged, recovery_output));
+                CHECK(whdf_catalogue_verify(recovery_output) ==
+                      WHDF_CAT_FORMAT);
                 memset(&fault, 0, sizeof(fault));
                 fault.context = &rename_fault;
                 fault.rename = staged_rename;
@@ -448,18 +487,12 @@ int main(int argc, char **argv)
                 CHECK(whdf_catalogue_build(&options) != WHDF_CAT_OK);
                 whdf_catalogue_io_reset();
                 CHECK(same_file_bytes(backup, argv[4]));
-                CHECK(rename_fault.calls >= 2);
-                active = fopen(recovery_output, "rb");
-                CHECK(active != NULL);
-                if (active) {
-                    unsigned char bytes[7] = {0};
-                    CHECK(fread(bytes, 1, sizeof(bytes), active) == 7);
-                    CHECK(memcmp(bytes, "corrupt", 7) == 0);
-                    CHECK(fclose(active) == 0);
-                }
+                CHECK(rename_fault.calls == 3);
+                CHECK(same_file_bytes(recovery_output, damaged));
                 remove(recovery_output);
                 remove(previous);
                 remove(backup);
+                remove(damaged);
                 options.output_path = argv[4];
             }
         }
