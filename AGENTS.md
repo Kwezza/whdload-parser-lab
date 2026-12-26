@@ -30,15 +30,13 @@ checks and continue independent work when hardware is unavailable.
 Keep generated files out of Git. Update STATUS.md after meaningful work
 and record significant choices and their reasoning in DECISIONS.md.
 
-## Current preparation boundary
+## Current implementation boundary
 
-This session covers repository and documentation preparation only. Do not start
-C implementation, a build system or executable tests until the user requests it.
-Read the future build plan in docs/STATUS.md when implementation is authorised.
-Create source and test directories as their modules appear. Keep only current
-rewrite documentation and the five reference DATs in this clean starting tree.
-Retrieve legacy examples from Git history when needed; do not restore old agent
-instructions or assume legacy outputs define correct rewrite behaviour.
+The user authorised minimal host and original-68000 builds, the unified memory
+manager and its tests. Do not start the parser or later engine modules in this
+session. Read docs/STATUS.md for implemented commands and remaining hardware
+checks. Create source and test directories only as modules appear. Retrieve
+legacy examples from Git history rather than restoring old project clutter.
 
 Use C:/Amiga/Programming/whdload-catalogue for this rewrite worktree. Preserve the
 original checkout and the separate C:/Amiga/Programming/WHDFetch project.

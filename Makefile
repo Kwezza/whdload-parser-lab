@@ -1,0 +1,89 @@
+# Portable core builds. Windows recipes use cmd; Python only creates directories
+# and runs validation. Compiler and linker work stays in the selected toolchain.
+SHELL := cmd.exe
+.SHELLFLAGS := /C
+.DEFAULT_GOAL := all
+TARGET ?= host
+MEMDEBUG ?= 0
+MEMPROFILE ?= 0
+PYTHON ?= python
+HOST_CC ?= gcc
+AMIGA_CC ?= vc
+
+ifneq ($(filter $(MEMDEBUG),0 1),$(MEMDEBUG))
+$(error MEMDEBUG must be 0 or 1)
+endif
+ifneq ($(filter $(MEMPROFILE),0 1),$(MEMPROFILE))
+$(error MEMPROFILE must be 0 or 1)
+endif
+ifeq ($(MEMDEBUG)$(MEMPROFILE),11)
+$(error MEMDEBUG and MEMPROFILE are mutually exclusive)
+endif
+MODE := release
+ifeq ($(MEMDEBUG),1)
+MODE := debug
+endif
+ifeq ($(MEMPROFILE),1)
+MODE := profile
+endif
+BUILD := build/$(TARGET)/$(MODE)
+DEFINES := -DWHDF_MEMDEBUG=$(MEMDEBUG) -DWHDF_MEMPROFILE=$(MEMPROFILE)
+ifeq ($(TARGET),host)
+CC := $(HOST_CC)
+CFLAGS := -std=c99 -O2 -Wall -Wextra -Werror -pedantic -Iinclude $(DEFINES)
+EXT := .exe
+LDFLAGS :=
+else ifeq ($(TARGET),amiga)
+CC := $(AMIGA_CC)
+CFLAGS := +aos68k -c99 -cpu=68000 -O2 -Iinclude $(DEFINES)
+EXT :=
+LDFLAGS := +aos68k -cpu=68000 -lamiga -lauto
+else
+$(error TARGET must be host or amiga)
+endif
+
+CORE := $(BUILD)/src/core/memory.o
+APP := $(BUILD)/catalogue$(EXT)
+TEST := $(BUILD)/memory_test$(EXT)
+BENCH := $(BUILD)/memory_bench$(EXT)
+DIRECT := $(BUILD)/memory_direct$(EXT)
+
+.PHONY: all test amiga-test benchmark verify regression source-check
+all: $(APP)
+
+$(BUILD)/%.o: %.c include/memory.h Makefile
+	@$(PYTHON) -c "from pathlib import Path; Path('$(@D)').mkdir(parents=True, exist_ok=True)"
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(APP): $(CORE) $(BUILD)/src/cli/main.o
+	$(CC) $(LDFLAGS) $^ -o $@
+
+$(TEST): $(CORE) $(BUILD)/tests/memory_test.o
+	$(CC) $(LDFLAGS) $^ -o $@
+
+$(BENCH): $(CORE) $(BUILD)/benchmarks/memory_bench.o
+	$(CC) $(LDFLAGS) $^ -o $@
+
+# The comparison intentionally bypasses the API, in this one benchmark only.
+$(DIRECT): benchmarks/memory_bench.c include/memory.h Makefile
+	@$(PYTHON) -c "from pathlib import Path; Path('$(@D)').mkdir(parents=True, exist_ok=True)"
+	$(CC) $(CFLAGS) -DWHDF_DIRECT_BASELINE=1 $< -o $@
+
+source-check:
+	$(PYTHON) tools/verify.py source-check
+
+ifeq ($(TARGET),host)
+test: $(TEST) source-check
+	$(PYTHON) tools/verify.py run-tests $(TEST) $(MODE)
+benchmark: $(BENCH) $(DIRECT)
+	$(PYTHON) tools/verify.py benchmark $(BENCH) $(DIRECT)
+else
+test: amiga-test
+amiga-test: $(TEST) $(APP) $(BENCH) $(DIRECT) source-check
+	@echo Cross-compiled 68000 binaries in $(BUILD). Hardware execution is a separate check.
+benchmark: $(BENCH) $(DIRECT)
+	@echo Cross-compiled 68000 benchmarks in $(BUILD). Run on Amiga to measure.
+endif
+
+verify regression:
+	$(PYTHON) tools/verify.py verify

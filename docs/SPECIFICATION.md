@@ -27,7 +27,7 @@ Start with **one pack, one resident reader, the two-character prefix directory a
 
 Sections 1 to 9 define the system, section 10 defines the tests and section 11 sets the delivery order. Appendix A retains the filename contract and its 34 regression cases. Proposed layouts, API names, scores and performance targets remain subject to testing. A target is an engineering goal, never a measured result or a hard limit on future packs.
 
-**New in 1.5** · [Unified memory management](#unified-memory-management) · [Source documentation](#source-documentation-and-maintainability) · expanded acceptance evidence and memory-first milestones. This draft incorporates the development handover; it does not freeze binary format version 1. Repository preparation is complete, but the rewrite build and C implementation have not started.
+**New in 1.5** · [Unified memory management](#unified-memory-management) · [Source documentation](#source-documentation-and-maintainability) · expanded acceptance evidence and memory-first milestones. This draft incorporates the development handover; it does not freeze binary format version 1. Repository preparation is complete. Minimal host/68000 builds and the unified memory manager are now implemented; parser and catalogue work have not started. See `docs/STATUS.md` for validation evidence.
 
 Reference DATs are kept locally in `assets/dats/`; their hashes are recorded in `docs/REFERENCE_FIXTURES.json`. Legacy source, definitions and earlier documents are available in Git history rather than the rewrite working tree. See `docs/STATUS.md` for retrieval commands.
 

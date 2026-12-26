@@ -1,5 +1,8 @@
 # Decisions
 
+The preparation decisions below are historical. The memory-foundation decision
+at the end records the newly authorised implementation scope.
+
 ## Preserve history, keep the rewrite tree minimal
 
 The user approved removing legacy source, headers, tests, tools, build scripts,
@@ -65,3 +68,52 @@ location from the previous folder. This remains a worktree of the existing
 Kwezza/whdload-parser-lab repository on `rewrite/whdfetch`; no new repository,
 branch rename or product rename was requested. Current documentation paths were
 updated. C implementation remains deferred and this change is committed locally.
+
+## Memory foundation — host and original 68000
+
+The user authorised minimal builds and the unified memory manager/tests, stopping
+before the parser. This supersedes the preparation-only boundary. Keep the same
+worktree/branch and commit locally; no remote publication is authorised.
+
+Use a portable C99 backend calling the selected runtime heap. A custom Exec heap
+adapter is not yet justified; no Chip-only memory is requested. Release uses thin
+runtime wrappers, retaining checked calloc multiplication, deterministic zero-size
+handling and a portable string copy. It contains no tracking state or allocation
+prefix. A macro-only release API would make edge-case behaviour depend on the
+runtime and could evaluate arguments more than once; the small wrappers provide
+one contract. Symbol/disassembly/map evidence, not a benchmark alone, verifies
+tracking removal. Zero-size allocation returns NULL and zero-size resize frees.
+
+Profile adds only aligned size bookkeeping and counters and keeps runtime realloc.
+Debug uses an intrusive live registry, front/back guards and caller-owned exact
+checkpoint arrays, avoiding registry/snapshot allocations that could fail while
+reporting exhaustion. Live lookup precedes metadata access. IDs survive resize,
+are never reused, and catch equal-byte replacement ownership changes. Borrowed
+owner labels must have static lifetime. The manager is single-threaded.
+
+Debug resize deliberately allocates/copies before freeing the old block, exposing
+stale pointers and making movement repeatable. It preserves the old block and
+accounting on failure. This extra transient diagnostic memory is excluded from
+live requested/bookkeeping counters; profile/release measurements use native
+realloc. Permanent quarantine of freed blocks was rejected because it would grow
+memory and still cannot solve stale pointers after address reuse.
+
+Failure controls are debug-only: deterministic one-shot/persistent allocation
+failures and final-live-requested-byte budgets. Cache eviction, retry policy and
+available-RAM reporting belong to future operations that know their owners, not
+the allocator. Synthetic tests model ownership/cancellation without claiming a
+parser or catalogue exists. Real query/profile stress remains deferred.
+
+Use GNU Make with Windows cmd recipes and a Python standard-library verifier.
+Separate every platform/mode's objects; reject mixed modes in Make and headers.
+Source checks allow runtime heap identifiers only in memory.c and the explicit
+direct-runtime benchmark. HUNK linker maps replace vobjdump, which cannot read
+this toolchain's object format. vbcc links the Amiga auto library needed by its
+soft-float test helpers; no hardware FPU is requested. Revisit runtime/platform
+choices if real-machine measurements or OS compatibility show a concrete issue.
+
+Host tests and original-68000 cross-compilation are recorded in STATUS.md. No
+Amiga was reachable in the session, so hardware execution, low-memory baseline,
+fragmentation and native timing remain pending. The release benchmark has coarse
+Windows CPU-time resolution and is not proof of zero wrapper overhead or Amiga
+performance. No parser files or modules were created.

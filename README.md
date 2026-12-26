@@ -1,23 +1,37 @@
 # WHDFetch database rewrite
 
-A clean starting point for a portable C engine that lets a classic Amiga build,
-search and use a WHDLoad catalogue offline. The baseline is an original 68000
-at approximately 7 MHz with 2 MB installed RAM. The reader loads and validates
-the selected catalogue, closes its file and answers queries entirely from RAM.
+A portable C engine for a classic Amiga to build, search and use a WHDLoad
+catalogue offline. The baseline is an original 68000 at approximately 7 MHz
+with 2 MB installed RAM. The future reader will load and validate a catalogue,
+close its file and answer queries entirely from RAM.
 
-**Preparation only: C implementation, build rules and tests have not started.**
+**Implemented:** minimal Windows/68000 executables and the unified heap manager
+with release, profiling and debug tests. **The parser has not started.**
+
+```bat
+make TARGET=host
+make TARGET=host MEMDEBUG=1 test
+make TARGET=host MEMPROFILE=1 test
+make TARGET=host benchmark
+make TARGET=amiga
+make TARGET=amiga MEMDEBUG=1 amiga-test
+make verify
+```
+
+GNU Make, Python 3, GCC/binutils and vbcc/vlink must be available on PATH.
+The Windows Makefile uses cmd.exe. `verify` runs host tests and cross-compiles
+all three memory modes without requiring hardware. `amiga-test` builds the
+binaries; it does not execute them remotely. Outputs are isolated under
+`build/<platform>/<release|profile|debug>/` and ignored by Git.
 
 - [Current specification (draft 1.5)](docs/SPECIFICATION.md)
-- [Status, future build plan and next step](docs/STATUS.md)
+- [Status, exact checks and remaining work](docs/STATUS.md)
+- [Memory API and testing](docs/MEMORY.md)
 - [Decisions and legacy retrieval](docs/DECISIONS.md)
 - [Agent instructions](AGENTS.md)
 - [Reference fixture hashes](docs/REFERENCE_FIXTURES.json)
 
-The five unchanged reference DATs live in `assets/dats/`. Create source, test
-and build directories only as implementation begins. Legacy code, definitions,
-profiles, tests and documentation remain available in Git history.
-
-Worktree: `C:/Amiga/Programming/whdload-catalogue`, branch `rewrite/whdfetch`.
-The original `whdload-parser-lab` checkout remains on `main`; the separate
-`C:/Amiga/Programming/WHDFetch` project is untouched. Preparation is committed
-locally. No rewrite changes have been published.
+The five unchanged DATs live in `assets/dats/`. Legacy code and documentation
+remain in Git history. Worktree: `C:/Amiga/Programming/whdload-catalogue`, branch
+`rewrite/whdfetch`, sharing the Kwezza/whdload-parser-lab repository. The original
+checkout and separate WHDFetch project are untouched. Changes remain local.

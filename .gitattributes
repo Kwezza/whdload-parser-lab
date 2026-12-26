@@ -5,3 +5,9 @@
 .gitignore text eol=lf
 # Preserve the reference DAT working-copy line endings.
 /assets/dats/*.dat text eol=crlf
+
+# Portable implementation sources and build instructions.
+*.c text eol=lf
+*.h text eol=lf
+*.py text eol=lf
+/Makefile text eol=lf
