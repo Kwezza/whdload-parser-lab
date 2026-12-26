@@ -739,8 +739,10 @@ static int write_definitions(FILE *out, Builder *builder)
             field = fact[0];
             id = whdf_be16(fact + 1);
             if (!definition_add(out, builder, fields, ids, &count, field, id) ||
-                !definition_add(out, builder, fields, ids, &count, field,
-                                whdf_be16(fact + 3)))
+                (whdf_be16(fact + 3) &&
+                 field == WHDF_PERSON &&
+                 !definition_add(out, builder, fields, ids, &count,
+                                 WHDF_MODIFICATION, whdf_be16(fact + 3))))
                 return 0;
         }
 
@@ -953,54 +955,120 @@ static void builder_cleanup(Builder *builder)
     builder->range.items = NULL;
 }
 
-static WHDF_CatalogueCode promote(const char *candidate, const char *output)
+typedef struct PromotePlan {
+    int active_exists, active_valid, backup_exists, backup_valid;
+} PromotePlan;
+
+static WHDF_CatalogueCode inspect_promotion_file(
+    const char *path, const WHDF_CatalogueControl *control,
+    int *exists, int *valid)
+{
+    FILE *probe = fopen(path, "rb");
+    WHDF_CatalogueCode code;
+    *exists = probe != NULL;
+    *valid = 0;
+    if (!probe)
+        return WHDF_CAT_OK;
+    {
+        FILE *closing = probe;
+        probe = NULL;
+        if (fclose(closing) != 0)
+            return WHDF_CAT_IO;
+    }
+    code = whdf_catalogue_verify_controlled(path, control);
+    if (code == WHDF_CAT_OK)
+        *valid = 1;
+    else if (code != WHDF_CAT_FORMAT && code != WHDF_CAT_INTEGRITY &&
+             code != WHDF_CAT_UNSUPPORTED)
+        return code;
+    return WHDF_CAT_OK;
+}
+
+static WHDF_CatalogueCode prepare_promotion(
+    const char *output, const WHDF_CatalogueControl *control,
+    PromotePlan *plan)
+{
+    char backup[600];
+    if (snprintf(backup, sizeof(backup), "%s.backup", output) >=
+            (int)sizeof(backup))
+        return WHDF_CAT_ARGUMENT;
+    plan->active_exists = plan->active_valid = 0;
+    plan->backup_exists = plan->backup_valid = 0;
+    {
+        WHDF_CatalogueCode code = inspect_promotion_file(
+            output, control, &plan->active_exists, &plan->active_valid);
+        if (code != WHDF_CAT_OK)
+            return code;
+    }
+    return inspect_promotion_file(backup, control, &plan->backup_exists,
+                                  &plan->backup_valid);
+}
+
+static int discard_existing(const char *path)
+{
+    FILE *probe = fopen(path, "rb");
+    if (!probe)
+        return 1;
+    {
+        FILE *closing = probe;
+        probe = NULL;
+        if (fclose(closing) != 0)
+            return 0;
+    }
+    return whdf_catalogue_io_erase(path) == 0;
+}
+
+static WHDF_CatalogueCode promote_planned(const char *candidate,
+                                          const char *output,
+                                          const PromotePlan *plan)
 {
     char backup[600], previous[600];
-    FILE *probe;
-    int had_old = 0, had_backup = 0;
+    int moved_active = 0, moved_previous = 0;
     if (snprintf(backup, sizeof(backup), "%s.backup", output) >= (int)sizeof(backup) ||
         snprintf(previous, sizeof(previous), "%s.previous", output) >=
             (int)sizeof(previous))
         return WHDF_CAT_ARGUMENT;
-    probe = fopen(output, "rb");
-    if (!probe && whdf_catalogue_verify(backup) == WHDF_CAT_OK) {
-        if (rename(backup, output) != 0)
+    /*
+     * A valid active image is moved intact to the backup slot. A corrupt active
+     * image goes to .previous, leaving a verified backup untouched. Only the
+     * candidate rename crosses the short activation barrier.
+     */
+    if (plan->active_valid) {
+        if (!discard_existing(backup))
             return WHDF_CAT_IO;
-        probe = fopen(output, "rb");
-    }
-    if (probe) {
-        if (fclose(probe) != 0)
-            return WHDF_CAT_IO;
-        had_backup = whdf_catalogue_verify(backup) == WHDF_CAT_OK;
-        if (had_backup) {
-            erase_file(previous);
-            if (rename(backup, previous) != 0)
-                return WHDF_CAT_IO;
-        } else {
-            erase_file(backup);
-        }
         if (rename(output, backup) != 0)
             return WHDF_CAT_IO;
-        had_old = 1;
+        moved_active = 1;
+    } else if (plan->active_exists) {
+        if (!discard_existing(previous))
+            return WHDF_CAT_IO;
+        if (rename(output, previous) != 0)
+            return WHDF_CAT_IO;
+        moved_previous = 1;
+    } else if (plan->backup_exists && !plan->backup_valid) {
+        if (!discard_existing(backup))
+            return WHDF_CAT_IO;
     }
     if (rename(candidate, output) != 0) {
-        if (had_old && rename(backup, output) != 0)
+        if (moved_active && rename(backup, output) != 0)
+            return WHDF_CAT_IO;
+        if (moved_previous && rename(previous, output) != 0)
             return WHDF_CAT_IO;
         return WHDF_CAT_IO;
     }
-    if (had_backup)
-        erase_file(previous);
     return WHDF_CAT_OK;
 }
 
 typedef struct PromoteContext {
     const char *candidate, *output;
+    PromotePlan plan;
 } PromoteContext;
 
 static long activate_candidate(void *opaque)
 {
     PromoteContext *context = (PromoteContext *)opaque;
-    return promote(context->candidate, context->output) == WHDF_CAT_OK ? 0 : -1;
+    return promote_planned(context->candidate, context->output,
+                           &context->plan) == WHDF_CAT_OK ? 0 : -1;
 }
 
 static WHDF_CatalogueCode build_internal(const WHDF_CatalogueBuildOptions *options,
@@ -1066,15 +1134,22 @@ static WHDF_CatalogueCode build_internal(const WHDF_CatalogueBuildOptions *optio
     if (code == WHDF_CAT_OK && build_cancelled(&builder))
         code = WHDF_CAT_CANCELLED;
     if (code == WHDF_CAT_OK) {
+        PromotePlan plan;
+        code = prepare_promotion(options->output_path, NULL, &plan);
+        if (code != WHDF_CAT_OK) {
+            erase_file(candidate);
+            builder_cleanup(&builder);
+            return code;
+        }
         if (job) {
-            PromoteContext activation = {candidate, options->output_path};
+            PromoteContext activation = {candidate, options->output_path, plan};
             WHDF_Result result = whdf_job_activate(job, activate_candidate,
                                                    &activation);
             code = result == WHDF_DONE || result == WHDF_DONE_WARNINGS ?
                 WHDF_CAT_OK : result == WHDF_CANCELLED ?
                 WHDF_CAT_CANCELLED : WHDF_CAT_IO;
         } else
-            code = promote(candidate, options->output_path);
+            code = promote_planned(candidate, options->output_path, &plan);
     }
     if (code != WHDF_CAT_OK)
         erase_file(candidate);
@@ -1093,8 +1168,12 @@ typedef struct JobCompose {
     unsigned char header[WHDF_CAT_HEADER_SIZE];
     unsigned long offsets[WHDF_CAT_SECTION_COUNT];
     unsigned long lengths[WHDF_CAT_SECTION_COUNT];
-    unsigned long total, crc, absolute;
+    unsigned long total, crc, absolute, dictionary_payload;
+    unsigned long definition_crc, definition_absolute;
     unsigned int section, prepared, final_header, section_started;
+    unsigned int prepare_stage, prepare_phase, prepare_index;
+    unsigned int definition_count;
+    unsigned int *definition_fields, *definition_ids;
 } JobCompose;
 
 typedef struct BuildJobContext {
@@ -1106,6 +1185,8 @@ typedef struct BuildJobContext {
     WHDF_DatReader *reader;
     unsigned int stage, substage, first_archive, previous_prefix, section_index;
     WHDF_Catalogue *verification;
+    PromotePlan promotion;
+    unsigned int promotion_step;
     FILE *verify_file;
     unsigned long verify_size, verify_absolute, verify_crc, verify_stored;
     unsigned long verify_variant;
@@ -1122,6 +1203,7 @@ enum {
     BUILD_JOB_VERIFY_OPEN,
     BUILD_JOB_VERIFY_CRC,
     BUILD_JOB_VERIFY_NAMES,
+    BUILD_JOB_PROMOTION,
     BUILD_JOB_ACTIVATE
 };
 
@@ -1132,8 +1214,9 @@ static void build_job_close_input(BuildJobContext *context)
         context->reader = NULL;
     }
     if (context->input) {
-        fclose(context->input);
+        FILE *closing = context->input;
         context->input = NULL;
+        fclose(closing);
     }
 }
 
@@ -1141,15 +1224,29 @@ static void job_compose_cleanup(BuildJobContext *context)
 {
     unsigned int i;
     JobCompose *compose = &context->compose;
-    if (compose->out)
-        fclose(compose->out);
-    compose->out = NULL;
-    if (compose->prefix)
-        fclose(compose->prefix);
-    if (compose->definitions)
-        fclose(compose->definitions);
-    if (compose->dictionary)
-        fclose(compose->dictionary);
+    if (compose->out) {
+        FILE *closing = compose->out;
+        compose->out = NULL;
+        fclose(closing);
+    }
+    if (compose->prefix) {
+        FILE *closing = compose->prefix;
+        compose->prefix = NULL;
+        fclose(closing);
+    }
+    if (compose->definitions) {
+        FILE *closing = compose->definitions;
+        compose->definitions = NULL;
+        fclose(closing);
+    }
+    if (compose->dictionary) {
+        FILE *closing = compose->dictionary;
+        compose->dictionary = NULL;
+        fclose(closing);
+    }
+    whdf_free(compose->definition_fields);
+    whdf_free(compose->definition_ids);
+    compose->definition_fields = compose->definition_ids = NULL;
     compose->prefix = compose->definitions = compose->dictionary = NULL;
     for (i = 0; i < WHDF_CAT_SECTION_COUNT; ++i)
         compose->sections[i] = NULL;
@@ -1160,54 +1257,211 @@ static int job_compose_prepare(BuildJobContext *context)
     Builder *builder = &context->builder;
     JobCompose *compose = &context->compose;
     unsigned char record[6];
-    unsigned int count = 0;
-    int definition_ok = 1;
-    unsigned long definition_crc;
-    memset(compose, 0, sizeof(*compose));
-    compose->out = fopen(context->candidate, "wb+");
-    compose->prefix = open_scratch(builder->scratch[6],
-                                   sizeof(builder->scratch[6]),
-                                   context->candidate, "prefix-job");
-    compose->definitions = open_scratch(builder->scratch[7],
-                                        sizeof(builder->scratch[7]),
-                                        context->candidate, "definitions-job");
-    compose->dictionary = open_scratch(builder->scratch[8],
-                                       sizeof(builder->scratch[8]),
-                                       context->candidate, "dictionary-job");
-    if (!compose->out || !compose->prefix || !compose->definitions ||
-        !compose->dictionary ||
-        !write_exact(compose->out, compose->header,
-                     sizeof(compose->header)) ||
-        !write_definitions(compose->definitions, builder) ||
-        !write_dictionaries(compose->dictionary, builder))
-        return 0;
-    if (fseek(builder->prefix, 0, SEEK_SET) != 0)
-        return 0;
-    while (fread(record, 1, sizeof(record), builder->prefix) ==
-           sizeof(record)) {
-        if (!write_exact(compose->prefix, record, 2))
+    unsigned int i;
+    if (compose->prepare_stage == 0) {
+        unsigned char zero[2] = {0, 0};
+        compose->out = fopen(context->candidate, "wb+");
+        compose->prefix = open_scratch(builder->scratch[6],
+                                       sizeof(builder->scratch[6]),
+                                       context->candidate, "prefix-job");
+        compose->definitions = open_scratch(builder->scratch[7],
+                                            sizeof(builder->scratch[7]),
+                                            context->candidate, "definitions-job");
+        compose->dictionary = open_scratch(builder->scratch[8],
+                                           sizeof(builder->scratch[8]),
+                                           context->candidate, "dictionary-job");
+        compose->definition_fields =
+            (unsigned int *)whdf_malloc(2048 * sizeof(unsigned int));
+        compose->definition_ids =
+            (unsigned int *)whdf_malloc(2048 * sizeof(unsigned int));
+        if (!compose->out || !compose->prefix || !compose->definitions ||
+            !compose->dictionary || !compose->definition_fields ||
+            !compose->definition_ids ||
+            !write_exact(compose->out, compose->header,
+                         sizeof(compose->header)) ||
+            !write_exact(compose->definitions, zero, sizeof(zero)) ||
+            fseek(builder->extensions, 0, SEEK_SET) != 0)
             return 0;
-        ++count;
+        compose->prepare_stage = 1;
+        return 1;
     }
-    if (!feof(builder->prefix) || count != builder->prefix_count)
-        return 0;
-    while (file_position(compose->prefix) & 3UL) {
-        unsigned char zero = 0;
-        if (!write_exact(compose->prefix, &zero, 1))
+    if (compose->prepare_stage == 1) {
+        size_t count = fread(record, 1, sizeof(record), builder->extensions);
+        unsigned int facts, fact_index;
+        if (count == 0) {
+            unsigned char count_bytes[2];
+            if (ferror(builder->extensions))
+                return 0;
+            whdf_put_be16(count_bytes, compose->definition_count);
+            if (fseek(compose->definitions, 0, SEEK_SET) != 0 ||
+                !write_exact(compose->definitions, count_bytes,
+                             sizeof(count_bytes)) ||
+                fseek(compose->definitions, 0, SEEK_SET) != 0)
+                return 0;
+            compose->definition_crc = 0xffffffffUL;
+            compose->prepare_stage = 2;
+            return 1;
+        }
+        if (count != sizeof(record))
             return 0;
+        facts = whdf_be16(record);
+        if (!definition_add(compose->definitions, builder,
+                            compose->definition_fields,
+                            compose->definition_ids,
+                            &compose->definition_count, WHDF_PLATFORM,
+                            whdf_be16(record + 2)) ||
+            !definition_add(compose->definitions, builder,
+                            compose->definition_fields,
+                            compose->definition_ids,
+                            &compose->definition_count, WHDF_PLATFORM,
+                            whdf_be16(record + 4)))
+            return 0;
+        for (fact_index = 0; fact_index < facts; ++fact_index) {
+            unsigned char fact[13];
+            unsigned int field, qualifier;
+            if (fread(fact, 1, sizeof(fact), builder->extensions) !=
+                    sizeof(fact))
+                return 0;
+            field = fact[0];
+            qualifier = whdf_be16(fact + 3);
+            if (!definition_add(compose->definitions, builder,
+                                compose->definition_fields,
+                                compose->definition_ids,
+                                &compose->definition_count, field,
+                                whdf_be16(fact + 1)) ||
+                (qualifier && field == WHDF_PERSON &&
+                 !definition_add(compose->definitions, builder,
+                                 compose->definition_fields,
+                                 compose->definition_ids,
+                                 &compose->definition_count,
+                                 WHDF_MODIFICATION, qualifier)))
+                return 0;
+        }
+        if ((6UL + facts * 13UL) & 1UL) {
+            unsigned char padding;
+            if (fread(&padding, 1, 1, builder->extensions) != 1 ||
+                padding != 0)
+                return 0;
+        }
+        return 1;
     }
-    if (fseek(builder->prefix, 0, SEEK_SET) != 0)
-        return 0;
-    while (fread(record, 1, sizeof(record), builder->prefix) ==
-           sizeof(record))
-        if (!write_exact(compose->prefix, record + 2, 4))
+    if (compose->prepare_stage == 2) {
+        unsigned char block[4096];
+        size_t count = fread(block, 1, sizeof(block), compose->definitions);
+        if (count)
+            compose->definition_crc =
+                crc_update(compose->definition_crc, block, count);
+        compose->definition_absolute += (unsigned long)count;
+        if (ferror(compose->definitions))
             return 0;
-    whdf_put_be32(record, (file_position(builder->titles) + 3UL) & ~3UL);
-    if (!feof(builder->prefix) || !write_exact(compose->prefix, record, 4))
-        return 0;
-    definition_crc = stream_crc(compose->definitions, &definition_ok);
-    if (!definition_ok)
-        return 0;
+        if (count != 0)
+            return 1;
+        compose->definition_crc ^= 0xffffffffUL;
+        if (fseek(compose->dictionary, 0, SEEK_SET) != 0)
+            return 0;
+        whdf_put_be16(record, SUFFIX_CAP);
+        whdf_put_be16(record + 2, (unsigned int)builder->version_count);
+        if (!write_exact(compose->dictionary, record, 4))
+            return 0;
+        compose->prepare_stage = 3;
+        return 1;
+    }
+    if (compose->prepare_stage == 3) {
+        unsigned int entries = SUFFIX_CAP + builder->version_count;
+        unsigned int limit = compose->prepare_index + 256;
+        if (limit > entries)
+            limit = entries;
+        for (; compose->prepare_index < limit; ++compose->prepare_index) {
+            const char *text = compose->prepare_index < SUFFIX_CAP ?
+                suffixes[compose->prepare_index] :
+                builder->versions[compose->prepare_index - SUFFIX_CAP].
+                    spelling;
+            unsigned char entry[6];
+            whdf_put_be32(entry, compose->dictionary_payload);
+            whdf_put_be16(entry + 4, (unsigned int)strlen(text));
+            compose->dictionary_payload += (unsigned long)strlen(text);
+            if (!write_exact(compose->dictionary, entry, sizeof(entry)))
+                return 0;
+        }
+        if (compose->prepare_index != entries)
+            return 1;
+        compose->prepare_index = 0;
+        compose->prepare_stage = 4;
+        return 1;
+    }
+    if (compose->prepare_stage == 4) {
+        unsigned int entries = SUFFIX_CAP + builder->version_count;
+        unsigned int limit = compose->prepare_index + 64;
+        if (limit > entries)
+            limit = entries;
+        for (; compose->prepare_index < limit; ++compose->prepare_index) {
+            const char *text = compose->prepare_index < SUFFIX_CAP ?
+                suffixes[compose->prepare_index] :
+                builder->versions[compose->prepare_index - SUFFIX_CAP].
+                    spelling;
+            if (!write_exact(compose->dictionary, text, strlen(text)))
+                return 0;
+        }
+        if (compose->prepare_index != entries)
+            return 1;
+        while (file_position(compose->dictionary) & 3UL) {
+            unsigned char zero = 0;
+            if (!write_exact(compose->dictionary, &zero, 1))
+                return 0;
+        }
+        if (fseek(builder->prefix, 0, SEEK_SET) != 0)
+            return 0;
+        compose->prepare_index = 0;
+        compose->prepare_stage = 5;
+        return 1;
+    }
+    if (compose->prepare_stage == 5) {
+        unsigned int limit = compose->prepare_index + 256;
+        if (limit > builder->prefix_count)
+            limit = builder->prefix_count;
+        for (; compose->prepare_index < limit; ++compose->prepare_index) {
+            if (fread(record, 1, sizeof(record), builder->prefix) !=
+                    sizeof(record) ||
+                !write_exact(compose->prefix, record, 2))
+                return 0;
+        }
+        if (compose->prepare_index != builder->prefix_count)
+            return 1;
+        if (!feof(builder->prefix) &&
+            fread(record, 1, sizeof(record), builder->prefix) != 0)
+            return 0;
+        while (file_position(compose->prefix) & 3UL) {
+            unsigned char zero = 0;
+            if (!write_exact(compose->prefix, &zero, 1))
+                return 0;
+        }
+        if (fseek(builder->prefix, 0, SEEK_SET) != 0)
+            return 0;
+        compose->prepare_index = 0;
+        compose->prepare_stage = 6;
+        return 1;
+    }
+    if (compose->prepare_stage == 6) {
+        unsigned int limit = compose->prepare_index + 256;
+        if (limit > builder->prefix_count)
+            limit = builder->prefix_count;
+        for (; compose->prepare_index < limit; ++compose->prepare_index) {
+            if (fread(record, 1, sizeof(record), builder->prefix) !=
+                    sizeof(record) ||
+                !write_exact(compose->prefix, record + 2, 4))
+                return 0;
+        }
+        if (compose->prepare_index != builder->prefix_count)
+            return 1;
+        whdf_put_be32(record, (file_position(builder->titles) + 3UL) & ~3UL);
+        if (!feof(builder->prefix) &&
+            fread(record + 4, 1, sizeof(record) - 4, builder->prefix) != 0)
+            return 0;
+        if (!write_exact(compose->prefix, record, 4))
+            return 0;
+        compose->prepare_stage = 7;
+        return 1;
+    }
     compose->sections[0] = compose->prefix;
     compose->sections[1] = builder->titles;
     compose->sections[2] = builder->aliases;
@@ -1216,8 +1470,8 @@ static int job_compose_prepare(BuildJobContext *context)
     compose->sections[5] = compose->definitions;
     compose->sections[6] = compose->dictionary;
     compose->sections[7] = builder->extensions;
-    for (count = 0; count < WHDF_CAT_SECTION_COUNT; ++count)
-        if (fseek(compose->sections[count], 0, SEEK_SET) != 0)
+    for (i = 0; i < WHDF_CAT_SECTION_COUNT; ++i)
+        if (fseek(compose->sections[i], 0, SEEK_SET) != 0)
             return 0;
     memcpy(compose->header, WHDF_CAT_MAGIC, 8);
     whdf_put_be16(compose->header + 8, WHDF_CAT_VERSION);
@@ -1226,7 +1480,7 @@ static int job_compose_prepare(BuildJobContext *context)
     whdf_put_be32(compose->header + 24, release_identity(builder));
     whdf_put_be32(compose->header + 32,
                   builder->source_crc ^ 0xffffffffUL);
-    whdf_put_be32(compose->header + 36, definition_crc);
+    whdf_put_be32(compose->header + 36, compose->definition_crc);
     whdf_put_be32(compose->header + 40, text_crc("WHDFCAT-v1"));
     whdf_put_be32(compose->header + 44, builder->title_count);
     whdf_put_be32(compose->header + 48, builder->variant_count);
@@ -1301,9 +1555,12 @@ static int job_compose_step(BuildJobContext *context)
             !write_exact(compose->out, integrity, sizeof(integrity)) ||
             fflush(compose->out) != 0)
             return 0;
-        if (fclose(compose->out) != 0)
-            return 0;
-        compose->out = NULL;
+        {
+            FILE *closing = compose->out;
+            compose->out = NULL;
+            if (fclose(closing) != 0)
+                return 0;
+        }
         return 1;
     }
     return count != 0;
@@ -1313,8 +1570,11 @@ static void build_job_cleanup(void *opaque)
 {
     BuildJobContext *context = (BuildJobContext *)opaque;
     build_job_close_input(context);
-    if (context->verify_file)
-        fclose(context->verify_file);
+    if (context->verify_file) {
+        FILE *closing = context->verify_file;
+        context->verify_file = NULL;
+        fclose(closing);
+    }
     job_compose_cleanup(context);
     whdf_catalogue_close(&context->verification);
     builder_cleanup(&context->builder);
@@ -1393,8 +1653,9 @@ static int open_job_input(BuildJobContext *context, WHDF_Job *job)
         return 0;
     context->reader = whdf_dat_create(context->input);
     if (!context->reader) {
-        fclose(context->input);
+        FILE *closing = context->input;
         context->input = NULL;
+        fclose(closing);
         return 0;
     }
     control.context = job;
@@ -1615,7 +1876,11 @@ static WHDF_Result build_job_work(void *opaque, WHDF_Job *job)
     }
     if (context->stage == BUILD_JOB_VERIFY_OPEN) {
         WHDF_CatalogueInfo info;
-        code = whdf_catalogue_open(context->candidate, &context->verification);
+        WHDF_CatalogueControl control = {job, job_cancel_hook};
+        code = whdf_catalogue_open_controlled(context->candidate, &control,
+                                              &context->verification);
+        if (code == WHDF_CAT_CANCELLED)
+            return WHDF_MORE;
         if (code != WHDF_CAT_OK)
             return job_error(context, job, code);
         context->verify_file = fopen(context->candidate, "rb");
@@ -1648,9 +1913,12 @@ static WHDF_Result build_job_work(void *opaque, WHDF_Job *job)
              context->verify_size))
             return job_error(context, job, WHDF_CAT_IO);
         if (context->verify_absolute == context->verify_size) {
-            if (fclose(context->verify_file) != 0)
-                return job_error(context, job, WHDF_CAT_IO);
-            context->verify_file = NULL;
+            {
+                FILE *closing = context->verify_file;
+                context->verify_file = NULL;
+                if (fclose(closing) != 0)
+                    return job_error(context, job, WHDF_CAT_IO);
+            }
             if ((context->verify_crc ^ 0xffffffffUL) !=
                     context->verify_stored)
                 return job_error(context, job, WHDF_CAT_INTEGRITY);
@@ -1671,12 +1939,36 @@ static WHDF_Result build_job_work(void *opaque, WHDF_Job *job)
             return WHDF_MORE;
         }
         whdf_catalogue_close(&context->verification);
-        context->stage = BUILD_JOB_ACTIVATE;
+        context->stage = BUILD_JOB_PROMOTION;
+        return WHDF_MORE;
+    }
+    if (context->stage == BUILD_JOB_PROMOTION) {
+        char backup[600];
+        WHDF_CatalogueControl control = {job, job_cancel_hook};
+        const char *path = context->options.output_path;
+        int *exists = &context->promotion.active_exists;
+        int *valid = &context->promotion.active_valid;
+        if (context->promotion_step == 1) {
+            if (snprintf(backup, sizeof(backup), "%s.backup",
+                         context->options.output_path) >= (int)sizeof(backup))
+                return job_error(context, job, WHDF_CAT_ARGUMENT);
+            path = backup;
+            exists = &context->promotion.backup_exists;
+            valid = &context->promotion.backup_valid;
+        }
+        code = inspect_promotion_file(path, &control, exists, valid);
+        if (code == WHDF_CAT_CANCELLED)
+            return WHDF_MORE;
+        if (code != WHDF_CAT_OK)
+            return job_error(context, job, code);
+        if (++context->promotion_step == 2)
+            context->stage = BUILD_JOB_ACTIVATE;
         return WHDF_MORE;
     }
     {
         PromoteContext activation = {context->candidate,
-                                     context->options.output_path};
+                                     context->options.output_path,
+                                     context->promotion};
         WHDF_Result result = whdf_job_activate(job, activate_candidate,
                                                &activation);
         if (result == WHDF_DONE || result == WHDF_DONE_WARNINGS)

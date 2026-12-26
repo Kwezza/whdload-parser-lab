@@ -424,7 +424,10 @@ int whdf_defs_validate(WHDF_Definitions *d, WHDF_ParseError *e)
         WHDF_Value *v = &d->values[i];
         origin = v->origin;
         if ((v->field == WHDF_LANGUAGE && v->id > 16) ||
-            (v->field == WHDF_PLATFORM && (v->number > 1 || !d->arena[v->extra])))
+            (v->field == WHDF_PLATFORM &&
+             (v->number > 1 || !d->arena[v->extra])) ||
+            (v->qualifier &&
+             (v->field == WHDF_MEMORY ? v->qualifier > 3 : 1)))
             goto bad;
         for (j = 0; j < i; j++)
             if (d->values[j].field == v->field &&
@@ -440,8 +443,11 @@ int whdf_defs_validate(WHDF_Definitions *d, WHDF_ParseError *e)
         WHDF_Rule *a = &d->rules[i];
         origin = a->origin;
         const char *at = d->arena + a->token;
-        if (!whdf_value(d, a->field, a->value) || (a->field == WHDF_PERSON && a->qualifier &&
-                                                   !whdf_value(d, WHDF_MODIFICATION, a->qualifier)))
+        if (!whdf_value(d, a->field, a->value) ||
+            (a->qualifier &&
+             (a->field == WHDF_PERSON ?
+                  !whdf_value(d, WHDF_MODIFICATION, a->qualifier) :
+              a->field == WHDF_MEMORY ? a->qualifier > 3 : 1)))
             goto bad;
         for (j = 0; j < i; j++)
         {

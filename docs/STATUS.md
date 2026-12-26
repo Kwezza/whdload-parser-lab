@@ -31,19 +31,22 @@ name, size and CRC semantics:
 | Games | 3,973 | 2,904 | 269 | 389,260 |
 | Demos | 904 | 797 | 174 | 99,620 |
 | Magazines | 104 | 103 | 18 | 11,540 |
-| GamesBeta | 128 | 107 | 77 | 13,368 |
+| GamesBeta | 128 | 107 | 77 | 13,396 |
 | DemosBeta | 12 | 11 | 11 | 1,740 |
 
 Host release/profile/debug checks now decode exact deterministic ordering,
 raw-key grouping, display data, language/platform/facts and the complete embedded
-definition use-set. Repaired-integrity mutations cover prefix membership,
+definition use-set. Contributor qualifiers resolve through Modification
+definitions and Memory qualifiers are validated as pool tags. Repaired-integrity
+mutations cover prefix membership, extension alignment padding,
 embedded NUL, fact domains, definition references, archive lengths and count
 overflow. T31 verifies missing/header-only ignore byte equivalence. A resumable
 build job tests external UI cancellation and chunked compose/verify work; FILE
-adapter faults cover partial reads, failed writes/flush/close and staged rename
-rollback. Debug tests sweep reader/build allocations, persistent exhaustion and
-zero budgets and assert NULL/old-state cleanup exactly. Original-68000 binaries
-cross-compile.
+adapter faults cover partial reads, failed writes/flush/close, exact-once job
+stream close and staged rename rollback. Corrupt-active promotion retains a
+verified backup. Debug tests sweep reader/build allocations, persistent
+exhaustion and zero budgets and assert NULL/old-state cleanup exactly.
+Original-68000 binaries cross-compile.
 
 The faster registered `Amiga` target (68040, no FPU, AmigaOS 3.2, about 2 MB
 Chip plus 128 MB Fast) ran the final release catalogue suite from an isolated
@@ -64,6 +67,15 @@ test run (including sync/job/corruption/I/O/recovery checks, not a single pure
 build timing) completed between 19:29:29 and 19:29:41 on the Amiga clock (about
 12 seconds at one-second timestamp resolution). This is evidence for the
 68040/expanded-RAM target only, not a 7 MHz 68000 timing claim.
+
+The follow-up close/recovery/qualifier/padding pass is host-verified in all
+three modes and cross-compiled for the original 68000. A native DemosBeta run
+on the registered A600 68040 completed far enough to exercise the new close
+and recovery faults; it rejected an over-strict rollback call-count assertion
+while the content checks passed. The assertion was changed to require the
+staged failure and verify restored/retained content instead. The subsequent
+rerun left the Amiga unreachable, so a fresh native pass is pending and that
+unresolved hardware observation is not marked as a pass.
 
 Run `make parser-test`, `make parser-audit` and `make verify`. The full verifier
 passed after the native optional-ignore portability fix. All three modes

@@ -67,9 +67,12 @@ allocated so a fragmented Amiga does not need one catalogue-sized block:
    required. Flags distinguish CRC absent, valid zero, and byte-exact title
    stripping.
 5. **Definitions**: stable use-set of `(field, ID)` meanings, descriptions and
-   platform base/arcade facts. The use-set includes fact IDs, qualifier IDs and
-   both source/resolved platform IDs, making corrected variants readable
-   without CSVs.
+   platform base/arcade facts. The use-set includes fact IDs, referenced
+   qualifier IDs and both source/resolved platform IDs, making corrected
+   variants readable without CSVs. Contributor qualifiers reference
+   Modification definitions; Memory qualifiers are pool tags 1 (Chip),
+   2 (Fast) or 3 (Slow), not references to Memory values. Other fact fields
+   prohibit qualifiers.
 6. **Dictionaries**: up to 32 suffix strings and exact version spellings, each
    reached by a 32-bit payload offset and 16-bit length. Literal `0x80..0x9F`
    tokens refer to suffix entries. `0xFE xx` is a literal escaped byte. Other
@@ -79,8 +82,11 @@ allocated so a fragmented Amiga does not need one catalogue-sized block:
    source-platform ID and resolved-platform ID, followed by 13-byte facts:
    field, ID, qualifier, number, strength, conflict and occurrence count.
    Field 0 is `Language`, through field 23 `SPS`; strength is 0..2 and conflict
-   is 0..1. IDs and non-zero qualifiers must resolve in the embedded definition
-   section, except numeric-only Version/SPS facts, whose ID may be zero.
+   is 0..1. IDs must resolve in the embedded definition section, except
+   numeric-only Version/SPS facts, whose ID may be zero.
+   A Contributor qualifier resolves as a Modification definition, while a
+   Memory qualifier is a canonical pool tag 0..3 and needs no definition.
+   Extension records have one zero padding byte after an odd raw length.
 
 Archive records retain exact unsigned 32-bit sizes and CRC values. CRC absent
 is different from a valid all-zero CRC. A title is removed from an archive name
@@ -146,27 +152,38 @@ reading beyond a section.
 job API builds a sibling
 `<output>.candidate` on the destination volume. The existing DAT/parser path is
 used in a bounded inspect pass and a second range-writing pass. Each Step
-processes one archive, one 4 KiB compose/checksum block, one section boundary or
-one name verification. Definitions/DAT inner loops receive the same
-cancellation hook. Prefix decreases and changed second-pass source identities
-are rejected explicitly; no invalid image is silently emitted. The CLI installs
-the existing Ctrl-C adapter around this state machine.
+processes one archive, one 4 KiB compose/checksum block, one extension block,
+one bounded dictionary/prefix chunk, one section boundary or one name
+verification. Controlled candidate, active and backup loading reads sections in
+4 KiB chunks and polls cancellation between semantic records. DAT and
+definition inner loops receive the same cancellation hook. Full verification
+and pre-promotion load still complete inside their respective worker call, but
+poll external cancellation; the rename activation barrier itself performs no
+verification. Prefix decreases and changed second-pass source identities are
+rejected explicitly; no invalid image is silently emitted. The CLI installs the
+existing Ctrl-C adapter around this state machine.
 
 The candidate is closed and fully reopened and verified before promotion.
-Before replacement, the active catalogue and any retained backup are verified.
-A verified old backup is first moved to `.previous`, the active file becomes
-`.backup`, and the candidate is renamed only after the final cancellation
-poll. Any failed candidate rename restores `.backup`; every attempted
-rename/restore failure is reported. After a successful switch and next load,
-`.backup` remains the verified fallback until another replacement.
+Before replacement, the active catalogue and any retained backup are fully
+verified outside the activation barrier. If the active image is valid, it
+becomes `.backup`; a prior backup is replaced only by that verified old active
+file. If the active image is corrupt but `.backup` is valid, the corrupt active
+is moved to `.previous` and the verified backup is left untouched while the
+candidate is installed. Invalid retained data is discarded only when it is not
+the sole verified fallback. A failed candidate rename restores the old active
+where one was moved; if that restore itself fails, the verified `.backup`
+remains recoverable by ordinary open. The stale `.previous` path may remain
+after successful replacement and is never used as the sole fallback.
 
 Ordinary open repairs an interrupted missing or structurally invalid active
 name by verifying `.backup`, moving the damaged active name to `.previous` and
 restoring the backup. Invalid backups are never promoted.
 
 Cancellation removes candidate/work files and leaves the active catalogue
-unchanged. Normal errors close all owned files and release all project-owned
-heap. No backup or temporary file is required by a loaded catalogue.
+unchanged. Fallible stream closes transfer ownership before the call, so failed
+close paths cannot close the same FILE again during cleanup. Normal errors
+close all owned files and release all project-owned heap. No backup or temporary
+file is required by a loaded catalogue.
 
 ## Commands and evidence
 

@@ -250,3 +250,32 @@ meanings are retained. The provisional 160–190 KiB model is not a licence to
 discard self-contained facts. Faster-Amiga execution remains separate evidence
 from original-68000 cross-compilation and from an untested 2 MB minimum-machine
 run.
+
+## Catalogue follow-up ownership, recovery and qualifier rules
+
+Treat a `FILE *` as transferred to the C library before evaluating any
+fallible close result. Job compose and verification streams therefore clear
+their owner first, making failed closes safe to unwind exactly once even when
+the callback has physically closed the stream.
+
+Full candidate, active and retained-backup verification occurs before the job's
+short activation callback. A valid active file is the source of the next
+`.backup`; a corrupt active file is never copied over a verified backup.
+Instead the corrupt active path is retained separately while the known-good
+backup remains available. Candidate rename failure restores moved active data,
+and a failed restore intentionally leaves the verified backup recoverable.
+The `.previous` name is evidence/cleanup state, not the only valid fallback.
+
+Qualifiers are field typed. Contributor qualifiers reference Modification IDs;
+Memory qualifiers encode Chip/Fast/Slow pool tags 1/2/3 (with 0 unknown) and
+never perform definition lookup. Other field qualifiers are rejected.
+Canonical extension alignment remains a single zero byte after odd raw record
+lengths. The independent decoder uses these rules instead of assuming every
+qualifier shares its fact's value namespace.
+
+Compose preparation now yields at extension records and bounded dictionary and
+prefix chunks. Controlled open reads in 4 KiB units and polls cancellation
+between semantic records. These avoid the previously monolithic prepare pass;
+complete open/backup verification is still one controlled worker call, so UI
+event-service timing remains separate from cancellation correctness until
+measured on the minimum target.

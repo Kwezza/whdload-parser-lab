@@ -121,6 +121,10 @@ static void t07(void)
     const WHDF_ParseResult *r = parse("Game_v1.0_De_German_fix_by_Viddi.lha", 1);
     CHECK(r->language_mask == (1U << 6));
     CHECK(find(r, WHDF_PERSON, 2)->qualifier == 1);
+    r = parse("Game_v1.0_1MBChip.lha", 1);
+    CHECK(find(r, WHDF_MEMORY, 6)->qualifier == 1);
+    r = parse("Game_v1.0_Fast.lha", 1);
+    CHECK(find(r, WHDF_MEMORY, 2)->qualifier == 2);
 }
 static void t08(void)
 {

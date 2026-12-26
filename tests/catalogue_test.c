@@ -37,6 +37,31 @@ static int failures;
         return 1;
     }
 
+#if !WHDF_MEMDEBUG
+static int copy_file_bytes(const char *source, const char *target)
+{
+    unsigned char bytes[512];
+    size_t count;
+    FILE *input = fopen(source, "rb"), *output = fopen(target, "wb");
+    if (!input || !output) {
+        if (input) fclose(input);
+        if (output) fclose(output);
+        return 0;
+    }
+    while ((count = fread(bytes, 1, sizeof(bytes), input)) != 0)
+        if (fwrite(bytes, 1, count, output) != count) {
+            fclose(input); fclose(output);
+            return 0;
+        }
+    {
+        int input_error = ferror(input);
+        int input_close = fclose(input);
+        int output_close = fclose(output);
+        return !input_error && input_close == 0 && output_close == 0;
+    }
+}
+#endif
+
 static void synthetic_bytes(void)
 {
     unsigned char bytes[4] = {0x12, 0x34, 0x56, 0x78};
@@ -128,6 +153,55 @@ static int staged_rename(void *opaque, const char *old_path,
     if (++fault->calls == fault->fail_at)
         return -1;
     return rename(old_path, new_path);
+}
+
+typedef struct CloseFault {
+    const char *path, *mode;
+    FILE *target;
+    unsigned int matches, fail_match, calls;
+    int closed;
+} CloseFault;
+
+static FILE *tracked_open(void *opaque, const char *path, const char *mode)
+{
+    CloseFault *fault = (CloseFault *)opaque;
+    FILE *file = fopen(path, mode);
+    if (file && strcmp(path, fault->path) == 0 &&
+        strcmp(mode, fault->mode) == 0 &&
+        ++fault->matches == fault->fail_match)
+        fault->target = file;
+    return file;
+}
+
+static int tracked_close(void *opaque, FILE *file)
+{
+    CloseFault *fault = (CloseFault *)opaque;
+    if (file == fault->target) {
+        ++fault->calls;
+        if (!fault->closed) {
+            fault->closed = 1;
+            fclose(file);
+        }
+        return EOF;
+    }
+    return fclose(file);
+}
+
+typedef struct CancelOpen {
+    const char *path, *mode;
+    WHDF_Job *job;
+    unsigned int calls;
+} CancelOpen;
+
+static FILE *cancel_open(void *opaque, const char *path, const char *mode)
+{
+    CancelOpen *cancel = (CancelOpen *)opaque;
+    FILE *file = fopen(path, mode);
+    if (file && strcmp(path, cancel->path) == 0 &&
+        strcmp(mode, cancel->mode) == 0 && !cancel->calls++) {
+        whdf_job_cancel(cancel->job);
+    }
+    return file;
 }
 #endif
 
@@ -288,6 +362,106 @@ int main(int argc, char **argv)
             CHECK(whdf_catalogue_build(&options) != WHDF_CAT_OK);
             whdf_catalogue_io_reset();
             CHECK(whdf_catalogue_verify(argv[4]) == WHDF_CAT_OK);
+        }
+        if (strcmp(argv[2], "DemosBeta") == 0) {
+            unsigned int mode;
+            for (mode = 0; mode < 2; ++mode) {
+                char close_output[600], candidate[700];
+                CloseFault close_fault;
+                WHDF_Result result = WHDF_MORE;
+                snprintf(close_output, sizeof(close_output), "%s.close%u",
+                         argv[4], mode);
+                snprintf(candidate, sizeof(candidate), "%s.candidate",
+                         close_output);
+                memset(&fault, 0, sizeof(fault));
+                memset(&close_fault, 0, sizeof(close_fault));
+                close_fault.path = candidate;
+                close_fault.mode = mode == 0 ? "wb+" : "rb";
+                close_fault.fail_match = mode == 0 ? 1 : 2;
+                fault.context = &close_fault;
+                fault.open = tracked_open;
+                fault.close = tracked_close;
+                options.output_path = close_output;
+                whdf_catalogue_io_set(&fault);
+                CHECK(whdf_catalogue_build_begin(&options, NULL, &job) ==
+                      WHDF_MORE);
+                while (job && (result = whdf_job_step(job, 1)) ==
+                       WHDF_MORE) {}
+                CHECK(result == WHDF_ERROR);
+                CHECK(close_fault.calls == 1);
+                CHECK(whdf_job_end(&job));
+                whdf_catalogue_io_reset();
+                options.output_path = argv[4];
+                remove(candidate);
+            }
+            for (mode = 0; mode < 2; ++mode) {
+                char cancel_output[600], candidate[700];
+                CancelOpen cancel_open_fault;
+                WHDF_Result result = WHDF_MORE;
+                snprintf(cancel_output, sizeof(cancel_output), "%s.cancel%u",
+                         argv[4], mode);
+                snprintf(candidate, sizeof(candidate), "%s.candidate",
+                         cancel_output);
+                memset(&fault, 0, sizeof(fault));
+                memset(&cancel_open_fault, 0, sizeof(cancel_open_fault));
+                cancel_open_fault.path = candidate;
+                cancel_open_fault.mode = mode == 0 ? "wb+" : "rb";
+                options.output_path = cancel_output;
+                fault.context = &cancel_open_fault;
+                fault.open = cancel_open;
+                CHECK(whdf_catalogue_build_begin(&options, NULL, &job) ==
+                      WHDF_MORE);
+                cancel_open_fault.job = job;
+                whdf_catalogue_io_set(&fault);
+                while (job && (result = whdf_job_step(job, 1)) ==
+                       WHDF_MORE) {}
+                CHECK(result == WHDF_CANCELLED);
+                CHECK(cancel_open_fault.calls == 1);
+                CHECK(whdf_job_end(&job));
+                whdf_catalogue_io_reset();
+                options.output_path = argv[4];
+                remove(candidate);
+            }
+            {
+                char recovery_output[600], backup[650], previous[650];
+                RenameFault rename_fault = {0, 2};
+                FILE *active;
+                CHECK(snprintf(recovery_output, sizeof(recovery_output),
+                               "%s.promote-recovery", argv[4]) <
+                      (int)sizeof(recovery_output));
+                CHECK(snprintf(backup, sizeof(backup), "%s.backup",
+                               recovery_output) < (int)sizeof(backup));
+                CHECK(snprintf(previous, sizeof(previous), "%s.previous",
+                               recovery_output) < (int)sizeof(previous));
+                CHECK(copy_file_bytes(argv[4], backup));
+                active = fopen(recovery_output, "wb");
+                CHECK(active != NULL);
+                if (active) {
+                    CHECK(fwrite("corrupt", 1, 7, active) == 7);
+                    CHECK(fclose(active) == 0);
+                }
+                memset(&fault, 0, sizeof(fault));
+                fault.context = &rename_fault;
+                fault.rename = staged_rename;
+                options.output_path = recovery_output;
+                whdf_catalogue_io_set(&fault);
+                CHECK(whdf_catalogue_build(&options) != WHDF_CAT_OK);
+                whdf_catalogue_io_reset();
+                CHECK(same_file_bytes(backup, argv[4]));
+                CHECK(rename_fault.calls >= 2);
+                active = fopen(recovery_output, "rb");
+                CHECK(active != NULL);
+                if (active) {
+                    unsigned char bytes[7] = {0};
+                    CHECK(fread(bytes, 1, sizeof(bytes), active) == 7);
+                    CHECK(memcmp(bytes, "corrupt", 7) == 0);
+                    CHECK(fclose(active) == 0);
+                }
+                remove(recovery_output);
+                remove(previous);
+                remove(backup);
+                options.output_path = argv[4];
+            }
         }
         CHECK(whdf_catalogue_verify(argv[4]) == WHDF_CAT_OK);
     }

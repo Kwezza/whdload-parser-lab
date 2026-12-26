@@ -181,8 +181,11 @@ def decode(path, expected, expected_count, parser_rows=None):
                           extension_data[fact + 9],
                           extension_data[fact + 10]))
         extension_rows.append((source_platform, resolved_platform, facts))
-        extension_offset += 6 + fact_count * 13
-        if extension_offset & 1:
+        raw_length = 6 + fact_count * 13
+        extension_offset += raw_length
+        if raw_length & 1:
+            if extension_data[extension_offset] != 0:
+                raise RuntimeError(f"{path}: non-canonical extension padding")
             extension_offset += 1
     decoded = []
     semantic = []
@@ -227,8 +230,18 @@ def decode(path, expected, expected_count, parser_rows=None):
         decoded.append((bytes(name), size, crc, bool(flags & 1), bool(flags & 2)))
         required_definitions = [(fact[0], fact[1]) for fact in facts
                                 if fact[1]]
-        required_definitions += [(fact[0], fact[2]) for fact in facts
-                                 if fact[2]]
+        for field, _, qualifier, _, _, _, _ in facts:
+            if not qualifier:
+                continue
+            if field == "Contributor":
+                required_definitions.append(("Modification", qualifier))
+            elif field == "Memory":
+                if qualifier > 3:
+                    raise RuntimeError(
+                        f"{path}: invalid Memory pool tag {qualifier}")
+            else:
+                raise RuntimeError(
+                    f"{path}: qualifier on non-qualifying field {field}")
         for field, value_id in required_definitions:
             field_index = FIELDS.index(field)
             if (field_index, value_id) not in definition_set:
@@ -306,6 +319,7 @@ def corruption_checks(reader, source, folder):
         ("wrong-prefix", 0, 0, True),
         ("nul-title", 0, 0, True),
         ("invalid-fact-field", 0, 0, True),
+        ("extension-padding", 0, 0, True),
     ]:
         data = bytearray(original)
         if name == "prefix-padding":
@@ -330,6 +344,21 @@ def corruption_checks(reader, source, folder):
         elif name == "invalid-fact-field":
             extension = be32(data, 120)
             data[extension + 6] = 255
+        elif name == "extension-padding":
+            extension = be32(data, 120)
+            length = be32(data, 124)
+            cursor = 0
+            changed = False
+            while cursor + 6 <= length:
+                raw = 6 + be16(data, extension + cursor) * 13
+                padded = raw + (raw & 1)
+                if padded != raw and cursor + padded <= length:
+                    data[extension + cursor + raw] = 0x7f
+                    changed = True
+                    break
+                cursor += padded
+            if not changed:
+                raise RuntimeError("fixture has no odd extension block")
         else:
             data[offset] = value
         if repaired:
@@ -345,7 +374,7 @@ def corruption_checks(reader, source, folder):
         path.write_bytes(data)
         reject(reader, path, full)
 
-def recovery_checks(reader, source):
+def recovery_checks(build, reader, source, pack, dat):
     active = Path(str(source) + ".recovery")
     backup = Path(str(active) + ".backup")
     shutil.copyfile(source, active)
@@ -364,7 +393,16 @@ def recovery_checks(reader, source):
     if backup.read_bytes() != invalid:
         raise RuntimeError("valid active catalogue lost unrelated backup data")
     backup.unlink()
+    active.write_bytes(b"broken-active")
+    shutil.copyfile(source, backup)
+    subprocess.run([str(build.resolve()), "assets/defs", pack, str(dat),
+                    str(active)], cwd=ROOT, check=True)
+    if backup.read_bytes() != source.read_bytes():
+        raise RuntimeError("corrupt active replacement discarded verified backup")
+    subprocess.run([str(reader.resolve()), "--full", str(active)],
+                   cwd=ROOT, check=True)
     active.unlink()
+    backup.unlink()
     previous = Path(str(active) + ".previous")
     if previous.exists():
         previous.unlink()
@@ -396,7 +434,7 @@ def main(mode):
                        stdout=subprocess.DEVNULL)
         if pack == "Games":
             corruption_checks(reader, catalogue, output)
-            recovery_checks(reader, catalogue)
+            recovery_checks(build, reader, catalogue, pack, source)
     wrong = subprocess.run(
         [str(build.resolve()), "assets/defs", "Games",
          str(ROOT / "assets/dats/DemB(2026-04-20).dat"),
