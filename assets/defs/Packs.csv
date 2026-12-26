@@ -1,0 +1,6 @@
+ID,Pack,Fields,TitleComponents
+1,Games,*,1
+4,GamesBeta,*,1
+2,Demos,DemoGroup|Version|Chipset|Language|CPU|Memory|Video|Variant,1
+5,DemosBeta,DemoGroup|Version|Chipset|Language|CPU|Memory|Video|Variant,1
+3,Magazines,Magazine|Version|Chipset|Language|Video,1

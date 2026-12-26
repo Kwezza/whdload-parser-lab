@@ -94,6 +94,8 @@ WHDF_Result whdf_job_begin(const WHDF_JobOptions *options, WHDF_Job **out,
 WHDF_Result whdf_job_step(WHDF_Job *job, unsigned long budget);
 /* Cancel is safe in callbacks. Terminal/committed jobs ignore late requests. */
 void whdf_job_cancel(WHDF_Job *job);
+/* Worker-only inner-loop poll, independent of display throttling. */
+int whdf_job_cancel_requested(WHDF_Job *job);
 /*
  * End cancels unfinished work without stepping, cleans and clears *job. NULL is
  * harmless. Recursive Step returns ERROR without altering the outer job; End

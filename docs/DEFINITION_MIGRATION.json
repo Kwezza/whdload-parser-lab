@@ -1,0 +1,555 @@
+{
+  "reference_commit": "afe20e0",
+  "source": "Reviewed legacy CSV vocabulary, not its loader or binary IDs",
+  "title_rows": [
+    {
+      "source_row": 1,
+      "key": "1stDivisionManager",
+      "replacement": "1st Division Manager",
+      "status": "retained"
+    },
+    {
+      "source_row": 2,
+      "key": "1000ccTurbo",
+      "replacement": "1000cc Turbo",
+      "status": "retained"
+    },
+    {
+      "source_row": 3,
+      "key": "3001OConnorsFight",
+      "replacement": "3001 OConnors Fight",
+      "status": "retained"
+    },
+    {
+      "source_row": 4,
+      "key": "4th&Inches",
+      "replacement": "4th and Inches",
+      "status": "retained"
+    },
+    {
+      "source_row": 5,
+      "key": "5thGear",
+      "replacement": "5th Gear",
+      "status": "retained"
+    },
+    {
+      "source_row": 6,
+      "key": "4DSportsBoxing",
+      "replacement": "4D Sports Boxing",
+      "status": "retained"
+    },
+    {
+      "source_row": 7,
+      "key": "4DSportsDriving",
+      "replacement": "4D Sports Driving",
+      "status": "retained"
+    },
+    {
+      "source_row": 8,
+      "key": "4DSportsDriving&MasterTracks",
+      "replacement": "4D Sports Driving and Master Tracks",
+      "status": "retained"
+    },
+    {
+      "source_row": 9,
+      "key": "4x4OffRoadRacing",
+      "replacement": "4x4 Off Road Racing",
+      "status": "retained"
+    },
+    {
+      "source_row": 10,
+      "key": "A10TankKiller",
+      "replacement": "A10 Tank Killer",
+      "status": "retained"
+    },
+    {
+      "source_row": 11,
+      "key": "A320Airbus",
+      "replacement": "A320 Airbus",
+      "status": "retained"
+    },
+    {
+      "source_row": 12,
+      "key": "A320AirbusEditionEuropa",
+      "replacement": "A320 Airbus Edition Europa",
+      "status": "retained"
+    },
+    {
+      "source_row": 13,
+      "key": "A320AirbusEditionUSA",
+      "replacement": "A320 Airbus Edition USA",
+      "status": "retained"
+    },
+    {
+      "source_row": 14,
+      "key": "A320AirbusVol2",
+      "replacement": "A320 Airbus Vol 2",
+      "status": "retained"
+    },
+    {
+      "source_row": 15,
+      "key": "AlienBreed3D2",
+      "replacement": "Alien Breed 3D 2",
+      "status": "retained"
+    },
+    {
+      "source_row": 16,
+      "key": "BosseDesMaths3eme",
+      "replacement": "Bosse Des Maths 3eme",
+      "status": "retained"
+    },
+    {
+      "source_row": 17,
+      "key": "BosseDesMaths4eme",
+      "replacement": "Bosse Des Maths 4eme",
+      "status": "retained"
+    },
+    {
+      "source_row": 18,
+      "key": "BosseDesMaths5eme",
+      "replacement": "Bosse Des Maths 5eme",
+      "status": "retained"
+    },
+    {
+      "source_row": 19,
+      "key": "BosseDesMaths6eme",
+      "replacement": "Bosse Des Maths 6eme",
+      "status": "retained"
+    },
+    {
+      "source_row": 20,
+      "key": "AV8BHarrierAssault",
+      "replacement": "AV8B Harrier Assault",
+      "status": "retained"
+    },
+    {
+      "source_row": 21,
+      "key": "B17FlyingFortress",
+      "replacement": "B17 Flying Fortress",
+      "status": "retained"
+    },
+    {
+      "source_row": 22,
+      "key": "B17FlyingFortressDemo",
+      "replacement": "B17 Flying Fortress Demo",
+      "status": "retained"
+    },
+    {
+      "source_row": 23,
+      "key": "CJsElephantAntics",
+      "replacement": "CJs Elephant Antics",
+      "status": "retained"
+    },
+    {
+      "source_row": 24,
+      "key": "ATrain",
+      "replacement": "A-Train",
+      "status": "retained"
+    },
+    {
+      "source_row": 25,
+      "key": "ATrain&ConstructionSet",
+      "replacement": "A-Train and Construction Set",
+      "status": "retained"
+    },
+    {
+      "source_row": 26,
+      "key": "AttackOfTheGreenSmellyAliensFromPlanet27b6",
+      "replacement": "Attack Of The Green Smelly Aliens From Planet 27b-6",
+      "status": "retained"
+    },
+    {
+      "source_row": 27,
+      "key": "AladdinsMagicLamp",
+      "replacement": "Aladdins Magic Lamp",
+      "status": "retained"
+    },
+    {
+      "source_row": 28,
+      "key": "CapNCarnage",
+      "replacement": "Cap n Carnage",
+      "status": "retained"
+    },
+    {
+      "source_row": 29,
+      "key": "AigleDOr",
+      "replacement": "Aigle dOr",
+      "status": "retained"
+    },
+    {
+      "source_row": 30,
+      "key": "DDay",
+      "replacement": "D-Day",
+      "status": "retained"
+    },
+    {
+      "source_row": 31,
+      "key": "ChristophKolombus",
+      "replacement": "Christoph Kolumbus",
+      "status": "retained"
+    },
+    {
+      "source_row": 32,
+      "key": "2D",
+      "replacement": "2D",
+      "status": "retained"
+    },
+    {
+      "source_row": 33,
+      "key": "AmazingSpiderMan",
+      "replacement": "Amazing Spider-Man",
+      "status": "retained"
+    },
+    {
+      "source_row": 34,
+      "key": "Ambermoon",
+      "replacement": "Ambermoon",
+      "status": "retained"
+    },
+    {
+      "source_row": 35,
+      "key": "Amberstar",
+      "replacement": "Amberstar",
+      "status": "retained"
+    },
+    {
+      "source_row": 36,
+      "key": "AmericanPoker",
+      "replacement": "American Poker",
+      "status": "retained"
+    },
+    {
+      "source_row": 37,
+      "key": "ApacheOverdriveDemo",
+      "replacement": "Apache Overdrive Demo",
+      "status": "retained"
+    },
+    {
+      "source_row": 38,
+      "key": "AlienBreed3D",
+      "replacement": "Alien Breed 3D",
+      "status": "retained"
+    },
+    {
+      "source_row": 39,
+      "key": "AlienBreed3D2",
+      "replacement": "Alien Breed 3D 2",
+      "status": "identical duplicate removed"
+    },
+    {
+      "source_row": 40,
+      "key": "SpaceQuest1",
+      "replacement": "Space Quest 1",
+      "status": "retained"
+    },
+    {
+      "source_row": 41,
+      "key": "SpaceQuest2",
+      "replacement": "Space Quest 2",
+      "status": "retained"
+    },
+    {
+      "source_row": 42,
+      "key": "SpaceQuest3",
+      "replacement": "Space Quest 3",
+      "status": "retained"
+    },
+    {
+      "source_row": 43,
+      "key": "UltimaUnderworld",
+      "replacement": "Ultima Underworld",
+      "status": "retained"
+    },
+    {
+      "source_row": 44,
+      "key": "UltimaUnderworld2",
+      "replacement": "Ultima Underworld 2",
+      "status": "retained"
+    },
+    {
+      "source_row": 45,
+      "key": "MonkeyIsland",
+      "replacement": "Monkey Island",
+      "status": "retained"
+    },
+    {
+      "source_row": 46,
+      "key": "MonkeyIsland2",
+      "replacement": "Monkey Island 2",
+      "status": "retained"
+    },
+    {
+      "source_row": 47,
+      "key": "LoomElectronicArts",
+      "replacement": "Loom (Electronic Arts)",
+      "status": "retained"
+    },
+    {
+      "source_row": 48,
+      "key": "ZakMcKracken",
+      "replacement": "Zak McKracken",
+      "status": "retained"
+    },
+    {
+      "source_row": 49,
+      "key": "ManiacMansion",
+      "replacement": "Maniac Mansion",
+      "status": "retained"
+    },
+    {
+      "source_row": 50,
+      "key": "IndyJones3",
+      "replacement": "Indiana Jones 3",
+      "status": "retained"
+    },
+    {
+      "source_row": 51,
+      "key": "IndyJones4",
+      "replacement": "Indiana Jones 4",
+      "status": "retained"
+    },
+    {
+      "source_row": 52,
+      "key": "SamAndMax",
+      "replacement": "Sam and Max",
+      "status": "retained"
+    }
+  ],
+  "precedence_and_exclusions": [
+    {
+      "token": "Jetset",
+      "field": "DemoGroup",
+      "priority": 30,
+      "reason": "Explicit cross-field precedence; earlier configured field wins at same span"
+    },
+    {
+      "token": "Mystic",
+      "field": "DemoGroup",
+      "priority": 30,
+      "reason": "Explicit cross-field precedence; earlier configured field wins at same span"
+    },
+    {
+      "token": "Oldbulls",
+      "field": "DemoGroup",
+      "priority": 30,
+      "reason": "Explicit cross-field precedence; earlier configured field wins at same span"
+    },
+    {
+      "token": "Orix",
+      "field": "DemoGroup",
+      "priority": 30,
+      "reason": "Explicit cross-field precedence; earlier configured field wins at same span"
+    },
+    {
+      "token": "Powerlords",
+      "field": "DemoGroup",
+      "priority": 30,
+      "reason": "Explicit cross-field precedence; earlier configured field wins at same span"
+    },
+    {
+      "token": "RonBirk",
+      "field": "DemoGroup",
+      "priority": 30,
+      "reason": "Explicit cross-field precedence; earlier configured field wins at same span"
+    },
+    {
+      "token": "Zenith",
+      "field": "DemoGroup",
+      "priority": 30,
+      "reason": "Explicit cross-field precedence; earlier configured field wins at same span"
+    },
+    {
+      "token": "Fairlight",
+      "field": "DemoGroup",
+      "priority": 30,
+      "reason": "Explicit cross-field precedence; earlier configured field wins at same span"
+    },
+    {
+      "token": "VirtualDreams",
+      "field": "DemoGroup",
+      "priority": 30,
+      "reason": "Explicit cross-field precedence; earlier configured field wins at same span"
+    },
+    {
+      "token": "Silents",
+      "field": "DemoGroup",
+      "priority": 30,
+      "reason": "Explicit cross-field precedence; earlier configured field wins at same span"
+    },
+    {
+      "token": "Anarchy",
+      "field": "DemoGroup",
+      "priority": 30,
+      "reason": "Explicit cross-field precedence; earlier configured field wins at same span"
+    },
+    {
+      "token": "Silents",
+      "field": "DemoGroup",
+      "priority": 40,
+      "reason": "Explicit cross-field precedence; earlier configured field wins at same span"
+    },
+    {
+      "token": "Silents",
+      "field": "DemoGroup",
+      "priority": 50,
+      "reason": "Explicit cross-field precedence; earlier configured field wins at same span"
+    },
+    {
+      "token": "NorthStar",
+      "field": "DemoGroup",
+      "priority": 30,
+      "reason": "Explicit cross-field precedence; earlier configured field wins at same span"
+    },
+    {
+      "token": "NorthStar",
+      "field": "DemoGroup",
+      "priority": 40,
+      "reason": "Explicit cross-field precedence; earlier configured field wins at same span"
+    },
+    {
+      "token": "Fairlight",
+      "field": "DemoGroup",
+      "priority": 40,
+      "reason": "Explicit cross-field precedence; earlier configured field wins at same span"
+    },
+    {
+      "token": "NonAGA",
+      "field": "Edition",
+      "priority": 30,
+      "reason": "Explicit cross-field precedence; earlier configured field wins at same span"
+    },
+    {
+      "token": "Anarchy",
+      "field": "Magazine",
+      "priority": 30,
+      "reason": "Explicit cross-field precedence; earlier configured field wins at same span"
+    }
+  ],
+  "values": 546,
+  "rules": 561,
+  "duplicate_consolidations": [
+    {
+      "field": "DemoGroup",
+      "token": "Jetset",
+      "old_id": "177",
+      "canonical_id": "176",
+      "reason": "Duplicate folded source key consolidated; explicit IDs retained for canonical rows"
+    },
+    {
+      "field": "DemoGroup",
+      "token": "Mystic",
+      "old_id": "218",
+      "canonical_id": "217",
+      "reason": "Duplicate folded source key consolidated; explicit IDs retained for canonical rows"
+    },
+    {
+      "field": "DemoGroup",
+      "token": "Oldbulls",
+      "old_id": "235",
+      "canonical_id": "234",
+      "reason": "Duplicate folded source key consolidated; explicit IDs retained for canonical rows"
+    },
+    {
+      "field": "DemoGroup",
+      "token": "Orix",
+      "old_id": "240",
+      "canonical_id": "239",
+      "reason": "Duplicate folded source key consolidated; explicit IDs retained for canonical rows"
+    },
+    {
+      "field": "DemoGroup",
+      "token": "Powerlords",
+      "old_id": "262",
+      "canonical_id": "261",
+      "reason": "Duplicate folded source key consolidated; explicit IDs retained for canonical rows"
+    },
+    {
+      "field": "DemoGroup",
+      "token": "RonBirk",
+      "old_id": "294",
+      "canonical_id": "293",
+      "reason": "Duplicate folded source key consolidated; explicit IDs retained for canonical rows"
+    },
+    {
+      "field": "DemoGroup",
+      "token": "Zenith",
+      "old_id": "386",
+      "canonical_id": "385",
+      "reason": "Duplicate folded source key consolidated; explicit IDs retained for canonical rows"
+    },
+    {
+      "field": "DemoGroup",
+      "token": "Fairlight",
+      "old_id": "396",
+      "canonical_id": "391",
+      "reason": "Duplicate folded source key consolidated; explicit IDs retained for canonical rows"
+    },
+    {
+      "field": "DemoGroup",
+      "token": "VirtualDreams",
+      "old_id": "397",
+      "canonical_id": "392",
+      "reason": "Duplicate folded source key consolidated; explicit IDs retained for canonical rows"
+    },
+    {
+      "field": "DemoGroup",
+      "token": "Silents",
+      "old_id": "400",
+      "canonical_id": "399",
+      "reason": "Duplicate folded source key consolidated; explicit IDs retained for canonical rows"
+    },
+    {
+      "field": "DemoGroup",
+      "token": "Anarchy",
+      "old_id": "401",
+      "canonical_id": "394",
+      "reason": "Duplicate folded source key consolidated; explicit IDs retained for canonical rows"
+    },
+    {
+      "field": "DemoGroup",
+      "token": "Silents",
+      "old_id": "404",
+      "canonical_id": "399",
+      "reason": "Duplicate folded source key consolidated; explicit IDs retained for canonical rows"
+    },
+    {
+      "field": "DemoGroup",
+      "token": "Silents",
+      "old_id": "407",
+      "canonical_id": "399",
+      "reason": "Duplicate folded source key consolidated; explicit IDs retained for canonical rows"
+    },
+    {
+      "field": "DemoGroup",
+      "token": "NorthStar",
+      "old_id": "410",
+      "canonical_id": "398",
+      "reason": "Duplicate folded source key consolidated; explicit IDs retained for canonical rows"
+    },
+    {
+      "field": "DemoGroup",
+      "token": "NorthStar",
+      "old_id": "411",
+      "canonical_id": "398",
+      "reason": "Duplicate folded source key consolidated; explicit IDs retained for canonical rows"
+    },
+    {
+      "field": "DemoGroup",
+      "token": "Fairlight",
+      "old_id": "412",
+      "canonical_id": "391",
+      "reason": "Duplicate folded source key consolidated; explicit IDs retained for canonical rows"
+    },
+    {
+      "field": "Magazine",
+      "token": "Anarchy",
+      "old_id": "5",
+      "canonical_id": "4",
+      "reason": "Duplicate folded source key consolidated; explicit IDs retained for canonical rows"
+    },
+    {
+      "token": "Fast",
+      "reason": "Pool-only RAM alias scoped to games; demo scene group Fast is independent evidence"
+    }
+  ]
+}

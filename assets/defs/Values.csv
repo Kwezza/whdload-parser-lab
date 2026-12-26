@@ -1,0 +1,547 @@
+Field,ID,Token,Description,Number,Qualifier,Strength
+Contributor,1,Ross,Ross,0,0,unknown
+Contributor,2,Viddi,Viddi,0,0,unknown
+Contributor,3,Lemon,Lemon,0,0,unknown
+Contributor,4,Nomad,Nomad,0,0,unknown
+Contributor,5,Acid,Acid,0,0,unknown
+Contributor,6,MadElks,Mad Elks,0,0,unknown
+Contributor,7,K-teto,K-teto,0,0,unknown
+Contributor,8,TortitheSmurf,Torti the Smurf,0,0,unknown
+Contributor,10,MarkusKaelin,Markus Kaelin,0,0,unknown
+Contributor,12,Earok,Earok,0,0,unknown
+Modification,1,GermanFix,German fix,0,0,unknown
+Modification,2,Hack,Hack,0,0,unknown
+Variant,13,Kernal_Version,Kernal Version,0,0,unknown
+Variant,1,Aminet,Aminet,0,0,unknown
+Variant,2,NoIntro,No Intro,0,0,unknown
+Variant,3,Uncensored,Uncensored,0,0,unknown
+Variant,4,Censored,Censored,0,0,unknown
+Variant,5,NONAGA,NONAGA,0,0,unknown
+Variant,8,NoMovie,No Movie,0,0,unknown
+Variant,9,AVI,AVI,0,0,unknown
+Variant,10,LowMem,Designed for low memory systems,0,0,unknown
+Disks,1,1Disk,Single disk,1,0,unknown
+Disks,2,2Disk,Two disks,2,0,unknown
+Disks,3,3Disk,Three disks,3,0,unknown
+Disks,4,4Disk,Four disks,4,0,unknown
+Disks,5,5Disk,Five disks,5,0,unknown
+Disks,6,6Disk,Six disks,6,0,unknown
+Disks,7,7Disk,Seven disks,7,0,unknown
+Disks,8,8Disk,Eight disks,8,0,unknown
+Video,2,NTSC,NTSC 60Hz,0,0,unknown
+Memory,1,CHIP_UNKNOWN,Chip RAM required - amount unknown,0,1,unknown
+Memory,2,FAST_UNKNOWN,Fast RAM required - amount unknown,0,2,unknown
+Memory,3,UNKNOWN512K,512 KB memory required - type unknown,512,0,unknown
+Memory,5,UNKNOWN1M,1 MB memory required - type unknown,1024,0,unknown
+Memory,6,CHIP1M,1 MB Chip RAM required,1024,1,required
+Memory,9,UNKNOWN1_5M,1.5 MB memory required - type unknown,1536,0,unknown
+Memory,10,UNKNOWN2M,2 MB memory required - type unknown,2048,0,unknown
+Memory,11,FAST8M,8 MB Fast RAM required,8192,2,required
+Memory,211,8MB,Size-only memory evidence; pool unspecified,8192,0,unknown
+Memory,12,FAST12M,12 MB Fast RAM required,12288,2,required
+Memory,212,12MB,Size-only memory evidence; pool unspecified,12288,0,unknown
+Memory,13,FAST15M,15 MB Fast RAM required,15360,2,required
+Memory,213,15MB,Size-only memory evidence; pool unspecified,15360,0,unknown
+Memory,14,SLOW_UNKNOWN,Slow/trapdoor RAM required - amount unknown,0,3,unknown
+ArchiveForm,2,Crunched,Crunched/compressed data,0,0,unknown
+ArchiveForm,3,Repacked,Repacked archive,0,0,unknown
+ArchiveForm,4,HighDensity,High-density disk/archive source,0,0,unknown
+Audio,2,MT32,MT-32 or MIDI audio,0,0,unknown
+Audio,3,Audios,Audio-added variant,0,0,unknown
+Audio,4,NoVoice,Voice removed,0,0,unknown
+Audio,5,NoSpeech,Speech removed,0,0,unknown
+Audio,6,NoMusic,Music removed,0,0,unknown
+Compilation,1,CompilationArcadeAction,Compilation Arcade Action,0,0,unknown
+Compilation,2,DizzyCollection,Dizzy Collection,0,0,unknown
+Compilation,3,MegaPak,Mega Pak,0,0,unknown
+CoverDisk,1,AmigaAction,Amiga Action,0,0,unknown
+CoverDisk,2,AmigaFormat,Amiga Format,0,0,unknown
+CoverDisk,3,AmigaPower,Amiga Power,0,0,unknown
+CoverDisk,4,AmigaStar,Amiga Star,0,0,unknown
+CoverDisk,5,CUAmiga,CUAmiga,0,0,unknown
+CoverDisk,6,TheOne,The One,0,0,unknown
+CrackGroup,1,Paradox,Paradox,0,0,unknown
+CrackGroup,2,Prestige,Prestige,0,0,unknown
+CrackGroup,3,Rebels,Rebels,0,0,unknown
+CrackGroup,4,Ratsoft,Ratsoft,0,0,unknown
+CrackGroup,5,Crysys,Crysys,0,0,unknown
+CrackGroup,6,Spotlight,Spotlight,0,0,unknown
+CrackGroup,7,Ztronzo,Ztronzo,0,0,unknown
+CrackGroup,8,HardNHeavyHack,Hard'n'Heavy Hack,0,0,unknown
+CrackGroup,9,Hack,Hack,0,0,unknown
+DemoGroup,1,7UpCrew,7Up Crew,0,0,unknown
+DemoGroup,2,81stTrack,81st Track,0,0,unknown
+DemoGroup,3,Absence,Absence,0,0,unknown
+DemoGroup,4,Absolute,Absolute,0,0,unknown
+DemoGroup,5,Abyss,Abyss,0,0,unknown
+DemoGroup,6,Academy,Academy,0,0,unknown
+DemoGroup,7,Accession,Accession,0,0,unknown
+DemoGroup,8,Ackerlight,Ackerlight,0,0,unknown
+DemoGroup,9,Acme,Acme,0,0,unknown
+DemoGroup,10,AcousticRevolution,Acoustic Revolution,0,0,unknown
+DemoGroup,11,ActionDirect,Action Direct,0,0,unknown
+DemoGroup,12,ActionForce,Action Force,0,0,unknown
+DemoGroup,13,AdamMcCrory,Adam Mc Crory,0,0,unknown
+DemoGroup,14,Addict,Addict,0,0,unknown
+DemoGroup,15,Airwalk,Airwalk,0,0,unknown
+DemoGroup,16,Alarm,Alarm,0,0,unknown
+DemoGroup,17,Alchemy,Alchemy,0,0,unknown
+DemoGroup,18,AlfaForce,Alfa Force,0,0,unknown
+DemoGroup,19,AlgotechSoftware,Algotech Software,0,0,unknown
+DemoGroup,20,AlphaFlight,Alpha Flight,0,0,unknown
+DemoGroup,21,Altair,Altair,0,0,unknown
+DemoGroup,22,AltVer,Alt Ver,0,0,unknown
+DemoGroup,23,Amaze,Amaze,0,0,unknown
+DemoGroup,24,AmegaIndustries,Amega Industries,0,0,unknown
+DemoGroup,25,Amnesia,Amnesia,0,0,unknown
+DemoGroup,26,Anadune,Anadune,0,0,unknown
+DemoGroup,27,Analog,Analog,0,0,unknown
+DemoGroup,28,Analogy,Analogy,0,0,unknown
+DemoGroup,29,Anathema,Anathema,0,0,unknown
+DemoGroup,30,Angels,Angels,0,0,unknown
+DemoGroup,31,Animators,Animators,0,0,unknown
+DemoGroup,32,Anthrox,Anthrox,0,0,unknown
+DemoGroup,33,ApocalypseBay,Apocalypse Bay,0,0,unknown
+DemoGroup,34,Apology,Apology,0,0,unknown
+DemoGroup,35,Appendix,Appendix,0,0,unknown
+DemoGroup,36,ArcadiaTeam,Arcadia Team,0,0,unknown
+DemoGroup,37,Arcane,Arcane,0,0,unknown
+DemoGroup,38,Armada,Armada,0,0,unknown
+DemoGroup,39,Aspect,Aspect,0,0,unknown
+DemoGroup,40,Atomic,Atomic,0,0,unknown
+DemoGroup,41,Avenger,Avenger,0,0,unknown
+DemoGroup,42,Avoid,Avoid,0,0,unknown
+DemoGroup,43,Awake,Awake,0,0,unknown
+DemoGroup,44,Awesome,Awesome,0,0,unknown
+DemoGroup,45,Axis,Axis,0,0,unknown
+DemoGroup,46,BadCompany,Bad Company,0,0,unknown
+DemoGroup,47,Balance,Balance,0,0,unknown
+DemoGroup,48,Bass,Bass,0,0,unknown
+DemoGroup,49,Bastards,Bastards,0,0,unknown
+DemoGroup,50,BatmanGroup,Batman Group,0,0,unknown
+DemoGroup,51,BeastieBoys,Beastie Boys,0,0,unknown
+DemoGroup,52,Binary,Binary,0,0,unknown
+DemoGroup,53,BlackLotus,Black Lotus,0,0,unknown
+DemoGroup,54,Bloodsuckers,Bloodsuckers,0,0,unknown
+DemoGroup,55,BnK,BnK,0,0,unknown
+DemoGroup,56,Bomb,Bomb,0,0,unknown
+DemoGroup,57,Brainstorm,Brainstorm,0,0,unknown
+DemoGroup,58,Brainwave,Brainwave,0,0,unknown
+DemoGroup,59,Bronx,Bronx,0,0,unknown
+DemoGroup,60,Budbrain,Budbrain,0,0,unknown
+DemoGroup,61,BurningIndependence,Burning Independence,0,0,unknown
+DemoGroup,62,ByteBusters,Byte Busters,0,0,unknown
+DemoGroup,63,Byterapers,Byterapers,0,0,unknown
+DemoGroup,64,Carillon,Carillon,0,0,unknown
+DemoGroup,65,Carnage,Carnage,0,0,unknown
+DemoGroup,66,Carrilon,Carrilon,0,0,unknown
+DemoGroup,67,Cascade,Cascade,0,0,unknown
+DemoGroup,68,Cave,Cave,0,0,unknown
+DemoGroup,69,Celebrandil,Celebrandil,0,0,unknown
+DemoGroup,70,Celtic,Celtic,0,0,unknown
+DemoGroup,71,Chaos,Chaos,0,0,unknown
+DemoGroup,72,Chrome,Chrome,0,0,unknown
+DemoGroup,73,Chryseis,Chryseis,0,0,unknown
+DemoGroup,74,CodeKillers,Code Killers,0,0,unknown
+DemoGroup,75,Comax,Comax,0,0,unknown
+DemoGroup,76,Commando,Commando,0,0,unknown
+DemoGroup,77,CompleteEdition,Complete Edition,0,0,unknown
+DemoGroup,78,Concept,Concept,0,0,unknown
+DemoGroup,79,Crass,Crass,0,0,unknown
+DemoGroup,80,CrimeDevils,Crime Devils,0,0,unknown
+DemoGroup,81,Crusaders,Crusaders,0,0,unknown
+DemoGroup,82,Cryptic,Cryptic,0,0,unknown
+DemoGroup,83,Cryptoburners,Cryptoburners,0,0,unknown
+DemoGroup,84,CueX,Cue X,0,0,unknown
+DemoGroup,85,Cult,Cult,0,0,unknown
+DemoGroup,86,Cyberiad,Cyberiad,0,0,unknown
+DemoGroup,87,CyborgPowerSystems,Cyborg Power Systems,0,0,unknown
+DemoGroup,88,Cyclone,Cyclone,0,0,unknown
+DemoGroup,89,Cycron,Cycron,0,0,unknown
+DemoGroup,90,Cydonia,Cydonia,0,0,unknown
+DemoGroup,91,Damage,Damage,0,0,unknown
+DemoGroup,92,DarkDemon,Dark Demon,0,0,unknown
+DemoGroup,93,Darkness,Darkness,0,0,unknown
+DemoGroup,94,Deadliners,Deadliners,0,0,unknown
+DemoGroup,95,Deathstar,Deathstar,0,0,unknown
+DemoGroup,96,Decay,Decay,0,0,unknown
+DemoGroup,97,Decnite,Decnite,0,0,unknown
+DemoGroup,98,Defcon1,Defcon1,0,0,unknown
+DemoGroup,99,Delight,Delight,0,0,unknown
+DemoGroup,100,Demons,Demons,0,0,unknown
+DemoGroup,101,Depth,Depth,0,0,unknown
+DemoGroup,102,Digital,Digital,0,0,unknown
+DemoGroup,103,DigitalForce,Digital Force,0,0,unknown
+DemoGroup,104,Digitech,Digitech,0,0,unknown
+DemoGroup,105,Dimension4,Dimension4,0,0,unknown
+DemoGroup,106,DimensionX,Dimension X,0,0,unknown
+DemoGroup,107,Dionysus,Dionysus,0,0,unknown
+DemoGroup,108,DiskNet,Disk Net,0,0,unknown
+DemoGroup,109,Disorder,Disorder,0,0,unknown
+DemoGroup,110,DMob,DMob,0,0,unknown
+DemoGroup,111,DOC,DOC,0,0,unknown
+DemoGroup,112,DoctorMabuseOrgasmCrackings,Doctor Mabuse Orgasm Crackings,0,0,unknown
+DemoGroup,113,Doom,Doom,0,0,unknown
+DemoGroup,114,Dragons,Dragons,0,0,unknown
+DemoGroup,115,DragonStone,Dragon Stone,0,0,unknown
+DemoGroup,116,Dreamdealers,Dreamdealers,0,0,unknown
+DemoGroup,117,Dreamscape,Dreamscape,0,0,unknown
+DemoGroup,118,DreamTeam,Dream Team,0,0,unknown
+DemoGroup,119,DualCrew,Dual Crew,0,0,unknown
+DemoGroup,120,DualCrewShining,Dual Crew Shining,0,0,unknown
+DemoGroup,121,Ecstacy,Ecstacy,0,0,unknown
+DemoGroup,122,Effect,Effect,0,0,unknown
+DemoGroup,123,ElectronicArtists,Electronic Artists,0,0,unknown
+DemoGroup,124,ElectronicKnights,Electronic Knights,0,0,unknown
+DemoGroup,125,Elite,Elite,0,0,unknown
+DemoGroup,126,EMTDesign,EMTDesign,0,0,unknown
+DemoGroup,127,Enemies,Enemies,0,0,unknown
+DemoGroup,128,Eon,Eon,0,0,unknown
+DemoGroup,129,Equinox,Equinox,0,0,unknown
+DemoGroup,130,Erotic,Erotic,0,0,unknown
+DemoGroup,131,Essence,Essence,0,0,unknown
+DemoGroup,132,Exact,Exact,0,0,unknown
+DemoGroup,133,Exile,Exile,0,0,unknown
+DemoGroup,134,Exit,Exit,0,0,unknown
+DemoGroup,135,Exocet,Exocet,0,0,unknown
+DemoGroup,136,Exodus,Exodus,0,0,unknown
+DemoGroup,137,Falcons,Falcons,0,0,unknown
+DemoGroup,138,FantasyForce,Fantasy Force,0,0,unknown
+DemoGroup,139,Fast,Fast,0,0,unknown
+DemoGroup,140,Fixed,Fixed,0,0,unknown
+DemoGroup,141,FlashProduction,Flash Production,0,0,unknown
+DemoGroup,142,FlyingCowsInc,Flying Cows Inc,0,0,unknown
+DemoGroup,143,Foundation,Foundation,0,0,unknown
+DemoGroup,144,Fraxion,Fraxion,0,0,unknown
+DemoGroup,145,Fury,Fury,0,0,unknown
+DemoGroup,146,Gate,Gate,0,0,unknown
+DemoGroup,147,Genesis,Genesis,0,0,unknown
+DemoGroup,148,Ghost,Ghost,0,0,unknown
+DemoGroup,149,Ghostbusters,Ghostbusters,0,0,unknown
+DemoGroup,150,Giants,Giants,0,0,unknown
+DemoGroup,151,Gloom,Gloom,0,0,unknown
+DemoGroup,152,Gods,Gods,0,0,unknown
+DemoGroup,153,Goonies,Goonies,0,0,unknown
+DemoGroup,154,Grace,Grace,0,0,unknown
+DemoGroup,155,Hardline,Hardline,0,0,unknown
+DemoGroup,156,Humanoids,Humanoids,0,0,unknown
+DemoGroup,157,Humans,Humans,0,0,unknown
+DemoGroup,158,Hypnosis,Hypnosis,0,0,unknown
+DemoGroup,159,IKS,IKS,0,0,unknown
+DemoGroup,160,Illusion,Illusion,0,0,unknown
+DemoGroup,161,Imagine,Imagine,0,0,unknown
+DemoGroup,162,Impact,Impact,0,0,unknown
+DemoGroup,163,Impulse,Impulse,0,0,unknown
+DemoGroup,164,Infect,Infect,0,0,unknown
+DemoGroup,165,InnerCity,Inner City,0,0,unknown
+DemoGroup,166,Insane,Insane,0,0,unknown
+DemoGroup,167,Intense,Intense,0,0,unknown
+DemoGroup,168,Interactive,Interactive,0,0,unknown
+DemoGroup,169,Intryx,Intryx,0,0,unknown
+DemoGroup,170,Intuition,Intuition,0,0,unknown
+DemoGroup,171,Inzzest,Inzzest,0,0,unknown
+DemoGroup,172,IpecElite,Ipec Elite,0,0,unknown
+DemoGroup,173,It,It,0,0,unknown
+DemoGroup,174,ItalianBadBoys,Italian Bad Boys,0,0,unknown
+DemoGroup,175,Ivory,Ivory,0,0,unknown
+DemoGroup,176,Jetset,Jetset,0,0,unknown
+DemoGroup,178,Joy,Joy,0,0,unknown
+DemoGroup,179,JungleCommand,Jungle Command,0,0,unknown
+DemoGroup,180,Kaktus,Kaktus,0,0,unknown
+DemoGroup,181,Katharsis,Katharsis,0,0,unknown
+DemoGroup,182,Kefrens,Kefrens,0,0,unknown
+DemoGroup,183,KGB,KGB,0,0,unknown
+DemoGroup,184,KnightHawks,Knight Hawks,0,0,unknown
+DemoGroup,185,Kronical,Kronical,0,0,unknown
+DemoGroup,186,Lemon,Lemon,0,0,unknown
+DemoGroup,187,LevelFour,Level Four,0,0,unknown
+DemoGroup,188,Liquid,Liquid,0,0,unknown
+DemoGroup,189,LiveAct,Live Act,0,0,unknown
+DemoGroup,190,LogicSystems,Logic Systems,0,0,unknown
+DemoGroup,191,LostBoys,Lost Boys,0,0,unknown
+DemoGroup,192,LSD,LSD,0,0,unknown
+DemoGroup,193,Lunatics,Lunatics,0,0,unknown
+DemoGroup,194,MadElks,Mad Elks,0,0,unknown
+DemoGroup,195,MadMonks,Mad Monks,0,0,unknown
+DemoGroup,196,Magic,Magic,0,0,unknown
+DemoGroup,197,MagicGuild,Magic Guild,0,0,unknown
+DemoGroup,198,Magician42,Magician42,0,0,unknown
+DemoGroup,199,MagnificentForce,Magnificent Force,0,0,unknown
+DemoGroup,200,Mahoney,Mahoney,0,0,unknown
+DemoGroup,201,Majic12,Majic12,0,0,unknown
+DemoGroup,202,Manowar,Manowar,0,0,unknown
+DemoGroup,203,Megaforce,Megaforce,0,0,unknown
+DemoGroup,204,Megawatts,Megawatts,0,0,unknown
+DemoGroup,205,MelonDezign,Melon Dezign,0,0,unknown
+DemoGroup,206,Mexx,Mexx,0,0,unknown
+DemoGroup,207,MidnightSun,Midnight Sun,0,0,unknown
+DemoGroup,208,Mindwarp,Mindwarp,0,0,unknown
+DemoGroup,209,Miracle,Miracle,0,0,unknown
+DemoGroup,210,Mirage,Mirage,0,0,unknown
+DemoGroup,211,MoreLove,More Love,0,0,unknown
+DemoGroup,212,Movement,Movement,0,0,unknown
+DemoGroup,213,MrStyckx,Mr Styckx,0,0,unknown
+DemoGroup,214,Muffbusters,Muffbusters,0,0,unknown
+DemoGroup,215,Mute101,Mute101,0,0,unknown
+DemoGroup,216,Mygon,Mygon,0,0,unknown
+DemoGroup,217,Mystic,Mystic,0,0,unknown
+DemoGroup,219,NahKolor,Nah Kolor,0,0,unknown
+DemoGroup,220,Nemol,Nemol,0,0,unknown
+DemoGroup,221,NerveAxis,Nerve Axis,0,0,unknown
+DemoGroup,222,Network,Network,0,0,unknown
+DemoGroup,223,NewGenerationCrew,New Generation Crew,0,0,unknown
+DemoGroup,224,NewWave,New Wave,0,0,unknown
+DemoGroup,225,NFA,NFA,0,0,unknown
+DemoGroup,226,Nightbreed,Nightbreed,0,0,unknown
+DemoGroup,227,Nightfall,Nightfall,0,0,unknown
+DemoGroup,228,Noiseless,Noiseless,0,0,unknown
+DemoGroup,229,Northtech,Northtech,0,0,unknown
+DemoGroup,230,Nova,Nova,0,0,unknown
+DemoGroup,231,Nuance,Nuance,0,0,unknown
+DemoGroup,232,Nugget,Nugget,0,0,unknown
+DemoGroup,233,Odyssey,Odyssey,0,0,unknown
+DemoGroup,234,OldBulls,Old Bulls,0,0,unknown
+DemoGroup,236,OMD,OMD,0,0,unknown
+DemoGroup,237,Origin,Origin,0,0,unknown
+DemoGroup,238,Orion,Orion,0,0,unknown
+DemoGroup,239,Orix,Orix,0,0,unknown
+DemoGroup,241,Oxygene,Oxygene,0,0,unknown
+DemoGroup,242,Ozone,Ozone,0,0,unknown
+DemoGroup,243,Palace,Palace,0,0,unknown
+DemoGroup,244,Panacea,Panacea,0,0,unknown
+DemoGroup,245,Paradise,Paradise,0,0,unknown
+DemoGroup,246,Paradox,Paradox,0,0,unknown
+DemoGroup,247,Paragon,Paragon,0,0,unknown
+DemoGroup,248,Parasite,Parasite,0,0,unknown
+DemoGroup,249,PartyEdition,Party Edition,0,0,unknown
+DemoGroup,250,PatternSyndicate,Pattern Syndicate,0,0,unknown
+DemoGroup,251,PendleEuropa,Pendle Europa,0,0,unknown
+DemoGroup,252,Pentagon,Pentagon,0,0,unknown
+DemoGroup,253,PerHaakanSundell,Per Haakan Sundell,0,0,unknown
+DemoGroup,254,Phenomena,Phenomena,0,0,unknown
+DemoGroup,255,PhewProductions,Phew Productions,0,0,unknown
+DemoGroup,256,PicSaintLoup,Pic Saint Loup,0,0,unknown
+DemoGroup,257,Pointless,Pointless,0,0,unknown
+DemoGroup,258,PolkaBrothers,Polka Brothers,0,0,unknown
+DemoGroup,259,Poseidon,Poseidon,0,0,unknown
+DemoGroup,260,Possessed,Possessed,0,0,unknown
+DemoGroup,261,PowerLords,Power Lords,0,0,unknown
+DemoGroup,263,Powerslaves,Powerslaves,0,0,unknown
+DemoGroup,264,Precise,Precise,0,0,unknown
+DemoGroup,265,Predators,Predators,0,0,unknown
+DemoGroup,266,Profecy,Profecy,0,0,unknown
+DemoGroup,267,ProjectA,Project A,0,0,unknown
+DemoGroup,268,Prologic,Prologic,0,0,unknown
+DemoGroup,269,ProphetsAG,Prophets AG,0,0,unknown
+DemoGroup,270,Pseudodos,Pseudodos,0,0,unknown
+DemoGroup,271,PseudoPlast,Pseudo Plast,0,0,unknown
+DemoGroup,272,Psygnosis,Psygnosis,0,0,unknown
+DemoGroup,273,PureMetalCoders,Pure Metal Coders,0,0,unknown
+DemoGroup,274,Pussy,Pussy,0,0,unknown
+DemoGroup,275,PygmyProjects,Pygmy Projects,0,0,unknown
+DemoGroup,276,Quadlite,Quadlite,0,0,unknown
+DemoGroup,277,Quadriga,Quadriga,0,0,unknown
+DemoGroup,278,Quartz,Quartz,0,0,unknown
+DemoGroup,279,Quest,Quest,0,0,unknown
+DemoGroup,280,Quote,Quote,0,0,unknown
+DemoGroup,281,Rage,Rage,0,0,unknown
+DemoGroup,282,RamJam,Ram Jam,0,0,unknown
+DemoGroup,283,RandomAccess,Random Access,0,0,unknown
+DemoGroup,284,Reality,Reality,0,0,unknown
+DemoGroup,285,Rebels,Rebels,0,0,unknown
+DemoGroup,286,Rednex,Rednex,0,0,unknown
+DemoGroup,287,RedSectorInc,Red Sector Inc,0,0,unknown
+DemoGroup,288,Reflect,Reflect,0,0,unknown
+DemoGroup,289,Reflex,Reflex,0,0,unknown
+DemoGroup,290,Relay,Relay,0,0,unknown
+DemoGroup,291,Remedy,Remedy,0,0,unknown
+DemoGroup,292,Ringard,Ringard,0,0,unknown
+DemoGroup,293,RonBirk,Ron Birk,0,0,unknown
+DemoGroup,295,RoyalAmigaForce,Royal Amiga Force,0,0,unknown
+DemoGroup,296,Ruthless,Ruthless,0,0,unknown
+DemoGroup,297,Sagazity,Sagazity,0,0,unknown
+DemoGroup,298,Saints,Saints,0,0,unknown
+DemoGroup,299,Sargon,Sargon,0,0,unknown
+DemoGroup,300,Saturne,Saturne,0,0,unknown
+DemoGroup,301,SCA,SCA,0,0,unknown
+DemoGroup,302,Scrapers,Scrapers,0,0,unknown
+DemoGroup,303,Securitate,Securitate,0,0,unknown
+DemoGroup,304,Semtex,Semtex,0,0,unknown
+DemoGroup,305,ShadowLight,Shadow Light,0,0,unknown
+DemoGroup,306,Shadows,Shadows,0,0,unknown
+DemoGroup,307,ShareAndEnjoy,Share And Enjoy,0,0,unknown
+DemoGroup,308,Shining,Shining,0,0,unknown
+DemoGroup,309,Shining8,Shining8,0,0,unknown
+DemoGroup,310,SiliconLeague,Silicon League,0,0,unknown
+DemoGroup,311,Skarla,Skarla,0,0,unknown
+DemoGroup,312,SkidRow,Skid Row,0,0,unknown
+DemoGroup,313,Slipstream,Slipstream,0,0,unknown
+DemoGroup,314,Sodan,Sodan,0,0,unknown
+DemoGroup,315,Solution,Solution,0,0,unknown
+DemoGroup,316,Spaceballs,Spaceballs,0,0,unknown
+DemoGroup,317,Spacecake,Spacecake,0,0,unknown
+DemoGroup,318,Split,Split,0,0,unknown
+DemoGroup,319,Spreadpoint,Spreadpoint,0,0,unknown
+DemoGroup,320,SRS,SRS,0,0,unknown
+DemoGroup,321,Starline,Starline,0,0,unknown
+DemoGroup,322,StaticBytes,Static Bytes,0,0,unknown
+DemoGroup,323,StatusOK,Status OK,0,0,unknown
+DemoGroup,324,Stellar,Stellar,0,0,unknown
+DemoGroup,325,StoneArts,Stone Arts,0,0,unknown
+DemoGroup,326,Strange,Strange,0,0,unknown
+DemoGroup,327,Strangers,Strangers,0,0,unknown
+DemoGroup,328,Subway,Subway,0,0,unknown
+DemoGroup,329,SurpriseProductions,Surprise Productions,0,0,unknown
+DemoGroup,330,Suspect,Suspect,0,0,unknown
+DemoGroup,331,Symbiosis,Symbiosis,0,0,unknown
+DemoGroup,332,Syndicate,Syndicate,0,0,unknown
+DemoGroup,333,Taipan,Taipan,0,0,unknown
+DemoGroup,334,Tardex,Tardex,0,0,unknown
+DemoGroup,335,Taurus,Taurus,0,0,unknown
+DemoGroup,336,TeamHoi,Team Hoi,0,0,unknown
+DemoGroup,337,TeamX,Team X,0,0,unknown
+DemoGroup,338,Technology,Technology,0,0,unknown
+DemoGroup,339,Tetragon,Tetragon,0,0,unknown
+DemoGroup,340,Thalion,Thalion,0,0,unknown
+DemoGroup,341,TheEvilForces,The Evil Forces,0,0,unknown
+DemoGroup,342,TheExceptions,The Exceptions,0,0,unknown
+DemoGroup,343,TheGang,The Gang,0,0,unknown
+DemoGroup,344,TheLightCircle,The Light Circle,0,0,unknown
+DemoGroup,345,TheLink,The Link,0,0,unknown
+DemoGroup,346,Them,Them,0,0,unknown
+DemoGroup,347,TheTopBoys,The Top Boys,0,0,unknown
+DemoGroup,348,Thrust,Thrust,0,0,unknown
+DemoGroup,349,Tilt,Tilt,0,0,unknown
+DemoGroup,350,Timecircle,Timecircle,0,0,unknown
+DemoGroup,351,Timex,Timex,0,0,unknown
+DemoGroup,352,Titanics,Titanics,0,0,unknown
+DemoGroup,353,TomSoft,Tom Soft,0,0,unknown
+DemoGroup,354,Trackers,Trackers,0,0,unknown
+DemoGroup,355,Trash,Trash,0,0,unknown
+DemoGroup,356,Triangle,Triangle,0,0,unknown
+DemoGroup,357,TristanLorach,Tristan Lorach,0,0,unknown
+DemoGroup,358,Tristar,Tristar,0,0,unknown
+DemoGroup,359,Tronix,Tronix,0,0,unknown
+DemoGroup,360,Turnips,Turnips,0,0,unknown
+DemoGroup,361,UDO,UDO,0,0,unknown
+DemoGroup,362,Underground,Underground,0,0,unknown
+DemoGroup,363,Union,Union,0,0,unknown
+DemoGroup,364,UnitedGraphicArtists,United Graphic Artists,0,0,unknown
+DemoGroup,365,UnstableLabel,Unstable Label,0,0,unknown
+DemoGroup,366,Upfront,Upfront,0,0,unknown
+DemoGroup,367,Vanish,Vanish,0,0,unknown
+DemoGroup,368,Vectors,Vectors,0,0,unknown
+DemoGroup,369,Vega,Vega,0,0,unknown
+DemoGroup,370,Venom,Venom,0,0,unknown
+DemoGroup,371,Vermin,Vermin,0,0,unknown
+DemoGroup,372,Virtual,Virtual,0,0,unknown
+DemoGroup,373,Vision,Vision,0,0,unknown
+DemoGroup,374,VisualArts,Visual Arts,0,0,unknown
+DemoGroup,375,Voice,Voice,0,0,unknown
+DemoGroup,376,Vortex42,Vortex42,0,0,unknown
+DemoGroup,377,Warfalcons,Warfalcons,0,0,unknown
+DemoGroup,378,WFMH,WFMH,0,0,unknown
+DemoGroup,379,WildCopper,Wild Copper,0,0,unknown
+DemoGroup,380,WingsOfTomorrow,Wings Of Tomorrow,0,0,unknown
+DemoGroup,381,Wizzcat,Wizzcat,0,0,unknown
+DemoGroup,382,WorldIndustries,World Industries,0,0,unknown
+DemoGroup,383,XymosProject,Xymos Project,0,0,unknown
+DemoGroup,384,Zarch,Zarch,0,0,unknown
+DemoGroup,385,Zenith,Zenith,0,0,unknown
+DemoGroup,387,ZeroDefects,Zero Defects,0,0,unknown
+DemoGroup,388,Zeus,Zeus,0,0,unknown
+DemoGroup,389,Zite,Zite,0,0,unknown
+DemoGroup,390,Zylon,Zylon,0,0,unknown
+DemoGroup,391,Fairlight,Fairlight,0,0,unknown
+DemoGroup,392,VirtualDreams,Virtual Dreams,0,0,unknown
+DemoGroup,393,Scoopex,Scoopex,0,0,unknown
+DemoGroup,394,Anarchy,Anarchy,0,0,unknown
+DemoGroup,395,Complex,Complex,0,0,unknown
+DemoGroup,398,NorthStar,North Star,0,0,unknown
+DemoGroup,399,Silents,Silents,0,0,unknown
+DemoGroup,402,Razor1911,Razor1911,0,0,unknown
+DemoGroup,403,Sanity,Sanity,0,0,unknown
+DemoGroup,405,Andromeda,Andromeda,0,0,unknown
+DemoGroup,406,Channel42,Channel42,0,0,unknown
+DemoGroup,408,TRSI,TRSI,0,0,unknown
+DemoGroup,409,TheElectronicKnights,The Electronic Knights,0,0,unknown
+DemoGroup,413,Haujobb,Haujobb,0,0,unknown
+DemoGroup,414,Quartex,Quartex,0,0,unknown
+DemoGroup,415,Alcatraz,Alcatraz,0,0,unknown
+DemoGroup,416,Manitou,Manitou,0,0,unknown
+DemoGroup,417,Talent,Talent,0,0,unknown
+Display,2,HiRes,High-resolution display,0,0,unknown
+Display,3,LoRes,Low-resolution display,0,0,unknown
+Edition,2,AltVersion,Alternative version,0,0,unknown
+Edition,3,AltLevels,Alternative levels,0,0,unknown
+Edition,4,EarlyBuild,Early build,0,0,unknown
+Edition,5,A1200Version,A1200-specific version,0,0,unknown
+Edition,6,NonAGA,Non-AGA version,0,0,unknown
+Edition,7,A1000,A1000-specific version,0,0,unknown
+Edition,8,DOS,DOS-related version,0,0,unknown
+Edition,9,KernalVersion,Kernel/Kernal-specific version,0,0,unknown
+Layout,2,Image,Disk image layout,0,0,unknown
+Magazine,1,Abel,Abel,0,0,unknown
+Magazine,2,Alcatraz,Alcatraz,0,0,unknown
+Magazine,3,AlphaFlight,Alpha Flight,0,0,unknown
+Magazine,4,Anarchy,Anarchy,0,0,unknown
+Magazine,6,Brainstorm,Brainstorm,0,0,unknown
+Magazine,7,Coma,Coma,0,0,unknown
+Magazine,8,Cryptoburners,Cryptoburners,0,0,unknown
+Magazine,9,Cytax,Cytax,0,0,unknown
+Magazine,10,Decay,Decay,0,0,unknown
+Magazine,11,DMOC,DMOC,0,0,unknown
+Magazine,12,Dual4Mat,Dual4Mat,0,0,unknown
+Magazine,13,Essence,Essence,0,0,unknown
+Magazine,14,FlashProductions,Flash Productions,0,0,unknown
+Magazine,15,Frogs,Frogs,0,0,unknown
+Magazine,16,Level4,Level4,0,0,unknown
+Magazine,17,LSD,LSD,0,0,unknown
+Magazine,18,Manitou,Manitou,0,0,unknown
+Magazine,19,Mystic,Mystic,0,0,unknown
+Magazine,20,Mystix,Mystix,0,0,unknown
+Magazine,21,Prophecy,Prophecy,0,0,unknown
+Magazine,22,Silents,Silents,0,0,unknown
+Magazine,23,Submission,Submission,0,0,unknown
+Magazine,24,Talent,Talent,0,0,unknown
+Magazine,25,Vectors,Vectors,0,0,unknown
+Modification,102,Trainer,Trainer / cheat mode available,0,0,unknown
+Edition,301,A600Pack,Wild Weird and Wicked,0,0,unknown
+Edition,302,ComicRelief,Comic Relief,0,0,unknown
+Edition,303,DesktopDynamite,Desktop Dynamite,0,0,unknown
+Publisher,1,Anco,Anco Software,0,0,unknown
+Publisher,2,Arcane,Arcane,0,0,unknown
+Publisher,3,Bignonia,Bignonia,0,0,unknown
+Publisher,4,Cinemaware,Cinemaware,0,0,unknown
+Publisher,5,CoreDesign,Core Design,0,0,unknown
+Publisher,6,ElectronicZoo,The Electronic Zoo,0,0,unknown
+Publisher,7,Empire,Empire Interactive,0,0,unknown
+Publisher,8,F1Licenceware,F1 Licenceware,0,0,unknown
+Publisher,9,Impressions,Impressions Games,0,0,unknown
+Publisher,10,Infacto,Infacto,0,0,unknown
+Publisher,11,Infogrames,Infogrames,0,0,unknown
+Publisher,12,Kaiko,Kaiko,0,0,unknown
+Publisher,13,Kingsoft,Kingsoft,0,0,unknown
+Publisher,14,Konami,Konami,0,0,unknown
+Publisher,15,Krisalis,Krisalis,0,0,unknown
+Publisher,16,LanderSoftware,Lander Software,0,0,unknown
+Publisher,17,MagneticScrolls,Magnetic Scrolls,0,0,unknown
+Publisher,18,MicroIllusions,MicroIllusions,0,0,unknown
+Publisher,19,MicroValue,MicroValue,0,0,unknown
+Publisher,20,Mindscape,Mindscape,0,0,unknown
+Publisher,21,Mirrorsoft,Mirrorsoft,0,0,unknown
+Publisher,22,Ocean,Ocean Software,0,0,unknown
+Publisher,23,Oracle,Oracle,0,0,unknown
+Publisher,24,Palace,Palace Software,0,0,unknown
+Publisher,25,Psygnosis,Psygnosis,0,0,unknown
+Publisher,26,ReLINE,ReLINE Software,0,0,unknown
+Publisher,27,Rowan,Rowan Software,0,0,unknown
+Publisher,28,System3,System 3,0,0,unknown
+Publisher,29,Team17,Team17,0,0,unknown
+Publisher,30,OldBulls,Old Bulls,0,0,unknown
+CPU,20,68020,68020 optimisation evidence,68020,0,hint
+CPU,40,68040,68040 optimisation evidence,68040,0,hint
+CPU,60,68060,68060 optimisation evidence,68060,0,hint
+CPU,1,68000,68000 optimisation evidence,68000,0,hint
+CPU,10,68010,68010 optimisation evidence,68010,0,hint
+CPU,30,68030,68030 optimisation evidence,68030,0,hint

@@ -44,6 +44,9 @@ endif
 
 MEMORY := $(BUILD)/src/core/memory.o
 CORE := $(MEMORY) $(BUILD)/src/core/log.o $(BUILD)/src/core/job.o
+PARSER := $(MEMORY) $(BUILD)/src/parser/csv.o $(BUILD)/src/parser/definitions.o $(BUILD)/src/parser/filename.o $(BUILD)/src/parser/audit.o $(BUILD)/src/parser/dat.o
+PARSER_AUDIT := $(BUILD)/parser_audit$(EXT)
+PARSER_TEST := $(BUILD)/parser_test$(EXT)
 CLIENT := $(BUILD)/src/platform/cli_break.o
 APP := $(BUILD)/catalogue$(EXT)
 TEST := $(BUILD)/memory_test$(EXT)
@@ -51,7 +54,7 @@ JOB_TEST := $(BUILD)/job_test$(EXT)
 BENCH := $(BUILD)/memory_bench$(EXT)
 DIRECT := $(BUILD)/memory_direct$(EXT)
 
-.PHONY: all test amiga-test benchmark verify regression source-check
+.PHONY: all test amiga-test benchmark verify regression source-check parser-test parser-audit
 all: $(APP)
 
 $(BUILD)/%.o: %.c $(wildcard include/*.h) Makefile
@@ -67,6 +70,12 @@ $(TEST): $(MEMORY) $(BUILD)/tests/memory_test.o
 $(JOB_TEST): $(CORE) $(CLIENT) $(BUILD)/tests/job_test.o
 	$(CC) $(LDFLAGS) $^ -o $@
 
+$(PARSER_AUDIT): $(PARSER) $(BUILD)/src/core/log.o $(BUILD)/src/core/job.o $(CLIENT) $(BUILD)/src/cli/parser_audit.o
+	$(CC) $(LDFLAGS) $^ -o $@
+
+$(PARSER_TEST): $(PARSER) $(BUILD)/src/core/log.o $(BUILD)/src/core/job.o $(BUILD)/tests/parser_test.o
+	$(CC) $(LDFLAGS) $^ -o $@
+
 $(BENCH): $(MEMORY) $(BUILD)/benchmarks/memory_bench.o
 	$(CC) $(LDFLAGS) $^ -o $@
 
@@ -78,15 +87,24 @@ $(DIRECT): benchmarks/memory_bench.c include/memory.h Makefile
 source-check:
 	$(PYTHON) tools/verify.py source-check
 
+parser-audit: $(PARSER_AUDIT)
+
 ifeq ($(TARGET),host)
-test: $(TEST) $(JOB_TEST) $(APP) source-check
+parser-test: $(PARSER_TEST) $(PARSER_AUDIT) source-check
+	$(PYTHON) tools/parser_verify.py $(PARSER_TEST) $(PARSER_AUDIT) $(MODE)
+
+test: $(TEST) $(JOB_TEST) $(APP) $(PARSER_TEST) $(PARSER_AUDIT) source-check
 	$(PYTHON) tools/verify.py run-tests $(TEST) $(MODE)
 	$(PYTHON) tools/verify.py run-jobs $(JOB_TEST) $(APP)
+	$(PYTHON) tools/parser_verify.py $(PARSER_TEST) $(PARSER_AUDIT) $(MODE)
 benchmark: $(BENCH) $(DIRECT)
 	$(PYTHON) tools/verify.py benchmark $(BENCH) $(DIRECT)
 else
+parser-test: $(PARSER_TEST) $(PARSER_AUDIT) source-check
+	@echo Parser tests cross-compiled in $(BUILD); run on Amiga separately.
+
 test: amiga-test
-amiga-test: $(TEST) $(JOB_TEST) $(APP) $(BENCH) $(DIRECT) source-check
+amiga-test: $(TEST) $(JOB_TEST) $(APP) $(PARSER_TEST) $(PARSER_AUDIT) $(BENCH) $(DIRECT) source-check
 	@echo Cross-compiled 68000 binaries in $(BUILD). Hardware execution is a separate check.
 benchmark: $(BENCH) $(DIRECT)
 	@echo Cross-compiled 68000 benchmarks in $(BUILD). Run on Amiga to measure.

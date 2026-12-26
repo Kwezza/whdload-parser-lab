@@ -1,0 +1,7 @@
+ID,Token,Description,BaseHardware,Arcade
+1,Amiga,Standard Amiga,Amiga,0
+2,CDTV,Commodore CDTV,CDTV,0
+3,CD32,Commodore CD32,CD32,0
+4,Arcadia,Arcadia Systems,A500,1
+5,CuboCD32,C.D. Express Cubo CD32,CD32,1
+6,UpScope,Grand Products Up Scope,A1000/A500,1

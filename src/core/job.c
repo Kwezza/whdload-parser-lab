@@ -238,6 +238,11 @@ void whdf_job_cancel(WHDF_Job *job)
         job->cancelled = 1;
 }
 
+int whdf_job_cancel_requested(WHDF_Job *job)
+{
+    return worker_reporting(job) && cancel_pending(job);
+}
+
 int whdf_job_end(WHDF_Job **job)
 {
     if (job == NULL || *job == NULL) return 1;

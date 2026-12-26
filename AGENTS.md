@@ -32,9 +32,9 @@ and record significant choices and their reasoning in DECISIONS.md.
 
 ## Current implementation boundary
 
-The user authorised logging, cooperative job lifecycle, progress, cancellation
-and their tests, extending the memory foundation. Do not start the parser or
-later engine modules in this session. Read docs/STATUS.md for implemented commands and remaining hardware
+The user authorised the parser, editable definitions and T01–T34 regressions,
+extending the memory/logging/job foundation. Do not start the catalogue format
+or later engine modules in this session. Read docs/STATUS.md for implemented commands and remaining hardware
 checks. Create source and test directories only as modules appear. Retrieve
 legacy examples from Git history rather than restoring old project clutter.
 

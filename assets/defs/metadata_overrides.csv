@@ -1,0 +1,3 @@
+Pack,GroupKey,MatchPlatform,SetPlatform,ArchiveName,Reason,Source
+Games,CandyPuzzle,CD32,CuboCD32,CandyPuzzle_v1.0_CD32.lha,WHDLoad documentation identifies the Cubo source,https://www.whdload.de/games/CandyPuzzle.html
+Games,UpScope,Arcadia,UpScope,UpScope_v1.01_Arcadia.lha,Grand Products used its own arcade hardware,https://amiga.resource.cx/exp/upscope

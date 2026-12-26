@@ -1,8 +1,68 @@
 # Status
 
-Logging, cooperative jobs, progress and cancellation (stage 1C–E) are implemented
-on top of the memory foundation. **No parser or catalogue implementation exists.**
+Parser/definitions are implemented on the memory/logging/job foundation.
+**The catalogue format has not started.**
 Changes are committed locally on `rewrite/whdfetch`; no push or merge is authorised.
+
+## Parser milestone — 26 December 2026
+
+`src/parser/` implements CSV definitions, original-span filename classification,
+streaming Logiqx DAT reading and bounded/idempotent audits. The parser audit CLI
+uses cooperative jobs with progress/cancellation. Reviewed vocabulary lives in
+`assets/defs/`; production ignores are empty. See [PARSER.md](PARSER.md) for
+schemas, ownership, limits and deferred assertions, and
+[DEFINITION_MIGRATION.json](DEFINITION_MIGRATION.json) for legacy review records.
+
+Run `make parser-test`, `make parser-audit` and `make verify`. The full verifier
+passed after the native optional-ignore portability fix. All three modes
+cross-compile for original 68000. Existing host suites and checks below still pass.
+
+| Parser checks | Release | Profile | Debug |
+|---|---:|---:|---:|
+| Host | 249 | 250 | 347 |
+| Faster Amiga | 249 | 250 | 347 |
+| Failures | 0 | 0 | 0 |
+
+T01–T34 pass in each mode. Additional checks cover malformed CSV/XML, bounds,
+semantic errors, allocation-failure sweeps, real job inner-loop cancellation,
+custom packs and shuffled CSV rows. T31 compares complete classification
+fingerprints; its catalogue-byte assertion is deferred. T27 checks metadata and
+explicit hardware constraints, not a completed selector. Appendix A is unchanged.
+
+| Pack | Archives | Raw groups (host) | Review keys | Unresolved occurrences | Native requested peak bytes |
+|---|---:|---:|---:|---:|---:|
+| Games | 3,973 | 2,904 | 15 | 55 | 138,342 |
+| Demos | 904 | 797 | 71 | 119 | 149,094 |
+| Magazines | 104 | 103 | 1 | 1 | 137,446 |
+| GamesBeta | 128 | 107 | 18 | 32 | 139,878 |
+| DemosBeta | 12 | 11 | 8 | 9 | 137,830 |
+
+All 5,121 exact decoded names, sizes and CRCs match an independent XML oracle.
+No records were rejected or tokens ignored. Games used both platform corrections.
+Unresolved counts exclude conflicts: Games also reports five conflict occurrences
+around CrystalHammer version tags. Unknowns, including Files packaging tags,
+remain visible for review; fallback display titles are not all human-approved.
+UpScope's untagged variant reports one stale correction in addition to the applied
+correction for its tagged variant.
+
+Used registered `Amiga` at `192.168.11.100`, reported 68040 without FPU,
+OS 3.2 / KS 47.102 / WB 47.5, approximately 2 MB Chip plus 8 MB Fast, with a
+32,768-byte stack. Files went only into `RAM:WHDLC-Parser-b6966da-01`.
+The first T31 run exposed vbcc's missing-file errno difference; checking native
+AmigaDOS missing-object status fixed it. Full host and native suites then passed.
+Profile mode audited every pack, with 120 bytes peak bookkeeping and zero live
+allocations. Debug cancellation after three records returned 10 and zero live
+allocations. Peaks exclude executable, runtime, stack and RAM-disk files.
+
+All 15 returned native CSV reports are byte-identical to host release reports;
+returned records independently pass the XML oracle. Local evidence is under
+ignored `build/parser-native-results/`, `build/verification/parser-native-results.json`
+and `build/verification/results.json`. Native elapsed measurements report zero
+CPU ticks at 50 Hz; these cannot establish useful timing or baseline responsiveness.
+The original 2 MB 68000 remains untested. The Amiga 500 was not used.
+
+The foundation sections below retain earlier evidence; their native checks are
+separate from this parser milestone.
 
 ## Current implementation
 
@@ -43,7 +103,7 @@ Outputs are isolated under ignored `build/<platform>/<mode>/`. `amiga-test`
 compiles; it does not run remotely. `verify` requires no hardware and writes
 build logs and results to `build/verification/results.json`. Native tool replies
 are separately saved locally as `build/verification/native-results.json`.
-No bundle target or importer commands exist yet.
+No binary bundle target exists. The parser audit CLI is documented in PARSER.md.
 
 ## Host and cross-compilation evidence
 
@@ -122,14 +182,14 @@ it was not exercised. The connector offered Amigent 1.9.0 while this PC uses
 
 ## Boundaries and next step
 
-No parser, XML reader, CSV compiler, real file writer/activation, Workbench window
-or network client was added. Full-disk/rename/validation faults in lifecycle
-checks are synthetic backend failures, not filesystem recovery tests. Real DAT
-observer equivalence and cancellation during import remain future acceptance
+No catalogue format, resident reader, search/ranking engine, binary activation,
+Workbench window or network client was added. Text reports may remain partial
+on cancellation. Foundation activation faults are synthetic, not filesystem
+recovery tests. Eventual catalogue observer equivalence remains future acceptance
 work. The 2 MB 68000 baseline, expanded 68030 measurements, manual native Ctrl-C,
 fragmentation and real search/profile stress remain pending.
 
-Stop here pending the user's next instruction. The foundation is ready for the
-next parser/definitions milestone when authorised. The original checkout stays
+Stop here pending the user's next instruction; do not start the catalogue format.
+The original checkout stays
 clean on main at `8806a06`; the separate WHDFetch project is untouched. Legacy
 material remains available in `afe20e0`; see [DECISIONS.md](DECISIONS.md).

@@ -5,3 +5,7 @@
 *.o
 *.obj
 *.exe
+
+# Python validation helper caches.
+__pycache__/
+*.py[cod]

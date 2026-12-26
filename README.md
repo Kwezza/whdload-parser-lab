@@ -6,8 +6,9 @@ with 2 MB installed RAM. The future reader will load and validate a catalogue,
 close its file and answer queries entirely from RAM.
 
 **Implemented:** Windows/68000 builds, the unified heap manager, structured logging
-and cooperative jobs with progress and cancellation. Release, profiling and debug
-tests cover a synthetic worker and CLI; **the parser has not started.**
+and cooperative jobs with progress and cancellation; editable CSV definitions,
+filename classification and a streaming DAT audit CLI. T01–T34 pass on host and
+the faster Amiga in all three memory modes. **The catalogue format has not started.**
 
 ```bat
 make TARGET=host
@@ -19,6 +20,9 @@ make TARGET=host benchmark
 make TARGET=amiga
 make TARGET=amiga MEMDEBUG=1 amiga-test
 make verify
+make parser-test
+make parser-audit
+build\host\release\parser_audit.exe assets/defs Games "assets/dats/Game(2026-04-17).dat" build/Games --quiet
 ```
 
 GNU Make, Python 3, GCC/binutils and vbcc/vlink must be available on PATH.
@@ -31,6 +35,7 @@ binaries; it does not execute them remotely. Outputs are isolated under
 - [Status, exact checks and remaining work](docs/STATUS.md)
 - [Memory API and testing](docs/MEMORY.md)
 - [Logging, jobs and the demonstration CLI](docs/JOBS.md)
+- [Parser, definitions, audit reports and limitations](docs/PARSER.md)
 - [Decisions and legacy retrieval](docs/DECISIONS.md)
 - [Agent instructions](AGENTS.md)
 - [Reference fixture hashes](docs/REFERENCE_FIXTURES.json)

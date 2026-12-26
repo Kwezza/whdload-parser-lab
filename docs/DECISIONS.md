@@ -173,3 +173,48 @@ Added malloc/calloc/NULL-realloc maximum-size regressions. Guarded native memory
 and job suites passed in all three modes, as did eight native negative detector
 cases and the demo CLI result mappings. The interrupted run is retained as an
 unresolved observation rather than being relabelled as a pass or a proved cause.
+
+## Parser/definitions milestone — 26 December 2026
+
+Keep this stage independent of the binary format. Compile editable CSVs to
+bounded vectors plus a shared arena, using stable explicit value/rule IDs and
+arena offsets. Separate canonical vocabulary from recognition aliases. Pack
+field policy and protected title components are data; a sixth custom pack is
+tested without C changes. Reject equal-rank overlapping rules rather than let
+row order choose meaning. Keep runtime ambiguity protection for builder use.
+
+Classify against immutable original token spans. Longest phrases precede shorter
+matches, then priority and leftmost position; consumed spans never join remaining
+tokens. Preserve contributor-role links, conflicts and source/resolved platform
+separately. Apply corrections once against original platform and infer no
+hardware requirements from platform names. Unknowns stay visible; ignore rules
+run last and production ignores are empty. Full version sorting and variant
+ranking remain outside this stage.
+
+Review legacy vocabulary from `afe20e0`, not its binary IDs or implementation.
+Record all 52 title rows and consolidate the identical AlienBreed3D2 duplicate.
+Keep alias precedence and ambiguous memory exclusions in DEFINITION_MIGRATION.json.
+Preserve CandyPuzzle/UpScope reasons and source URLs. Fallback display formatting
+is tested but its full output remains a review list.
+
+Stream the bounded Logiqx subset rather than build a DOM. Preserve exact decoded
+names, numeric sizes and CRC presence/validity; ignore unrelated hash attributes.
+Use a separate Python XML reader as the all-DAT oracle. Audit repeated passes by
+stable archive ordinal bitmap, preflighting allocations before count updates.
+Keep unresolved/conflict/blocked/ignored states separate, with explicit bounded
+failure. Text reports can remain partial on cancel; they do not establish
+catalogue activation or recovery semantics.
+
+Expose the job cancellation query to worker inner loops so definition/CSV/DAT
+work can unwind cooperatively without re-entering Step. Keep all owned memory
+under the unified API and verify cancellation plus injected allocation failures.
+On Amiga, inspect IoErr immediately after fopen failure for the optional ignore
+file: native testing showed vbcc did not produce host ENOENT. Only the native
+missing-object error is optional; other I/O failures still fail loading.
+
+T01–T34 pass on host and faster Amiga in all memory modes. T31 currently compares
+complete parsed fingerprints; its catalogue-byte assertion is explicitly deferred.
+T27 exercises metadata and typed constraints, not a completed selector. All five
+native audits match host CSVs byte-for-byte and source data exactly. These 68040
+results and measured project heap peaks do not establish the 2 MB original-68000
+baseline or meaningful performance at a 50 Hz timer resolution.

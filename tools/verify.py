@@ -15,6 +15,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
+sys.dont_write_bytecode = True
 NEGATIVES = {
     "leak": "WHDF live id=",
     "front": "front guard damaged",
@@ -166,7 +167,9 @@ def verify():
     make = shutil.which("make")
     if make is None:
         raise RuntimeError("GNU Make is required")
-    evidence = {"host_tests": {}, "job_tests": {}, "host_smoke": {}, "cross_compile": {}, "benchmarks": {}}
+    from parser_verify import prepare, run_tests as run_parser
+    prepare()
+    evidence = {"parser_tests": {}, "host_tests": {}, "job_tests": {}, "host_smoke": {}, "cross_compile": {}, "benchmarks": {}}
     logs = Path("build/verification")
     logs.mkdir(parents=True, exist_ok=True)
     # Override both flags, including flags inherited through parent MAKEFLAGS.
@@ -176,6 +179,8 @@ def verify():
         text = run([make, "TARGET=host", *flags, "all",
                     f"build/host/{mode}/memory_test.exe",
                     f"build/host/{mode}/job_test.exe",
+                    f"build/host/{mode}/parser_test.exe",
+                    f"build/host/{mode}/parser_audit.exe",
                     f"build/host/{mode}/memory_bench.exe",
                     f"build/host/{mode}/memory_direct.exe", "source-check"])
         (logs / f"host-{mode}.log").write_text(text, encoding="utf-8")
@@ -186,6 +191,8 @@ def verify():
         evidence["host_tests"][mode] = run_tests(f"build/host/{mode}/memory_test.exe", mode)
         evidence["job_tests"][mode] = run_jobs(f"build/host/{mode}/job_test.exe",
                                              f"build/host/{mode}/catalogue.exe")
+        evidence["parser_tests"][mode] = run_parser(f"build/host/{mode}/parser_test.exe",
+                                                     f"build/host/{mode}/parser_audit.exe",mode)
         smoke = run([Path(f"build/host/{mode}/catalogue.exe").resolve()])
         if "job foundation ready" not in smoke:
             raise RuntimeError(f"bootstrap smoke test failed: {smoke}")
@@ -194,7 +201,7 @@ def verify():
             f"build/host/{mode}/memory_bench.exe", f"build/host/{mode}/memory_direct.exe")
         text = run([make, "TARGET=amiga", *flags, "amiga-test"])
         (logs / f"amiga-{mode}.log").write_text(text, encoding="utf-8")
-        for name in ("catalogue", "memory_test", "job_test", "memory_bench", "memory_direct"):
+        for name in ("catalogue", "memory_test", "job_test", "parser_test", "parser_audit", "memory_bench", "memory_direct"):
             path = Path(f"build/amiga/{mode}/{name}")
             # HUNK_HEADER, big-endian; verifies output is not a host executable.
             if path.read_bytes()[:4] != b"\x00\x00\x03\xf3":
