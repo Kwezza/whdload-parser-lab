@@ -52,7 +52,7 @@ git -C C:/Amiga/Programming/whdload-parser-lab ls-remote origin refs/heads/main
 Preparation checks: both v1.4 copies match SHA-256
 `7bc9e2cfa48613c3e15fa25da70033fac16fb6d8e721e130f42c6de20590f761`;
 five DAT hashes match; all preserved generated snapshots match their inventory;
-Appendix A including T01Ã¢â‚¬â€œT34 is unchanged; current guidance Markdown file links resolve;
+Appendix A including T01–T34 is unchanged apart from trailing whitespace; current guidance Markdown file links resolve;
 no source, public header, legacy test, Makefile or canonical asset changes;
 Git whitespace check passes. Main's pushed SHA is `8806a06`.
 
