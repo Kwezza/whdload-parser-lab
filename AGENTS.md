@@ -1,12 +1,12 @@
 # WHDFetch agent instructions
 
 Read docs/STATUS.md and the relevant sections of the current specification
-in docs/WHDLoad_Database_Rewrite_Project_Specification_v1.5.md.
+in docs/SPECIFICATION.md.
 Consult docs/DECISIONS.md before revisiting a recorded design choice.
 
 Work independently within the requested task. Refactor modules, tests and
 build rules as needed. Prefer simple, measured solutions. Explain material
-changes and preserve user work. The legacy TLV implementation is a reference.
+changes and preserve user work. The legacy TLV implementation in Git history is a reference.
 
 Keep the portable C engine compatible with vbcc and the original 68000.
 Support a 2 MB offline Amiga. Respect alignment, byte order, stack limits
@@ -32,9 +32,14 @@ and record significant choices and their reasoning in DECISIONS.md.
 
 ## Current preparation boundary
 
-The current user-authorised session covers repository and documentation preparation
-only. Do not start C implementation, a new build system or test executables until
-the user requests implementation. Existing source, Makefile and scripts remain
-legacy references; proposed commands in BUILD_PLAN.md are not implemented targets.
-Use C:/Amiga/Programming/WHDFetch-database for this rewrite worktree. The separate
-C:/Amiga/Programming/WHDFetch folder is an existing project and must be preserved.
+This session covers repository and documentation preparation only. Do not start
+C implementation, a build system or executable tests until the user requests it.
+Read the future build plan in docs/STATUS.md when implementation is authorised.
+Create source and test directories as their modules appear. Keep only current
+rewrite documentation and the five reference DATs in this clean starting tree.
+Retrieve legacy examples from Git history when needed; do not restore old agent
+instructions or assume legacy outputs define correct rewrite behaviour.
+
+Use C:/Amiga/Programming/WHDFetch-database for this rewrite worktree. Preserve the
+original checkout and the separate C:/Amiga/Programming/WHDFetch project.
+Commit locally; remote publication requires user authorisation.

@@ -29,6 +29,8 @@ Sections 1 to 9 define the system, section 10 defines the tests and section 11 s
 
 **New in 1.5** · [Unified memory management](#unified-memory-management) · [Source documentation](#source-documentation-and-maintainability) · expanded acceptance evidence and memory-first milestones. This draft incorporates the development handover; it does not freeze binary format version 1. Repository preparation is complete, but the rewrite build and C implementation have not started.
 
+Reference DATs are kept locally in `assets/dats/`; their hashes are recorded in `docs/REFERENCE_FIXTURES.json`. Legacy source, definitions and earlier documents are available in Git history rather than the rewrite working tree. See `docs/STATUS.md` for retrieval commands.
+
 ### Contents
 
 1. [Scope and architecture](#1-scope-and-architecture)
@@ -81,7 +83,7 @@ Compare this with a single allocation during development. Choose one production 
 
 ### Unified memory management
 
-The existing `src/whdtlv/platform/platform_mem.h` maps `whd_malloc` and `whd_free` to the C runtime on both platforms. Some TLV modules call the runtime directly. A tracker would miss those allocations. Start with a single interface before building the importer so every subsequent module can be tested for leaks.
+The legacy `src/whdtlv/platform/platform_mem.h` (available in Git history) maps `whd_malloc` and `whd_free` to the C runtime on both platforms. Some TLV modules call the runtime directly. A tracker would miss those allocations. Start with a single interface before building the importer so every subsequent module can be tested for leaks.
 
 Suggested files are `include/memory.h` and `src/core/memory.c`. Expose `whdf_malloc`, `whdf_calloc`, `whdf_realloc`, `whdf_free` and `whdf_strdup`. Keep raw allocation calls inside the memory implementation or a documented platform backend. Add a source check for accidental bypasses. Pair OS-owned resources with their required OS release functions.
 
@@ -310,7 +312,7 @@ Provide importer audit output for unknown token, frequency, pack, positions, exa
 
 ### CSV definitions and rules
 
-These are the proposed editable inputs under `assets_raw/defs/`. The examples specify the new schemas and starter rows. They are independent of the legacy loader. Register the inputs in `Parser.ini` and enable `platform` for Games and Games Beta & Unofficial. Other packs opt in explicitly. Validate once per build. Use the same definitions and comparison rules on Amiga and host.
+These are proposed editable inputs under `assets/defs/`, to be created during implementation. The examples specify the new schemas and starter rows. They are independent of the legacy loader. Register the inputs in `Parser.ini` and enable `platform` for Games and Games Beta & Unofficial. Other packs opt in explicitly. Validate once per build. Use the same definitions and comparison rules on Amiga and host.
 
 | File | Change | Responsibility |
 |---|---|---|

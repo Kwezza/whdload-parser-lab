@@ -3,27 +3,27 @@
   "hash_algorithm": "SHA-256",
   "fixtures": [
     {
-      "path": "assets_raw/Dats/DemB(2026-04-20).dat",
+      "path": "assets/dats/DemB(2026-04-20).dat",
       "bytes": 3394,
       "sha256": "88516fb393bdfe1a121a4b915d5add898f64df0cdd91b7589dc2fb1d94c7652e"
     },
     {
-      "path": "assets_raw/Dats/Demo(2026-03-23).dat",
+      "path": "assets/dats/Demo(2026-03-23).dat",
       "bytes": 151115,
       "sha256": "e87adea847ee20045256f5f4ea77f2d69331afb5ae75447dab3a8556bb101707"
     },
     {
-      "path": "assets_raw/Dats/GamB(2026-04-26).dat",
+      "path": "assets/dats/GamB(2026-04-26).dat",
       "bytes": 22823,
       "sha256": "9e0e3c09e877a5e0a8d81cb4d458720e1fbccddfadf96ffa499294e0a108a87d"
     },
     {
-      "path": "assets_raw/Dats/Game(2026-04-17).dat",
+      "path": "assets/dats/Game(2026-04-17).dat",
       "bytes": 641270,
       "sha256": "a2ab24377b7b88790e7733f8407442b6564893b0e75198fd7f36ad52facde946"
     },
     {
-      "path": "assets_raw/Dats/Mags(2025-07-24).dat",
+      "path": "assets/dats/Mags(2025-07-24).dat",
       "bytes": 18492,
       "sha256": "d85daf5b050f3655d18a07dbc0d0df0913d4013d8ec2b3761ba0bcdc7ed8cf38"
     }

@@ -1,12 +1,7 @@
-# Generated outputs (historical snapshots live under docs/legacy-evidence/)
+# Generated outputs; create these directories when implementation begins.
 /build/
 /output/
-/amiga_bundle/
-/amiga_tlv_bundle/
-/dat_to_tlv
-/dat_to_tlv.exe
-/test_filter_facade
-/test_filter_facade.exe
-/whdtlv_report.exe
-/output.txt
+/dist/
 *.o
+*.obj
+*.exe

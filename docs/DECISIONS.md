@@ -1,53 +1,58 @@
 # Decisions
 
-## P01 — Preserve the legacy baseline before rewrite preparation
+## Preserve history, keep the rewrite tree minimal
 
-Date: 26 December 2026. The reviewed implementation was `ffe6ed5` and still
-matched GitHub after fetching. The only pending file was the untracked local
-v1.4 specification. It was committed unchanged as `8806a06` and pushed to
-`origin/main`. That documentation-only successor is the preparation baseline,
-identified by local tag `pre-whdfetch-rewrite` and local branch `legacy/tlv`.
-The abandoned branch remains intact. Alternative: baseline the older commit and
-copy the untracked draft later. Saving the draft first gives it a remote backup
-and makes worktree creation include it. Revisit only if another historical
-implementation is needed for comparison; do not move these preservation refs.
+The user approved removing legacy source, headers, tests, tools, build scripts,
+configuration, documentation and generated snapshots from the rewrite worktree.
+Keep only current guidance and the five unchanged reference DATs. Do not retain
+an archive directory or empty implementation skeleton. This replaces the earlier
+choice to keep legacy code and evidence alongside the rewrite: that clutter made
+the new project's scope unclear. Retrieve individual references when needed.
 
-## P02 — Use WHDFetch-database as the rewrite worktree
+The complete pre-cleanup tree is commit
+`afe20e00fa1985a5604000c4db3e10900a1eb323`. The original legacy baseline with v1.4
+is `8806a06416e6d31ee0d06c90478ac5b5398504e6`, also named by local branch
+`legacy/tlv` and tag `pre-whdfetch-rewrite`. The pending v1.4 backup was pushed
+to main before preparation. Cleanup does not rewrite history or alter these refs.
+The original checkout remains on main. The abandoned branch is untouched.
 
-`C:/Amiga/Programming/WHDFetch` already contains another project, including its
-own `.git`, source and instructions. Creating a worktree there would collide
-with existing work. Use `C:/Amiga/Programming/WHDFetch-database` on
-`rewrite/whdfetch`. Leave the original repository on `main` and the existing
-WHDFetch project untouched. No repository rename or move is needed. Revisit the
-folder name only after an explicit user decision about the existing project.
+Use `git show <commit>:<path>` to read an old file. For example:
 
-## P03 — Separate generated outputs from historical evidence
+```powershell
+git show afe20e0:docs/WHDFetch_Codex_Handover.md
+git show afe20e0:docs/WHDLoad_Database_Rewrite_Project_Specification_v1.4.md
+git show afe20e0:assets_raw/defs/contributors.csv
+```
 
-Reviewed all 175 tracked paths under build, output and amiga_tlv_bundle, plus
-four generated root paths. Removed objects and executables from this rewrite
-branch. Verified assembled assets are identical to their canonical assets_raw
-copies. Preserved all reports, CSV results and catalogue snapshots under
-`docs/legacy-evidence/`, with original paths and hashes in LEGACY_ARTIFACTS.md.
-The baseline and original checkout retain all generated files. Explicit CRLF checkout rules preserve the local DAT bytes while retaining their existing Git-normalised content; evidence snapshots disable text conversion. Alternative:
-remove everything or leave generated outputs tracked. Snapshots preserve useful
-evidence without mixing them with future builds. Revisit individual fixtures as
-new regression cases are derived from the specification, not legacy behaviour.
+Old paths belong to that historical tree. Review any borrowed routines for
+ownership, portability, licensing and correctness against the current spec.
+Legacy expected outputs include known defects and are not acceptance criteria.
+Revisit what is retained only for a concrete implementation or regression need.
 
-## P04 — Prepare documents before C implementation
+## Keep current contracts and fixture identity
 
-The user authorised repository preparation and explicitly deferred C work.
-Draft 1.5 retains the v1.4 contracts, Appendix A T01–T34 and open format choices,
-and adds the handover's memory, documentation, acceptance and milestone detail.
-New source directories, build skeleton and executable tests remain deferred;
-BUILD_PLAN.md describes the intended boundaries and commands without claiming
-that they work. The next implementation session must establish host/68000
-builds and the memory API before the parser. Revisit when the user requests C
-implementation. Binary layouts and performance claims remain provisional.
+Rename draft 1.5 to `docs/SPECIFICATION.md` without changing its document version.
+Retain its offline contract, memory and commenting requirements, T01–T34 and open
+format decisions. Adapt current workspace references after pruning. Move the five
+DATs to `assets/dats/`, preserve their working-copy bytes and update the hash
+manifest paths. Define CRLF checkout for DATs and LF for documentation so Windows
+worktrees reproduce these choices. The manifest records actual DAT SHA-256 values.
 
-## P05 — Publication scope
+## Follow the handover's agent guidance
 
-The pending v1.4 backup was pushed to main as authorised. Rewrite preparation
-commits, legacy/tlv and pre-whdfetch-rewrite remain local. No merge or remote
-rewrite publication has been performed. This follows the handover's separate
-publication boundary; publish the prepared branch and preservation refs when
-requested. No force-push is needed.
+The previous AGENTS.md matched the handover's proposed guidance verbatim before
+its preparation-boundary addition. Retain every proposed paragraph, updating the
+current specification path and clarifying that legacy code is in Git history.
+The instructions cover 68000/vbcc portability, 2 MB offline use, resident queries,
+unified allocation and release-mode tracking removal, C block comments and
+ownership, focused tests, cross-compilation, Amigent, separate hardware evidence,
+and maintained status and decisions. Additional scope instructions defer C work
+and remote publication until authorised.
+
+## Preserve separate projects and publication scope
+
+The proposed `C:/Amiga/Programming/WHDFetch` location already contains another
+project. The rewrite uses `C:/Amiga/Programming/WHDFetch-database` on
+`rewrite/whdfetch`. Do not touch the occupied project or original checkout.
+The cleanup is committed locally. No rewrite push, merge, new C implementation,
+build rules or executable tests are part of this preparation session.

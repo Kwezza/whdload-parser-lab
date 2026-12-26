@@ -1,9 +1,7 @@
-# Keep specification text stable across Windows worktrees.
-/docs/*.md text eol=lf
-/AGENTS.md text eol=lf
-/README.md text eol=lf
-# Historical evidence must preserve original bytes.
-/docs/legacy-evidence/** -text -whitespace
-/assets_raw/Dats/*.dat text eol=crlf
-
-/docs/legacy-evidence/README.md text eol=lf whitespace
+# Stable Markdown and metadata across Windows worktrees.
+*.md text eol=lf
+*.json text eol=lf
+.gitattributes text eol=lf
+.gitignore text eol=lf
+# Preserve the reference DAT working-copy line endings.
+/assets/dats/*.dat text eol=crlf
