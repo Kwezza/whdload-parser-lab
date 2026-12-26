@@ -1,0 +1,7 @@
+# Keep specification text stable across Windows worktrees.
+/docs/*.md text eol=lf
+/AGENTS.md text eol=lf
+/README.md text eol=lf
+# Historical evidence must preserve original bytes.
+/docs/legacy-evidence/** -text
+/assets_raw/Dats/*.dat -text
