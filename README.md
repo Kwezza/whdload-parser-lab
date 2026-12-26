@@ -3,13 +3,15 @@
 A portable C engine for a classic Amiga to build, search and use a WHDLoad
 catalogue offline. The baseline is an original 68000 at approximately 7 MHz
 with 2 MB installed RAM. The future reader will load and validate a catalogue,
-close its file and answer queries entirely from RAM.
+close its file and answer title queries entirely from RAM.
 
 **Implemented:** Windows/68000 builds, the unified heap manager, structured logging
 and cooperative jobs; editable CSV definitions, filename classification, a
 streaming DAT audit CLI, and a versioned self-contained catalogue with bounded
-writer and resident-only reader. T01–T34 and all-pack catalogue round trips pass
-on the host in all three memory modes. Search and ranking have not started.
+writer, resident-only reader, and title search/browsing. T01–T34, all-pack
+catalogue round trips, and resident Starts-with/Contains/Exact searches pass on
+the host in all three memory modes. Profiles, ranking and selection have not
+started.
 
 ```bat
 make TARGET=host
@@ -24,8 +26,11 @@ make verify
 make parser-test
 make parser-audit
 make catalogue-test
+make search-test
 python tools\catalogue_verify.py release
+python tools\search_verify.py build/host/release/search_test.exe build/host/release/catalogue_search.exe build/host/release/catalogue_build.exe release
 build\host\release\parser_audit.exe assets/defs Games "assets/dats/Game(2026-04-17).dat" build/Games --quiet
+build\host\release\catalogue_search.exe build\Games.cat "Lotus*"
 ```
 
 GNU Make, Python 3, GCC/binutils and vbcc/vlink must be available on PATH.
@@ -40,6 +45,7 @@ binaries; it does not execute them remotely. Outputs are isolated under
 - [Logging, jobs and the demonstration CLI](docs/JOBS.md)
 - [Parser, definitions, audit reports and limitations](docs/PARSER.md)
 - [Catalogue format, resident reader and recovery](docs/CATALOGUE.md)
+- [Resident title search, browsing and CLI](docs/SEARCH.md)
 - [Decisions and legacy retrieval](docs/DECISIONS.md)
 - [Agent instructions](AGENTS.md)
 - [Reference fixture hashes](docs/REFERENCE_FIXTURES.json)

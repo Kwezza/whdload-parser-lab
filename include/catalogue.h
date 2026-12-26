@@ -62,6 +62,12 @@ typedef struct WHDF_ArchiveView {
     unsigned int encoded_length, crc_present, crc_valid, title_stripped;
 } WHDF_ArchiveView;
 
+typedef struct WHDF_AliasView {
+    const unsigned char *text;
+    unsigned long title_index;
+    unsigned int length;
+} WHDF_AliasView;
+
 typedef struct WHDF_FactView {
     unsigned int field, id, qualifier, strength, conflict, occurrences;
     unsigned long number;
@@ -120,6 +126,10 @@ unsigned long whdf_catalogue_title_count(const WHDF_Catalogue *catalogue);
 WHDF_CatalogueCode whdf_catalogue_title(const WHDF_Catalogue *catalogue,
                                        unsigned long index,
                                        WHDF_TitleView *out);
+unsigned long whdf_catalogue_alias_count(const WHDF_Catalogue *catalogue);
+WHDF_CatalogueCode whdf_catalogue_alias(const WHDF_Catalogue *catalogue,
+                                        unsigned long index,
+                                        WHDF_AliasView *out);
 WHDF_CatalogueCode whdf_catalogue_display_title(
     const WHDF_Catalogue *catalogue, unsigned long index,
     const unsigned char **text, unsigned int *length);

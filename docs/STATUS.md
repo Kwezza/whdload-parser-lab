@@ -1,9 +1,52 @@
 # Status
 
-Parser/definitions and the first versioned catalogue/resident reader are
-implemented on the memory/logging/job foundation. Search and ranking have not
-started.
+Parser/definitions, the first versioned catalogue/resident reader and
+Milestone 6 title search/browsing are implemented on the memory/logging/job
+foundation. Profiles, ranking and selection have not started.
 Changes are committed locally on `rewrite/whdfetch`; no push or merge is authorised.
+
+## Resident search/browsing milestone — 26 December 2026
+
+`include/search.h` and `src/catalogue/search.c` add resident Starts-with,
+Contains and Exact matching, ordered pages/continuations and complete-result
+incremental narrowing. A selectable exhaustive path is retained as oracle and
+fallback. Raw prefix ranges use the existing v1 directory; display spellings
+are searchable only when their normalised bytes differ from the raw title.
+There is no format revision, catalogue I/O or query-loop allocation.
+
+The current Games catalogue contains 2,904 groups and 2,161 display records.
+Setup reduces these to zero raw-prefix exceptions and four
+normalisation-distinct aliases. All 22,243 distinct nonempty raw prefixes are
+enumerated in the production C differential test; the historical 22,098 was
+an exploratory model. Exact Lotus returns one group, Starts-with Lotus returns
+three groups, blank browse returns 2,904 and the four case-only pairs remain
+separate.
+
+The independent host oracle checks all five packs and a synthetic
+`3DGame` / `The 3D Game` cross-prefix alias. Resource tests remove the
+catalogue after open, run 10,000 searches, compare allocation identities under
+debug controls, inject setup failures and exercise stale continuations,
+backspace, Exact/mode changes and cancellation. Profile-mode Games evidence
+peaked at 443,748 requested project bytes, with a 129,656-byte largest
+allocation, 320 bookkeeping bytes and zero live blocks. The complete optional
+candidate cache is 11,616 bytes for Games; zero/smaller budgets remain correct.
+
+Release, profile and debug host search suites pass with all five packs. Each
+mode cross-compiles the reader-only `catalogue_search` and `search_test`
+binaries for the original 68000. The registered 68040/no-FPU, OS 3.2 target
+ran Games release/profile/debug with a 32,768-byte stack and returned rc 0 for
+the full prefix differential and 10,000-search suite. Its CLI also returned
+the same first three ordered rows and complete counts as the host for all five
+packs: 2,904, 797, 103, 107 and 11. This is expanded-68040 evidence, not
+acceptance on a 7 MHz 68000 with 2 MB. An earlier RAM directory was cleared
+by an observed target restart; the final binaries were recopied to a fresh
+directory and rerun. Native results are recorded under ignored
+`build/verification/search-native-results.json`; meaningful minimum-machine
+query timings remain unmeasured.
+
+See [SEARCH.md](SEARCH.md) for the public contract, syntax, ownership,
+normalisation and requirements traceability. Profiles, ranking/selection,
+personal multi-alias data, networking and UI remain out of scope.
 
 ## Parser milestone — 26 December 2026
 

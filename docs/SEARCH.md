@@ -1,0 +1,135 @@
+# Resident title search
+
+Milestone 6A adds resident title search and ordered browsing after a catalogue
+has been structurally validated and closed. It does not add profiles,
+compatibility filtering, ranking, selection, download plans, networking or UI.
+
+## Public C contract
+
+`include/search.h` accepts an explicit mode and length-delimited bytes. Starts
+with is represented by `WHDF_SEARCH_STARTS_WITH`, Contains by
+`WHDF_SEARCH_CONTAINS` and Exact by `WHDF_SEARCH_EXACT`. The C API does not
+interpret wildcard or equals syntax.
+
+A session borrows its catalogue and owns its bounded query and optional
+search-preparation storage. The caller must close the session before the
+catalogue. Query and page operations perform no file I/O and no heap
+allocation. Returned rows contain title indexes only; raw and display text
+returned by catalogue accessors remain borrowed until catalogue close.
+
+`cache_budget == 0` disables optional candidate preparation. Allocation
+failure for optional state also leaves correct exhaustive search available.
+Essential session allocation failure is reported as `WHDF_CAT_MEMORY`.
+
+Blank input is an ordered full browse. A raw input longer than 256 bytes or
+containing NUL is invalid. A nonblank input that contains only ignored
+separators is invalid rather than becoming an accidental full browse.
+
+## Normalisation
+
+Raw titles and alternate display spellings use one length-delimited
+normalisation policy:
+
+1. Fold ASCII case only.
+2. Ignore ASCII space, hyphen and apostrophe.
+3. Preserve digits, plus, ampersand and every other byte.
+4. Preserve separate groups even when their folded spellings compare equally.
+
+Search semantics never change parser recognition, raw group identity, display
+identity, version facts or exact archive names. `IK+` remains distinct from
+`IK`, and `StripPoker2` remains distinct where exact matching matters.
+
+The version 1 resident aliases/display-overrides section supplies at most one
+alternate searchable spelling for a group. Existing reviewed examples include
+`4th and Inches` for `4th&Inches`. Multiple personal aliases are future work.
+
+## Modes and CLI grammar
+
+`catalogue_search` is a reader-only command:
+
+```bat
+catalogue_search Games.cat Lotus
+catalogue_search Games.cat "Lotus*"
+catalogue_search Games.cat "*Lotus*"
+catalogue_search Games.cat "=Lotus"
+catalogue_search --mode contains Games.cat "Maniac Mansion"
+catalogue_search --mode starts Games.cat ""
+```
+
+Plain text and one trailing unescaped `*` select Starts with. An unescaped
+surrounding pair `*...*` selects Contains, and a leading unescaped `=`
+selects Exact. Quote spaces and shell-significant characters.
+
+Use a backslash to make a syntactic `*` or `=` literal. For example,
+`\=Lotus` starts with the literal first byte `=`, while `Lotus\*` starts
+with a literal trailing star. An explicit `--mode` treats the query as
+literal text and is preferred for scripted or unusual input. Invalid mixed
+syntax, a trailing escape and separators-only input return an argument error.
+
+## Ordered paging and continuation
+
+Results follow title-directory order. Each group is returned once even if raw
+and alternate spellings both match. A continuation stores the next complete
+result position plus a query generation; stale, fabricated or overrun state is
+rejected.
+
+Incremental append queries reuse a candidate set only when it is complete and
+the new Starts-with or Contains query can only remove hits. Backspace,
+arbitrary edits, Exact extensions, mode changes and cancellation recompute.
+When optional cache space is unavailable, every operation remains correct
+through bounded resident rescanning.
+
+The exhaustive search remains selectable as `WHDF_SEARCH_EXHAUSTIVE`. It is
+both the fallback for incomplete optional preparation and the test oracle for
+accelerated prefix searches.
+
+## Search preparation and cache costs
+
+Search setup derives two resident lists before the first query:
+
+- raw title-prefix exceptions, where ignored leading separators make the
+  normalised first two bytes differ from the v1 directory key;
+- display records whose normalised spelling genuinely differs from the raw
+  title.
+
+Spaces in ordinary display formatting do not create duplicate search work.
+If either optional list cannot be allocated, `AUTO` falls back to a complete
+resident scan. A separate complete-candidate cache is enabled only when
+`cache_budget` can hold one 32-bit title index per group; zero keeps uncached
+operation.
+
+For the current Games catalogue there are 2,904 groups and 2,161 display
+records, but zero raw-prefix exceptions and only four search-relevant aliases.
+The actual distinct nonempty raw-prefix set contains 22,243 entries; the
+historical 22,098 was an earlier model, not an acceptance constant.
+
+## Verification
+
+`make TARGET=host search-test` builds all five reference packs, runs the C
+regression/differential suite and independently decodes expected ordered
+identities in Python. It checks 22,243 Games prefixes, all three modes, page
+boundaries, stale continuations, missing
+and final queries, allocation failures, zero cache budget, cancellation, file
+removal after open and 10,000 uncached searches. A synthetic catalogue covers
+the `3DGame` / `The 3D Game` alias outside its raw range and deduplicates a
+Contains match.
+
+`make verify` repeats this in release, profile and debug plus original-68000
+cross-builds. Search executables remain reader-only and link no parser, DAT,
+CSV, job or GUI object.
+
+## Requirements traceability
+
+| Requirement | Implementation | Verification | Status |
+|---|---|---|---|
+| Resident Starts/Contains/Exact | `src/catalogue/search.c` | Independent all-pack oracle and C differential suite | Pass |
+| Ordered browse, pages, continuation | `WHDF_SearchRow`, page generation checks | one-row pages, stale/fabricated state, all-page comparison | Pass |
+| Normalisation and significant punctuation | one matcher and KMP Contains table | hard-coded Lotus/IK/punctuation/case-only fixtures | Pass |
+| Alias and prefix-exception coverage | resident alias/raw exception merge | synthetic cross-prefix alias and full Games prefix sweep | Pass |
+| Accelerated equals exhaustive | `WHDF_SEARCH_AUTO` and `WHDF_SEARCH_EXHAUSTIVE` | 22,243 raw prefixes and all independent expected examples | Pass |
+| Correct incremental narrowing | complete candidate-only append filter | fresh-vs-incremental typing and backspace/mode/Exact invalidation | Pass |
+| Zero query I/O/allocation | preallocated session, resident access only | file removed after open; 10,000 searches with debug snapshot and persistent allocator failure | Pass |
+| Zero budget and optional failure | exhaustive/uncached fallback | C allocation sweep, zero cache and optional-cache miss | Pass |
+| Reader-only CLI | `src/cli/catalogue_search.c` | link set and syntax/escape/limit process checks | Pass |
+| Original-68000 build | portable C/vbcc Make targets | release/profile/debug HUNK cross-build | Pass |
+| Native minimum machine | isolated Amiga test path | expanded 68040 only; 2 MB 7 MHz machine unavailable | Unverified |

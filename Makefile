@@ -46,6 +46,7 @@ MEMORY := $(BUILD)/src/core/memory.o
 CORE := $(MEMORY) $(BUILD)/src/core/log.o $(BUILD)/src/core/job.o
 PARSER := $(MEMORY) $(BUILD)/src/parser/csv.o $(BUILD)/src/parser/definitions.o $(BUILD)/src/parser/filename.o $(BUILD)/src/parser/audit.o $(BUILD)/src/parser/dat.o
 CATALOGUE := $(MEMORY) $(BUILD)/src/catalogue/io.o $(BUILD)/src/catalogue/format.o $(BUILD)/src/catalogue/reader.o
+SEARCH := $(CATALOGUE) $(BUILD)/src/catalogue/search.o
 CATALOGUE_BUILDER := $(CORE) $(BUILD)/src/catalogue/io.o $(BUILD)/src/catalogue/format.o $(BUILD)/src/catalogue/reader.o $(BUILD)/src/catalogue/builder.o $(BUILD)/src/parser/csv.o $(BUILD)/src/parser/definitions.o $(BUILD)/src/parser/filename.o $(BUILD)/src/parser/dat.o
 PARSER_AUDIT := $(BUILD)/parser_audit$(EXT)
 PARSER_TEST := $(BUILD)/parser_test$(EXT)
@@ -58,8 +59,10 @@ DIRECT := $(BUILD)/memory_direct$(EXT)
 CATALOGUE_BUILD := $(BUILD)/catalogue_build$(EXT)
 CATALOGUE_TEST := $(BUILD)/catalogue_test$(EXT)
 CATALOGUE_READ := $(BUILD)/catalogue_read$(EXT)
+CATALOGUE_SEARCH := $(BUILD)/catalogue_search$(EXT)
+SEARCH_TEST := $(BUILD)/search_test$(EXT)
 
-.PHONY: all test amiga-test benchmark verify regression source-check parser-test parser-audit catalogue-test
+.PHONY: all test amiga-test benchmark verify regression source-check parser-test parser-audit catalogue-test search-test
 all: $(APP)
 
 $(BUILD)/%.o: %.c $(wildcard include/*.h) $(wildcard src/parser/internal.h) Makefile
@@ -90,6 +93,12 @@ $(CATALOGUE_TEST): $(CATALOGUE_BUILDER) $(BUILD)/tests/catalogue_test.o
 $(CATALOGUE_READ): $(CATALOGUE) $(BUILD)/src/cli/catalogue_read.o
 	$(CC) $(LDFLAGS) $^ -o $@
 
+$(CATALOGUE_SEARCH): $(SEARCH) $(BUILD)/src/cli/catalogue_search.o
+	$(CC) $(LDFLAGS) $^ -o $@
+
+$(SEARCH_TEST): $(SEARCH) $(BUILD)/tests/search_test.o
+	$(CC) $(LDFLAGS) $^ -o $@
+
 $(BENCH): $(MEMORY) $(BUILD)/benchmarks/memory_bench.o
 	$(CC) $(LDFLAGS) $^ -o $@
 
@@ -105,17 +114,22 @@ parser-audit: $(PARSER_AUDIT)
 
 catalogue-test: $(CATALOGUE_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_READ)
 
+search-test: $(SEARCH_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_SEARCH)
+
 ifeq ($(TARGET),host)
 parser-test: $(PARSER_TEST) $(PARSER_AUDIT) source-check
 	$(PYTHON) tools/parser_verify.py $(PARSER_TEST) $(PARSER_AUDIT) $(MODE)
 
-test: $(TEST) $(JOB_TEST) $(APP) $(PARSER_TEST) $(PARSER_AUDIT) $(CATALOGUE_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_READ) source-check
+test: $(TEST) $(JOB_TEST) $(APP) $(PARSER_TEST) $(PARSER_AUDIT) $(CATALOGUE_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_READ) $(SEARCH_TEST) $(CATALOGUE_SEARCH) source-check
 	$(PYTHON) tools/verify.py run-tests $(TEST) $(MODE)
 	$(PYTHON) tools/verify.py run-jobs $(JOB_TEST) $(APP)
 	$(PYTHON) tools/parser_verify.py $(PARSER_TEST) $(PARSER_AUDIT) $(MODE)
 	$(PYTHON) tools/catalogue_verify.py $(MODE)
+	$(PYTHON) tools/search_verify.py $(SEARCH_TEST) $(CATALOGUE_SEARCH) $(CATALOGUE_BUILD) $(MODE)
 catalogue-test: $(CATALOGUE_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_READ) $(PARSER_AUDIT)
 	$(PYTHON) tools/catalogue_verify.py $(MODE)
+search-test: $(SEARCH_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_SEARCH)
+	$(PYTHON) tools/search_verify.py $(SEARCH_TEST) $(CATALOGUE_SEARCH) $(CATALOGUE_BUILD) $(MODE)
 benchmark: $(BENCH) $(DIRECT)
 	$(PYTHON) tools/verify.py benchmark $(BENCH) $(DIRECT)
 else
@@ -123,7 +137,7 @@ parser-test: $(PARSER_TEST) $(PARSER_AUDIT) source-check
 	@echo Parser tests cross-compiled in $(BUILD); run on Amiga separately.
 
 test: amiga-test
-amiga-test: $(TEST) $(JOB_TEST) $(APP) $(PARSER_TEST) $(PARSER_AUDIT) $(CATALOGUE_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_READ) $(BENCH) $(DIRECT) source-check
+amiga-test: $(TEST) $(JOB_TEST) $(APP) $(PARSER_TEST) $(PARSER_AUDIT) $(CATALOGUE_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_READ) $(SEARCH_TEST) $(CATALOGUE_SEARCH) $(BENCH) $(DIRECT) source-check
 	@echo Cross-compiled 68000 binaries in $(BUILD). Hardware execution is a separate check.
 benchmark: $(BENCH) $(DIRECT)
 	@echo Cross-compiled 68000 benchmarks in $(BUILD). Run on Amiga to measure.

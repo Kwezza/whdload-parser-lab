@@ -55,8 +55,10 @@ allocated so a fragmented Amiga does not need one catalogue-sized block:
    eight-byte header; the reference directories need no 65,536-byte escape and
    the six-byte alternative did not justify extra branches.
 2. **Aliases/display exceptions**: sorted title-index records containing the
-   reviewed display spelling. A reader with no CSV directory returns the same
-   display title as the importer. These are display data, not search aliases.
+   reviewed or automatically formatted display spelling. A reader with no CSV
+   directory returns the same display title as the importer. Search treats a
+   display spelling as an alternate spelling only when its normalised bytes
+   differ from the raw title; this preserves v1 without a format change.
 3. **Variants**: fixed 12-byte records containing archive section offset,
    language mask, a reserved-zero word, exact-version dictionary index and
    extension-block index. `0xFFFF` means absent. CPU/chipset facts remain typed
@@ -126,8 +128,9 @@ prefix-range membership and full coverage, title/variant order, archive encoded
 lengths before byte access, checked 32-bit count arithmetic, typed fact domains,
 platform/qualifier definition references, aliases and canonical padding. Required
 sections are allocated largest-first, read in physical file order and closed on
-every success and failure. Two small resident offset arrays make title access
-and name verification linear rather than repeatedly rescanning the directory.
+every success and failure. Resident title, variant and alias offset arrays make
+title access, display lookup and name verification linear rather than
+repeatedly rescanning variable-length directories.
 The output handle is published only after a successful close.
 File length is established with a seek/tell before reading the fixed header.
 Confirmed short files are format errors; seek/tell failures or an unexpected

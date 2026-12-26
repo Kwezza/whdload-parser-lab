@@ -33,9 +33,11 @@ and record significant choices and their reasoning in DECISIONS.md.
 ## Current implementation boundary
 
 The user authorised the parser, editable definitions, the versioned catalogue
-format, bounded writer/import path and resident reader through verification.
+format, bounded writer/import path, resident reader through verification, and
+Milestone 6 title search/browsing.
 Stop at build/load/verify, structural inspection, title/variant/archive
-iteration and exact name recovery. Do not start search/ranking, profiles,
+iteration, exact name recovery and resident Starts-with/Contains/Exact title
+search with ordered pages/continuation. Do not start profiles, ranking,
 selection, network/publishing, Workbench UI or later engine modules. Read
 docs/STATUS.md for implemented commands and remaining hardware checks. Create
 source and test directories only as modules appear. Retrieve legacy examples

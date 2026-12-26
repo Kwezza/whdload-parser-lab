@@ -289,3 +289,28 @@ header is a structural format error; seek/tell failures and a short read after a
 known sufficient length remain I/O errors. This lets promotion classify a
 truncated active file without weakening fail-safe handling of genuine I/O
 failures.
+
+## Resident title search without a v1 format change
+
+Keep catalogue v1 unchanged for Milestone 6A. The existing two-byte raw prefix
+directory supplies Starts-with and Exact ranges, while the sparse v1
+display-record section supplies alternate searchable spellings. Display
+overrides are numerous because automatic spacing is embedded, but most
+normalise identically to the raw key. At search setup, retain only the
+normalisation-distinct aliases and any raw-key prefix exceptions; if either
+optional allocation fails, use the complete resident scan.
+
+Do not merge groups by folded text. Match order is always title-directory
+order, and deduplication uses the exact title index so the four case-only Games
+pairs remain distinct. Contains stays a plain resident scan and Exact is not
+incrementally narrowed. The optional complete-result cache is one 32-bit title
+index per group; use it only when the configured budget holds the full set, so
+pagination or a partial visible page can never be mistaken for a complete
+cache.
+
+The current Games image has no raw-prefix exceptions and four
+normalisation-distinct aliases. The 145-prefix difference between the
+historical 22,098 prefix model and the measured 22,243 set is evidence that
+these figures must be regenerated from the production image. Version 1 still
+supports at most one alternate spelling per title; multiple/personal aliases
+belong to a later format/data decision.

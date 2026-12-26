@@ -16,7 +16,8 @@ struct WHDF_Catalogue {
     unsigned char *section[WHDF_CAT_SECTION_COUNT];
     unsigned long length[WHDF_CAT_SECTION_COUNT];
     unsigned long offset[WHDF_CAT_SECTION_COUNT];
-    unsigned long *title_offsets, *variant_titles;
+    unsigned long alias_count;
+    unsigned long *title_offsets, *variant_titles, *alias_offsets;
 };
 
 static int catalogue_cancelled(const WHDF_CatalogueControl *control)
@@ -300,7 +301,7 @@ static WHDF_CatalogueCode validate_structure(WHDF_Catalogue *catalogue,
     if (catalogue->length[WHDF_SECTION_DICTIONARIES] < 4)
         return WHDF_CAT_FORMAT;
     {
-        unsigned long alias_offset = 0, previous_title = 0;
+        unsigned long alias_offset = 0, alias_index = 0, previous_title = 0;
         const unsigned char *aliases =
             catalogue->section[WHDF_SECTION_ALIASES];
         while (alias_offset < catalogue->length[WHDF_SECTION_ALIASES]) {
@@ -322,11 +323,14 @@ static WHDF_CatalogueCode validate_structure(WHDF_Catalogue *catalogue,
                 !bytes_zero(aliases + alias_offset + 6 + length,
                             record_length - 6 - length))
                 return WHDF_CAT_FORMAT;
+            catalogue->alias_offsets[alias_index++] = alias_offset;
             previous_title = title_index + 1;
             alias_offset += record_length;
             if (catalogue_cancelled(control))
                 return WHDF_CAT_CANCELLED;
         }
+        if (alias_index != catalogue->alias_count)
+            return WHDF_CAT_FORMAT;
     }
     suffix_count = whdf_be16(catalogue->section[WHDF_SECTION_DICTIONARIES]);
     version_count = whdf_be16(catalogue->section[WHDF_SECTION_DICTIONARIES] + 2);
@@ -548,7 +552,33 @@ static void release_partial(WHDF_Catalogue *catalogue)
     }
     whdf_free(catalogue->title_offsets);
     whdf_free(catalogue->variant_titles);
+    whdf_free(catalogue->alias_offsets);
     whdf_free(catalogue);
+}
+
+static WHDF_CatalogueCode alias_count(const WHDF_Catalogue *catalogue,
+                                      unsigned long *out)
+{
+    const unsigned char *aliases = catalogue->section[WHDF_SECTION_ALIASES];
+    unsigned long offset = 0, count = 0, title_index, record_length;
+    unsigned int length;
+    while (offset < catalogue->length[WHDF_SECTION_ALIASES]) {
+        if (catalogue->length[WHDF_SECTION_ALIASES] - offset < 6)
+            return WHDF_CAT_FORMAT;
+        title_index = whdf_be32(aliases + offset);
+        length = whdf_be16(aliases + offset + 4);
+        if (title_index >= catalogue->info.title_count || length == 0 ||
+            length > catalogue->length[WHDF_SECTION_ALIASES] - offset - 6)
+            return WHDF_CAT_FORMAT;
+        record_length = (6UL + length + 3UL) & ~3UL;
+        if (record_length >
+            catalogue->length[WHDF_SECTION_ALIASES] - offset)
+            return WHDF_CAT_FORMAT;
+        offset += record_length;
+        ++count;
+    }
+    *out = count;
+    return WHDF_CAT_OK;
 }
 
 static WHDF_CatalogueCode open_once(
@@ -678,6 +708,21 @@ static WHDF_CatalogueCode open_once(
                                      sizeof(*catalogue->variant_titles));
     if ((catalogue->info.title_count && !catalogue->title_offsets) ||
         (catalogue->info.variant_count && !catalogue->variant_titles)) {
+        code = WHDF_CAT_MEMORY;
+        goto done;
+    }
+    code = alias_count(catalogue, &catalogue->alias_count);
+    if (code != WHDF_CAT_OK)
+        goto done;
+    if (catalogue->alias_count >
+            0xffffffffUL / sizeof(*catalogue->alias_offsets)) {
+        code = WHDF_CAT_FORMAT;
+        goto done;
+    }
+    catalogue->alias_offsets =
+        (unsigned long *)whdf_malloc(catalogue->alias_count *
+                                     sizeof(*catalogue->alias_offsets));
+    if (catalogue->alias_count && !catalogue->alias_offsets) {
         code = WHDF_CAT_MEMORY;
         goto done;
     }
@@ -958,8 +1003,8 @@ WHDF_CatalogueCode whdf_catalogue_display_title(
     const WHDF_Catalogue *catalogue, unsigned long index,
     const unsigned char **text, unsigned int *length)
 {
-    const unsigned char *aliases;
-    unsigned long offset = 0;
+    unsigned long lo = 0, hi, mid;
+    WHDF_AliasView alias;
     WHDF_TitleView title;
     WHDF_CatalogueCode code;
     if (!catalogue || !text || !length)
@@ -967,21 +1012,49 @@ WHDF_CatalogueCode whdf_catalogue_display_title(
     code = whdf_catalogue_title(catalogue, index, &title);
     if (code != WHDF_CAT_OK)
         return code;
-    aliases = catalogue->section[WHDF_SECTION_ALIASES];
-    while (offset < catalogue->length[WHDF_SECTION_ALIASES]) {
-        unsigned long title_index = whdf_be32(aliases + offset);
-        unsigned int alias_length = whdf_be16(aliases + offset + 4);
-        if (title_index == index) {
-            *text = aliases + offset + 6;
-            *length = alias_length;
+    hi = catalogue->alias_count;
+    while (lo < hi) {
+        mid = lo + (hi - lo) / 2;
+        code = whdf_catalogue_alias(catalogue, mid, &alias);
+        if (code != WHDF_CAT_OK)
+            return code;
+        if (alias.title_index < index)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    if (lo < catalogue->alias_count) {
+        code = whdf_catalogue_alias(catalogue, lo, &alias);
+        if (code != WHDF_CAT_OK)
+            return code;
+        if (alias.title_index == index) {
+            *text = alias.text;
+            *length = alias.length;
             return WHDF_CAT_OK;
         }
-        if (title_index > index)
-            break;
-        offset += (6UL + alias_length + 3UL) & ~3UL;
     }
     *text = title.key;
     *length = (unsigned int)title.key_length;
+    return WHDF_CAT_OK;
+}
+
+unsigned long whdf_catalogue_alias_count(const WHDF_Catalogue *catalogue)
+{
+    return catalogue ? catalogue->alias_count : 0;
+}
+
+WHDF_CatalogueCode whdf_catalogue_alias(const WHDF_Catalogue *catalogue,
+                                        unsigned long index,
+                                        WHDF_AliasView *out)
+{
+    const unsigned char *record;
+    if (!catalogue || !out || index >= catalogue->alias_count)
+        return WHDF_CAT_ARGUMENT;
+    record = catalogue->section[WHDF_SECTION_ALIASES] +
+             catalogue->alias_offsets[index];
+    out->title_index = whdf_be32(record);
+    out->length = whdf_be16(record + 4);
+    out->text = record + 6;
     return WHDF_CAT_OK;
 }
 

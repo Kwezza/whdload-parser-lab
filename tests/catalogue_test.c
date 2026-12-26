@@ -276,17 +276,22 @@ int main(int argc, char **argv)
             CHECK(whdf_catalogue_archive_name(catalogue, i,
                   (unsigned char *)name, sizeof(name), &written));
 #if WHDF_MEMDEBUG
-        for (i = 0; i < 11; ++i) {
-            whdf_mem_fail_after((size_t)i, 0);
-            CHECK(whdf_catalogue_open(argv[4], &probe) == WHDF_CAT_MEMORY);
+        {
+            unsigned int attempted = 0;
+            WHDF_CatalogueCode open_code;
+            do {
+                whdf_mem_fail_after((size_t)attempted, 0);
+                open_code = whdf_catalogue_open(argv[4], &probe);
+                CHECK(probe == NULL || open_code == WHDF_CAT_OK);
+                if (open_code != WHDF_CAT_OK)
+                    CHECK(open_code == WHDF_CAT_MEMORY);
+                whdf_mem_clear_failure();
+                whdf_catalogue_close(&probe);
+                ++attempted;
+            } while (open_code != WHDF_CAT_OK && attempted < 32);
+            CHECK(open_code == WHDF_CAT_OK);
             CHECK(probe == NULL);
-            whdf_mem_clear_failure();
-            whdf_catalogue_close(&probe);
         }
-        whdf_mem_fail_after(11, 0);
-        CHECK(whdf_catalogue_open(argv[4], &probe) == WHDF_CAT_OK);
-        whdf_mem_clear_failure();
-        whdf_catalogue_close(&probe);
         for (i = 0; i < 100; ++i) {
             CHECK(whdf_catalogue_open(argv[4], &probe) == WHDF_CAT_OK);
             whdf_catalogue_close(&probe);
