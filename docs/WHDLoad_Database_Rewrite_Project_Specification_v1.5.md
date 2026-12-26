@@ -965,7 +965,7 @@ The reviewed [contributors.csv](https://github.com/Kwezza/whdload-parser-lab/blo
 | 12 | Earok | Single | 12 Earok | |
 | 13 | Kernal_Version | Phrase | None | Variant only |
 
-Preserve the spelling Kernal_Version. Retire its duplicate contributor definition once variant recognition is verified. 
+Preserve the spelling Kernal_Version. Retire its duplicate contributor definition once variant recognition is verified.
 
 #### Logical data model
 

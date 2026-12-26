@@ -27,7 +27,7 @@ No rewrite C code, build system, executable tests or hardware checks were run.
   Preserved the old README and handover as reference documentation.
 - Draft 1.5 includes unified release/profiling/debug memory requirements,
   ownership/failure diagnostics, source commenting rules, acceptance evidence
-  and memory-first milestones. Appendix A is unchanged from v1.4.
+  and memory-first milestones. Appendix A retains the v1.4 text; one inherited trailing space was removed.
 
 ## Verification and reproducible commands
 
@@ -52,7 +52,7 @@ git -C C:/Amiga/Programming/whdload-parser-lab ls-remote origin refs/heads/main
 Preparation checks: both v1.4 copies match SHA-256
 `7bc9e2cfa48613c3e15fa25da70033fac16fb6d8e721e130f42c6de20590f761`;
 five DAT hashes match; all preserved generated snapshots match their inventory;
-Appendix A including T01â€“T34 is unchanged; current guidance Markdown file links resolve;
+Appendix A including T01Ã¢â‚¬â€œT34 is unchanged; current guidance Markdown file links resolve;
 no source, public header, legacy test, Makefile or canonical asset changes;
 Git whitespace check passes. Main's pushed SHA is `8806a06`.
 

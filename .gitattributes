@@ -3,5 +3,7 @@
 /AGENTS.md text eol=lf
 /README.md text eol=lf
 # Historical evidence must preserve original bytes.
-/docs/legacy-evidence/** -text
+/docs/legacy-evidence/** -text -whitespace
 /assets_raw/Dats/*.dat text eol=crlf
+
+/docs/legacy-evidence/README.md text eol=lf whitespace
