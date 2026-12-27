@@ -118,6 +118,12 @@ Contains match.
 cross-builds. Search executables remain reader-only and link no parser, DAT,
 CSV, job or GUI object.
 
+`make search-benchmark` builds `search_bench`. It reports `DateStamp` wall-time
+ticks on Amiga, complete operation checksums and Chip/Fast free/largest memory
+before load, after load/session setup and after cleanup. The A500+ run uses
+one operation per case because its cold Games open already exceeded half a
+minute; the 68040 uses 100-operation query batches for timer resolution.
+
 ## Requirements traceability
 
 | Requirement | Implementation | Verification | Status |
@@ -132,4 +138,8 @@ CSV, job or GUI object.
 | Zero budget and optional failure | exhaustive/uncached fallback | C allocation sweep, zero cache and optional-cache miss | Pass |
 | Reader-only CLI | `src/cli/catalogue_search.c` | link set and syntax/escape/limit process checks | Pass |
 | Original-68000 build | portable C/vbcc Make targets | release/profile/debug HUNK cross-build | Pass |
-| Native minimum machine | isolated Amiga test path | expanded 68040 only; 2 MB 7 MHz machine unavailable | Unverified |
+| Original-speed native performance | `search_bench` | 7 MHz A500+ Games plus all four smaller packs | Pass |
+| Native minimum machine | isolated Amiga test path | 10 MB A500+ available; 2 MB memory configuration unavailable | Unverified |
+
+The A500+ release benchmark is an original-speed 68000 performance result, not
+a 2 MB memory-qualification result.

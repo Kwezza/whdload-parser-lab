@@ -41,8 +41,55 @@ packs: 2,904, 797, 103, 107 and 11. This is expanded-68040 evidence, not
 acceptance on a 7 MHz 68000 with 2 MB. An earlier RAM directory was cleared
 by an observed target restart; the final binaries were recopied to a fresh
 directory and rerun. Native results are recorded under ignored
-`build/verification/search-native-results.json`; meaningful minimum-machine
+`build/verification/search-native-results.json`; meaningful 2 MB minimum-memory
 query timings remain unmeasured.
+
+The same release search engine was then measured on the registered `Amiga500+`
+at 68000/no FPU, approximately 7 MHz, AmigaOS 3.1 / Kickstart 40.63, with
+2,096,128 bytes Chip and 8,388,608 bytes Fast RAM. The catalogue and isolated
+test files used `Workbench:` because its RAM disk is only 64 KiB. `DateStamp`
+provided 50 Hz wall time; the one-operation Games run also recorded memory
+before/after and compared the complete operation checksum with host output.
+
+| Games operation | Amiga500+ 68000 | Expanded 68040 |
+|---|---:|---:|
+| Catalogue open | 24.30 s | 20 ms, one tick |
+| Uncached session preparation | 19.84 s | below 20 ms |
+| Cached session preparation | 19.56 s | below 20 ms |
+| Blank browse query | 2.82 s | 0.6 ms/op over 100 |
+| Single-character `L` | 120 ms | below 0.2 ms/op over 100 |
+| Five incremental uncached queries | 60 ms/query | below 0.04 ms/query |
+| Five incremental cached queries | 200 ms/query | 0.04 ms/query |
+| Fresh cached/uncached prefix | 40/60 ms | below 0.2 ms/op |
+| Exact | 20 ms | below 0.2 ms/op |
+| Contains uncached | 13.60 s | 2.6 ms/op |
+| Contains cached, primed | below 20 ms | below 0.2 ms/op |
+| No result / alias | 20 ms / below 20 ms | below 0.2 ms/op |
+| First / second page | 20 ms / 20 ms | below 0.2 ms/op |
+
+The optimized open replaced a measured quadratic extension-reference rescan
+with the existing linear record count proof, reducing A500+ Games open from
+1,381.46 seconds to a 23.72–24.30 second range. Contains uses one sequential
+alias merge instead of a binary display lookup per title, reducing that case
+from 21.10 seconds to 10.78–13.60 seconds across the two optimized runs. These
+changes preserved host and native checksums.
+
+Original-speed operation checksums matched host output for Games, Demos,
+Magazines, GamesBeta and DemosBeta. Smaller-pack one-operation samples were:
+Demos open 39.14 s / Contains 3.02 s, Magazines 1.00 s / 320 ms, GamesBeta
+960 ms / 360 ms and DemosBeta 340 ms / 40 ms. Demos was a separate cold sample;
+do not extrapolate the Games scaling ratio from it.
+
+On the 10 MB A500+, all project allocations appeared in Fast RAM: the final
+Games open reduced Fast free by 406,728 bytes, the two search sessions added
+16,424 bytes, and Chip RAM was unchanged. Closing both sessions restored the
+after-open snapshot; catalogue close did not consume memory and left slightly
+more Fast RAM available than the initial sample. This validates original
+CPU-speed behaviour but not 2 MB
+minimum-memory acceptance or Chip-RAM-only performance. Prefix, Exact, alias
+and page operations are within roughly 20–160 ms and likely usable for direct
+title browsing; initial open/setup, blank browse and Contains remain visibly
+slow and should not be presented as interactive.
 
 See [SEARCH.md](SEARCH.md) for the public contract, syntax, ownership,
 normalisation and requirements traceability. Profiles, ranking/selection,

@@ -462,13 +462,12 @@ static WHDF_CatalogueCode validate_structure(WHDF_Catalogue *catalogue,
         !bytes_zero(p + expected,
                     catalogue->length[WHDF_SECTION_DEFINITIONS] - expected))
         return WHDF_CAT_FORMAT;
-    for (i = 0; i < catalogue->info.variant_count; ++i) {
-        p = catalogue->section[WHDF_SECTION_VARIANTS] + i * 12;
-        if (whdf_be16(p + 10) != WHDF_CAT_MISSING16 &&
-            extension_record(catalogue, whdf_be16(p + 10), NULL, NULL) !=
-                WHDF_CAT_OK)
-            return WHDF_CAT_FORMAT;
-    }
+    /*
+     * The variant pass above requires extension references to be consecutive
+     * from zero. The complete extension pass below verifies every block and
+     * compares its count with that validated total. Re-scanning the extension
+     * stream once per variant was redundant and quadratic on 68000.
+     */
     {
         unsigned long extension_offset = 0, extension_count = 0, block_length;
         while (extension_offset <

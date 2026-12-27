@@ -554,11 +554,32 @@ static WHDF_CatalogueCode scan_exhaustive(WHDF_SearchSession *search,
 {
     unsigned long i, title_count =
         whdf_catalogue_title_count(search->catalogue);
+    unsigned long alias_index = 0, alias_count =
+        whdf_catalogue_alias_count(search->catalogue);
+    WHDF_AliasView alias;
+    WHDF_TitleView title;
+    int have_alias = 0, is_match;
     WHDF_CatalogueCode code;
     for (i = 0; i < title_count; ++i) {
         if ((i & 63UL) == 63UL && search_cancelled(search))
             return WHDF_CAT_CANCELLED;
-        if (group_matches(search, i)) {
+        code = whdf_catalogue_title(search->catalogue, i, &title);
+        if (code != WHDF_CAT_OK)
+            return code;
+        while (alias_index < alias_count &&
+               (!have_alias || alias.title_index < i)) {
+            code = whdf_catalogue_alias(search->catalogue, alias_index++,
+                                        &alias);
+            if (code != WHDF_CAT_OK)
+                return code;
+            have_alias = 1;
+        }
+        is_match = search->query_length == 0 ||
+                   text_matches(search, title.key,
+                                (size_t)title.key_length);
+        if (!is_match && have_alias && alias.title_index == i)
+            is_match = text_matches(search, alias.text, alias.length);
+        if (is_match) {
             code = emit_match(search, i, skip, rows, capacity, produced,
                               matched, store);
             if (!complete && code == WHDF_CAT_CANCELLED)

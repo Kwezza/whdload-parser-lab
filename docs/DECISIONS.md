@@ -314,3 +314,24 @@ historical 22,098 prefix model and the measured 22,243 set is evidence that
 these figures must be regenerated from the production image. Version 1 still
 supports at most one alternate spelling per title; multiple/personal aliases
 belong to a later format/data decision.
+
+## Remove measured quadratic open and alias-scan costs
+
+Original-speed Games timing found catalogue open at 1,381.46 seconds and
+Contains at 21.10 seconds with the first 68000 build. Inspection and paired
+reruns identified two concrete causes: ordinary open validated each variant's
+extension reference by rescanning the complete extension stream, and the
+exhaustive search did a binary alias-section lookup for every title.
+
+Remove the redundant extension rescan because the existing variant pass
+already requires consecutive extension indexes and the later linear extension
+pass verifies that the record count equals the final expected index. Merge
+aliases once in title order during exhaustive/Contains scans. Both routes
+preserve the same all-pack correctness oracle and avoid extra memory.
+
+Optimized A500+ runs reduced Games open to 23.72–24.30 seconds and Contains to
+10.78–13.60 seconds; primed cached Contains completed below the 20 ms timer
+resolution. Prefix-range queries, Exact, alias and page operations remained
+mostly in the 20–200 ms range. No further optimisation is justified from these
+measurements without profiling the remaining open and session-preparation
+costs.

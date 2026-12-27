@@ -61,8 +61,9 @@ CATALOGUE_TEST := $(BUILD)/catalogue_test$(EXT)
 CATALOGUE_READ := $(BUILD)/catalogue_read$(EXT)
 CATALOGUE_SEARCH := $(BUILD)/catalogue_search$(EXT)
 SEARCH_TEST := $(BUILD)/search_test$(EXT)
+SEARCH_BENCH := $(BUILD)/search_bench$(EXT)
 
-.PHONY: all test amiga-test benchmark verify regression source-check parser-test parser-audit catalogue-test search-test
+.PHONY: all test amiga-test benchmark verify regression source-check parser-test parser-audit catalogue-test search-test search-benchmark
 all: $(APP)
 
 $(BUILD)/%.o: %.c $(wildcard include/*.h) $(wildcard src/parser/internal.h) Makefile
@@ -99,6 +100,9 @@ $(CATALOGUE_SEARCH): $(SEARCH) $(BUILD)/src/cli/catalogue_search.o
 $(SEARCH_TEST): $(SEARCH) $(BUILD)/tests/search_test.o
 	$(CC) $(LDFLAGS) $^ -o $@
 
+$(SEARCH_BENCH): $(SEARCH) $(BUILD)/benchmarks/search_bench.o
+	$(CC) $(LDFLAGS) $^ -o $@
+
 $(BENCH): $(MEMORY) $(BUILD)/benchmarks/memory_bench.o
 	$(CC) $(LDFLAGS) $^ -o $@
 
@@ -115,12 +119,13 @@ parser-audit: $(PARSER_AUDIT)
 catalogue-test: $(CATALOGUE_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_READ)
 
 search-test: $(SEARCH_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_SEARCH)
+search-benchmark: $(SEARCH_BENCH) $(CATALOGUE_BUILD)
 
 ifeq ($(TARGET),host)
 parser-test: $(PARSER_TEST) $(PARSER_AUDIT) source-check
 	$(PYTHON) tools/parser_verify.py $(PARSER_TEST) $(PARSER_AUDIT) $(MODE)
 
-test: $(TEST) $(JOB_TEST) $(APP) $(PARSER_TEST) $(PARSER_AUDIT) $(CATALOGUE_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_READ) $(SEARCH_TEST) $(CATALOGUE_SEARCH) source-check
+test: $(TEST) $(JOB_TEST) $(APP) $(PARSER_TEST) $(PARSER_AUDIT) $(CATALOGUE_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_READ) $(SEARCH_TEST) $(CATALOGUE_SEARCH) $(SEARCH_BENCH) source-check
 	$(PYTHON) tools/verify.py run-tests $(TEST) $(MODE)
 	$(PYTHON) tools/verify.py run-jobs $(JOB_TEST) $(APP)
 	$(PYTHON) tools/parser_verify.py $(PARSER_TEST) $(PARSER_AUDIT) $(MODE)
@@ -137,7 +142,7 @@ parser-test: $(PARSER_TEST) $(PARSER_AUDIT) source-check
 	@echo Parser tests cross-compiled in $(BUILD); run on Amiga separately.
 
 test: amiga-test
-amiga-test: $(TEST) $(JOB_TEST) $(APP) $(PARSER_TEST) $(PARSER_AUDIT) $(CATALOGUE_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_READ) $(SEARCH_TEST) $(CATALOGUE_SEARCH) $(BENCH) $(DIRECT) source-check
+amiga-test: $(TEST) $(JOB_TEST) $(APP) $(PARSER_TEST) $(PARSER_AUDIT) $(CATALOGUE_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_READ) $(SEARCH_TEST) $(CATALOGUE_SEARCH) $(SEARCH_BENCH) $(BENCH) $(DIRECT) source-check
 	@echo Cross-compiled 68000 binaries in $(BUILD). Hardware execution is a separate check.
 benchmark: $(BENCH) $(DIRECT)
 	@echo Cross-compiled 68000 benchmarks in $(BUILD). Run on Amiga to measure.

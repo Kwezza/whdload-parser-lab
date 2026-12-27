@@ -27,6 +27,8 @@ make parser-test
 make parser-audit
 make catalogue-test
 make search-test
+make search-benchmark
+build\host\release\search_bench.exe build\Games.cat 1
 python tools\catalogue_verify.py release
 python tools\search_verify.py build/host/release/search_test.exe build/host/release/catalogue_search.exe build/host/release/catalogue_build.exe release
 build\host\release\parser_audit.exe assets/defs Games "assets/dats/Game(2026-04-17).dat" build/Games --quiet

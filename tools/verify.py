@@ -187,6 +187,7 @@ def verify():
                     f"build/host/{mode}/catalogue_read.exe",
                     f"build/host/{mode}/catalogue_search.exe",
                     f"build/host/{mode}/search_test.exe",
+                    f"build/host/{mode}/search_bench.exe",
                     f"build/host/{mode}/memory_bench.exe",
                     f"build/host/{mode}/memory_direct.exe", "source-check"])
         (logs / f"host-{mode}.log").write_text(text, encoding="utf-8")
@@ -205,6 +206,12 @@ def verify():
             Path(f"build/host/{mode}/search_test.exe"),
             Path(f"build/host/{mode}/catalogue_search.exe"),
             Path(f"build/host/{mode}/catalogue_build.exe"), mode)
+        benchmark_output = run([
+            Path(f"build/host/{mode}/search_bench.exe").resolve(),
+            Path(f"build/search-runtime/{mode}/Games.cat").resolve(), "1"])
+        if "search benchmark: ok checksum=" not in benchmark_output:
+            raise RuntimeError(f"search benchmark failed: {benchmark_output}")
+        evidence["search_tests"][mode]["benchmark_smoke"] = benchmark_output
         smoke = run([Path(f"build/host/{mode}/catalogue.exe").resolve()])
         if "job foundation ready" not in smoke:
             raise RuntimeError(f"bootstrap smoke test failed: {smoke}")
@@ -215,7 +222,7 @@ def verify():
         (logs / f"amiga-{mode}.log").write_text(text, encoding="utf-8")
         for name in ("catalogue", "memory_test", "job_test", "parser_test", "parser_audit",
                      "catalogue_test", "catalogue_build", "catalogue_read",
-                     "catalogue_search", "search_test",
+                     "catalogue_search", "search_test", "search_bench",
                      "memory_bench", "memory_direct"):
             path = Path(f"build/amiga/{mode}/{name}")
             # HUNK_HEADER, big-endian; verifies output is not a host executable.
