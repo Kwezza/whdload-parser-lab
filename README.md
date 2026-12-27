@@ -2,8 +2,12 @@
 
 A portable C engine for a classic Amiga to build, search and use a WHDLoad
 catalogue offline. The baseline is an original 68000 at approximately 7 MHz
-with 2 MB installed RAM. The future reader will load and validate a catalogue,
-close its file and answer title queries entirely from RAM.
+with 2 MB installed RAM. The reader loads and validates a catalogue,
+closes its file and answers title queries entirely from RAM.
+
+Use WinUAE for routine development. The [physical A500+ benchmark](docs/BENCHMARKS.md)
+records **21.42 s from open to search-ready** on a 7 MHz 68000 with 8 MiB Fast
+RAM. Qualification with only 2 MB installed remains open.
 
 **Implemented:** Windows/68000 builds, the unified heap manager, structured logging
 and cooperative jobs; editable CSV definitions, filename classification, a

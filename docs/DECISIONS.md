@@ -335,3 +335,27 @@ resolution. Prefix-range queries, Exact, alias and page operations remained
 mostly in the 20–200 ms range. No further optimisation is justified from these
 measurements without profiling the remaining open and session-preparation
 costs.
+
+## Use WinUAE6804 for routine development and regression testing
+
+The registered `WinUAE6804` emulated 68000 target is useful for repeated
+development, regression and background-job work because PC:, 32,768-byte
+stacks and all five pack workloads were reliable. Its three unchanged Games
+runs nevertheless completed substantial CPU-dominated operations consistently
+about 1.5–2.27 times faster than the earlier connected A500+ run. Catalogue open
+also differed, but storage access through PC: is intentionally not used alone
+to infer processor calibration.
+
+Use WinUAE for fast iteration and comparisons within the same configuration.
+Keep emulator results separate from hardware timings. The observed 1 MiB
+Chip plus 8 MiB Fast configuration does not qualify the 2 MiB-only target.
+
+## Use a standalone A500+ boot for real hardware timings
+
+The [Games baseline](BENCHMARKS.md) represents the slowest CPU class we
+target when storage is not the limiting factor. Boot from Gotek, stage the
+files in RAM: and measure locally without Amigent or a network stack.
+This produced 21.42 s to readiness across all three passes. The earlier
+connected run took 44.14 s with different storage and session settings.
+Several conditions changed together, so the comparison cannot isolate the
+cost of Roadshow, Amigent or the hard disk. Measure storage separately.

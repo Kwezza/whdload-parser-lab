@@ -23,8 +23,9 @@ behaviour, preserve the reason in a nearby comment. Correct stale comments.
 Review readability and ownership alongside correctness.
 
 Run focused host tests during development and cross-compile regularly.
-Add regression cases for defects. Use Amigent for hardware checks when
-available. Distinguish host, emulator and hardware results. Report skipped
+Add regression cases for defects. Use WinUAE for routine Amiga development and regression checks.
+For real hardware timing, follow docs/BENCHMARKS.md. Boot the standalone
+Gotek disk and run from RAM: with networking and Amigent inactive. Distinguish host, emulator and hardware results. Report skipped
 checks and continue independent work when hardware is unavailable.
 
 Keep generated files out of Git. Update STATUS.md after meaningful work

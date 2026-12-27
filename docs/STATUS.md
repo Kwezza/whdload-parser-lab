@@ -44,10 +44,23 @@ directory and rerun. Native results are recorded under ignored
 `build/verification/search-native-results.json`; meaningful 2 MB minimum-memory
 query timings remain unmeasured.
 
-The same release search engine was then measured on the registered `Amiga500+`
+### Physical performance baseline for Games
+
+Use WinUAE for day-to-day tests. When real hardware evidence is needed,
+follow the [standalone Gotek procedure and three-pass results](BENCHMARKS.md).
+The physical 7 MHz A500+ took **21.42 s** to become search-ready from RAM:
+(11.58 s to open and validate plus 9.84 s to prepare). The independent raw
+read took 0.36 s. Contains took 5.38 s. This expanded machine establishes
+our reference for CPU performance when storage is not limiting. The 2 MB
+memory target still needs separate testing.
+
+### Historical connected and emulator measurements
+
+The following figures predate the standalone reference. Keep them separate
+when comparing changes. The same release search engine was then measured on the registered `Amiga500+`
 at 68000/no FPU, approximately 7 MHz, AmigaOS 3.1 / Kickstart 40.63, with
 2,096,128 bytes Chip and 8,388,608 bytes Fast RAM. The catalogue and isolated
-test files used `Workbench:` because its RAM disk is only 64 KiB. `DateStamp`
+test files used `Workbench:` for that run. `DateStamp`
 provided 50 Hz wall time; the one-operation Games run also recorded memory
 before/after and compared the complete operation checksum with host output.
 
@@ -90,6 +103,30 @@ minimum-memory acceptance or Chip-RAM-only performance. Prefix, Exact, alias
 and page operations are within roughly 20–160 ms and likely usable for direct
 title browsing; initial open/setup, blank browse and Contains remain visibly
 slow and should not be presented as interactive.
+
+The same unchanged release implementation was then validated on the registered
+`WinUAE6804` target at `127.0.0.4:6804`. It reported a 68000 without FPU,
+AmigaOS 3.1 / Kickstart 40.63, approximately 1 MiB Chip and 8 MiB Fast RAM.
+PC: was verified as `C:\Amiga\`, and the 32,768-byte-stack all-pack benchmarks
+returned the same checksums as host and physical evidence. Three Games runs had
+median internal open/setup/blank/Contains timings of
+14.20/12.04/12.46/1.62/6.52 seconds. Substantial measured CPU operations were
+consistently about 1.5–2.27 times faster than the earlier connected A500+ run; 50 Hz values
+of 0 ticks are only below-resolution observations. Windows report durations
+were 55.75, 58.48 and 57.03 seconds (median 57.03 seconds).
+
+The emulated Games open reduced Fast free by 433,040 bytes, sessions added
+16,424 bytes, Chip use was unchanged and the first run recovered exactly after
+close. Communication, PC: access and background jobs were reliable, apart from
+one long-request MCP timeout whose job completed successfully. WinUAE GDB
+timing configuration was unavailable, no emulator setting was changed and no
+reset was performed. This target is suitable for functional development but is
+not an uncalibrated original-speed timing authority, and the 1 MiB Chip/8 MiB
+Fast configuration does not qualify a 2 MiB-only machine. Raw reports and the
+repeatable procedure are retained under ignored `build/winuae6804/`; physical
+evidence remains separate. The bounded reader CLI passed all five packs and
+representative Games modes, while the 22,243-prefix exhaustive native run was
+deferred to avoid an original-speed multi-hour session.
 
 See [SEARCH.md](SEARCH.md) for the public contract, syntax, ownership,
 normalisation and requirements traceability. Profiles, ranking/selection,

@@ -120,9 +120,11 @@ CSV, job or GUI object.
 
 `make search-benchmark` builds `search_bench`. It reports `DateStamp` wall-time
 ticks on Amiga, complete operation checksums and Chip/Fast free/largest memory
-before load, after load/session setup and after cleanup. The A500+ run uses
-one operation per case because its cold Games open already exceeded half a
-minute; the 68040 uses 100-operation query batches for timer resolution.
+before load, after load/session setup and after cleanup. The earlier A500+ run used one operation per case and the
+68040 used 100-operation query batches. For routine development use WinUAE.
+For physical timing use the [standalone Games benchmark](BENCHMARKS.md).
+Its three passes each open one search session. The general-purpose
+`search_bench` opens two and measures a different workload.
 
 ## Requirements traceability
 
