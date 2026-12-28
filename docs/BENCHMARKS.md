@@ -188,3 +188,12 @@ Reference SHA-256 values for the standalone disk payload:
 
 The ADF and standalone driver are local test assets. The repository's
 `make search-benchmark` builds the separate general-purpose search_bench.
+
+## Automated connected WinUAE comparisons
+
+Use [BENCHMARK_OPTIMISATION.md](BENCHMARK_OPTIMISATION.md) for isolated
+baseline/candidate builds, native EClock runs and stored-result comparison.
+The controller explicitly targets `WinUAE6804`, does not reset the emulator,
+preserves incomplete runs and keeps release timing separate from memory-profile
+builds. Connected accelerated WinUAE results remain distinct from standalone
+Lab measurements, physical hardware references and host smoke timings.
