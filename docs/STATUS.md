@@ -39,6 +39,9 @@ savings ranged from 1,248 to 1,333 ms. One separate profile pass per variant
 measured 438,676/438,692 bytes peak, an unchanged 129,656-byte largest request,
 120 bytes bookkeeping, 15 allocations and zero live blocks. The release 68000
 candidate executable is 33,560 bytes, 64 bytes smaller than baseline.
+Review hardening now releases any partial alias list on late alias-decoder
+errors, refuses comparison output when functional checksums differ, and proves
+unique campaign ownership immediately before recursive native cleanup.
 
 See [BENCHMARK_OPTIMISATION.md](BENCHMARK_OPTIMISATION.md) for the raw campaign,
 repeat command, limitations and projected physical-hardware effect. This

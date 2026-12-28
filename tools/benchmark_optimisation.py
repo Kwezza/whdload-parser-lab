@@ -16,6 +16,7 @@ import sys
 import tarfile
 import time
 from typing import Any
+import uuid
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -309,6 +310,23 @@ def retrieve_report(
     return text
 
 
+def retrieve_marker(
+    server: Any, native_path: str, local_path: Path, expected: str
+) -> None:
+    server.amiga_get(
+        machine=MACHINE,
+        amiga_path=native_path,
+        local_path=str(local_path),
+        speed="full",
+    )
+    actual = local_path.read_text(encoding="ascii").strip()
+    if actual != expected:
+        raise RuntimeError(
+            f"campaign ownership marker mismatch: {native_path}: "
+            f"expected {expected!r}, found {actual!r}"
+        )
+
+
 def command_run(args: argparse.Namespace) -> int:
     if args.measured < 1:
         raise RuntimeError("measured repetitions must be positive")
@@ -333,6 +351,9 @@ def command_run(args: argparse.Namespace) -> int:
     output_dir.mkdir(parents=True, exist_ok=True)
     relative = campaign.relative_to(ROOT).as_posix()
     amiga_root = f"SYS:WHDBench/{args.campaign}"
+    native_marker = f"{amiga_root}/OWNER"
+    local_marker = campaign / "manifests" / "owner.txt"
+    marker = f"WHDFBENCH {args.campaign} {uuid.uuid4().hex}"
     pc_root = f"PC:{Path('Programming').as_posix()}/whdload-catalogue/{relative}"
     server.amiga_turn(
         machine=MACHINE,
@@ -346,6 +367,9 @@ def command_run(args: argparse.Namespace) -> int:
     records: list[dict[str, Any]] = []
     run_error = None
     try:
+        server.amiga_wait_file(
+            machine=MACHINE, path=amiga_root, gone=True, timeout=30
+        )
         setup = (
             f"MakeDir SYS:WHDBench\n"
             f"MakeDir {amiga_root}\n"
@@ -356,10 +380,18 @@ def command_run(args: argparse.Namespace) -> int:
             f"Copy {pc_root}/executables/candidate-amiga "
             f"{amiga_root}/Cand CLONE\n"
             f"Protect {amiga_root}/Base +e\n"
-            f"Protect {amiga_root}/Cand +e"
+            f"Protect {amiga_root}/Cand +e\n"
+            f'Echo "{marker}" >{native_marker}'
         )
         records.append({"type": "setup", "result": amiga_job(
             server, MACHINE, setup, wait=120)})
+        retrieve_marker(server, native_marker, local_marker, marker)
+        records.append({
+            "type": "ownership",
+            "path": native_marker,
+            "marker": marker,
+            "verified": True,
+        })
         for label in ("baseline", "candidate"):
             warm = output_dir / f"warmup-{label}.txt"
             program = "Base" if label == "baseline" else "Cand"
@@ -404,6 +436,7 @@ def command_run(args: argparse.Namespace) -> int:
             })
             if counts == {name: args.measured for name in EXPERIMENTS}:
                 break
+        retrieve_marker(server, native_marker, local_marker, marker)
         cleanup = amiga_job(
             server,
             MACHINE,
@@ -476,7 +509,15 @@ def parse_report(path: Path) -> dict[str, Any]:
             memory["snapshots"].append(
                 dict(item.split("=", 1) for item in line.split()[1:])
             )
-    if not timings or not all(name in timings for name in TIMINGS):
+        elif line.startswith("benchmark_result="):
+            values = dict(item.split("=", 1) for item in line.split())
+            if "checksum" in values:
+                metadata["checksum"] = values["checksum"]
+    if (
+        not timings
+        or "checksum" not in metadata
+        or not all(name in timings for name in TIMINGS)
+    ):
         raise RuntimeError(f"incomplete benchmark report: {path}")
     return {
         "metadata": metadata,
@@ -512,7 +553,24 @@ def command_compare(args: argparse.Namespace) -> int:
                 f"{experiment}: expected {args.minimum} reports, "
                 f"found {len(reports[experiment])}"
             )
+    checksums = {
+        experiment: {
+            item["metadata"]["checksum"] for item in reports[experiment]
+        }
+        for experiment in EXPERIMENTS
+    }
+    if any(len(values) != 1 for values in checksums.values()):
+        raise RuntimeError(f"inconsistent report checksums: {checksums}")
+    if checksums["baseline"] != checksums["candidate"]:
+        raise RuntimeError(
+            "baseline/candidate functional checksums differ: "
+            f"{checksums}"
+        )
     comparison = {"timings": {}, "reports": reports}
+    comparison["checksums"] = {
+        experiment: next(iter(checksums[experiment]))
+        for experiment in EXPERIMENTS
+    }
     for name in TIMINGS:
         sides = {}
         for experiment in EXPERIMENTS:

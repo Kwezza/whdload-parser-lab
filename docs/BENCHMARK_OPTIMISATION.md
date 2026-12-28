@@ -71,10 +71,15 @@ python tools\benchmark_optimisation.py compare alias-20261228
 
 Comparison JSON and Markdown are written to the campaign's `comparisons`
 directory. Failed or incomplete reports are retained and never counted as valid.
+Baseline and candidate result checksums must be internally consistent and equal
+before comparison output is written.
 The native workspace is campaign-specific beneath `SYS:WHDBench/`; inspect and
 preserve it if verification or cleanup cannot be proved. After every required
 report has a checked marker and has been retrieved, the controller deletes only
-that exact campaign child and waits for AmigaDOS to confirm it is gone.
+that exact campaign child and waits for AmigaDOS to confirm it is gone. Before
+deletion it also requires a freshly generated ownership marker which must match
+the campaign name and unique token recorded for this run. A pre-existing or
+unverified directory is never deleted.
 
 ## Measurement boundaries
 

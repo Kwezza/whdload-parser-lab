@@ -175,7 +175,7 @@ static WHDF_CatalogueCode prepare_alias_exceptions(WHDF_SearchSession *search)
     for (i = 0; i < alias_count; ++i) {
         code = whdf_catalogue_alias(search->catalogue, i, &alias);
         if (code != WHDF_CAT_OK)
-            return code;
+            goto fail;
         code = whdf_catalogue_title(search->catalogue, alias.title_index, &title);
         if (code != WHDF_CAT_OK)
             goto fail;
