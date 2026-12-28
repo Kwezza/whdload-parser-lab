@@ -5,6 +5,37 @@ Milestone 6 title search/browsing are implemented on the memory/logging/job
 foundation. Profiles, ranking and selection have not started.
 The active development branch is `rewrite/whdfetch`.
 
+## Single-pass alias preparation experiment — 28 December 2026
+
+The optional alias-exception setup now examines each display record once. The
+first genuine alias lazily allocates up to eight indexes, subsequent exceptions
+use geometric growth bounded by the available alias count, and any optional
+allocation failure discards partial data and preserves exhaustive resident
+search. Malformed data and cancellation remain errors. Raw-prefix preparation,
+normalisation, the catalogue format and resident query loops are unchanged.
+
+Release, profile and debug host suites pass all five packs and the independent
+22,243-prefix Games oracle. New synthetic suites cover zero, one, eight, nine,
+24 and 70 genuine aliases, including exact capacity, repeated growth, every
+record qualifying, cancellation, initial/growth allocation failure, persistent
+exhaustion, repeat open/close and exhaustive-result comparison. Profile-mode Games is at 443,796 requested project bytes peak and 129,656 bytes
+largest request, with 320 bookkeeping bytes and zero live blocks. One session
+retains 32 bytes for Games' alias list versus 16 bytes in the exact-count
+baseline. The candidate
+search executable is link-compatible with the original 68000 and cross-builds
+in release, profile and debug modes.
+
+The isolated baseline/candidate controller builds EClock drivers from baseline
+`731b232` and the current worktree with identical vbcc settings. The release
+68000 candidate executable measured 33,724 bytes, 64 bytes smaller than the
+33,788-byte baseline driver. See [BENCHMARK_OPTIMISATION.md](BENCHMARK_OPTIMISATION.md).
+
+WinUAE6804 was unavailable at the native preflight on 28 December, so no new
+connected A/B timings are claimed. Native execution, the noise floor and
+physical A500+/A600 projections remain pending an available uninterrupted
+target. Host timings are coarse smoke checks only. No reset, emulator settings
+change or physical-machine run was attempted.
+
 ## Resident search/browsing milestone — 26 December 2026
 
 `include/search.h` and `src/catalogue/search.c` add resident Starts-with,

@@ -263,7 +263,42 @@ def synthetic_checks(cli, build, output):
     check_cli(cli, catalogue, "starts", "3D", rows, displays, 1)
 
 
-def main(test, cli, build, mode):
+def alias_boundary_checks(test, build, output):
+    boundaries = (0, 1, 8, 9, 24, 70)
+    evidence = {}
+    for count in boundaries:
+        definitions = output / f"alias-{count}-definitions"
+        if definitions.exists():
+            shutil.rmtree(definitions)
+        shutil.copytree(ROOT / "assets/defs", definitions)
+        overrides = definitions / "name_overrides.csv"
+        with overrides.open("a", encoding="utf-8", newline="") as stream:
+            for index in range(count):
+                stream.write(f"Raw{index:03d},Alias {index:03d}\n")
+        dat = output / f"alias-{count}.dat"
+        records = "\n".join(
+            f'    <rom name="Raw{index:03d}.lha" size="{index + 1}" '
+            f'crc="{index + 1:08x}"/>' for index in range(max(count, 1))
+        )
+        dat.write_text(
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<datafile>\n  <header>\n'
+            '    <name>Commodore Amiga - WHDLoad - Games</name>\n'
+            '    <description>Commodore Amiga - WHDLoad - Games</description>\n'
+            '    <version>alias-boundary</version>\n'
+            '    <date>2026-12-28</date>\n  </header>\n'
+            '  <machine name="AliasBoundaries"><description>AliasBoundaries</description>\n'
+            f'{records}\n  </machine>\n</datafile>\n',
+            encoding="utf-8",
+        )
+        catalogue = output / f"alias-{count}.cat"
+        run([build.resolve(), definitions, "Games", dat, catalogue])
+        result = run([test.resolve(), catalogue, str(count)])
+        evidence[str(count)] = result.stdout.strip()
+    return evidence
+
+
+def main(test, cli, build, alias_test, mode):
     output = ROOT / "build/search-runtime" / mode
     output.mkdir(parents=True, exist_ok=True)
     evidence = {"mode": mode, "packs": {}}
@@ -299,21 +334,24 @@ def main(test, cli, build, mode):
             test_result = run([test.resolve(), disposable])
             evidence["search_c_test"] = test_result.stdout.strip()
     synthetic_checks(cli, build, output)
+    alias_evidence = alias_boundary_checks(alias_test, build, output)
     for arguments in (["=Lotus*"], ["\\"], ["---"]):
         run([cli.resolve(), output / "Games.cat", *arguments], expected=20)
     print("PASS search " + mode + ": ordered all-pack, aliases, pages and CLI")
     evidence["binary_bytes"] = {
         "search_test": test.stat().st_size,
+        "alias_preparation_test": alias_test.stat().st_size,
         "catalogue_search": cli.stat().st_size,
         "catalogue_build": build.stat().st_size,
     }
+    evidence["alias_boundaries"] = alias_evidence
     return evidence
 
 
 if __name__ == "__main__":
     try:
-        result = main(*[Path(value) for value in sys.argv[1:4]],
-                      sys.argv[4])
+        result = main(*[Path(value) for value in sys.argv[1:5]],
+                      sys.argv[5])
         print(json.dumps(result, indent=2))
     except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
         print(error, file=sys.stderr)

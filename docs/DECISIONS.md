@@ -350,6 +350,29 @@ Use WinUAE for fast iteration and comparisons within the same configuration.
 Keep emulator results separate from hardware timings. The observed 1 MiB
 Chip plus 8 MiB Fast configuration does not qualify the 2 MiB-only target.
 
+## Collect aliases while discovering them
+
+Alias search acceleration is optional, but the old exact-count allocation
+required every display record to be decoded twice. Count and retain genuine
+aliases in one pass instead. Allocate lazily for at most the first eight
+indexes, double only when full, and cap capacity at the catalogue's alias
+count. This adds no catalogue data and remains bounded by resident metadata.
+The Games fixture retains one 32-byte allocation for its four exceptions,
+16 bytes more than the exact-count baseline; larger synthetic sets exercise
+one and multiple growth operations.
+
+If growth cannot be allocated, release the partial block, disable acceleration
+and continue with the existing exhaustive scan. A catalogue decode error or
+cancellation is still returned as an error. Do not shrink or copy a final exact
+array because the remaining Games capacity is already small and the retained
+queries do not scan unused capacity. Keep prefix exception preparation separate
+so this experiment isolates the alias effect.
+
+The benchmark controller instruments disposable source snapshots, not release
+objects. It builds baseline `731b232` and the candidate with identical flags and
+uses native EClock phase boundaries. Native timing is not inferred from host
+speed or historical physical measurements.
+
 ## Use a standalone A500+ boot for real hardware timings
 
 The [Games baseline](BENCHMARKS.md) represents the slowest CPU class we

@@ -205,7 +205,8 @@ def verify():
         evidence["search_tests"][mode] = run_search(
             Path(f"build/host/{mode}/search_test.exe"),
             Path(f"build/host/{mode}/catalogue_search.exe"),
-            Path(f"build/host/{mode}/catalogue_build.exe"), mode)
+            Path(f"build/host/{mode}/catalogue_build.exe"),
+            Path(f"build/host/{mode}/alias_preparation_test.exe"), mode)
         benchmark_output = run([
             Path(f"build/host/{mode}/search_bench.exe").resolve(),
             Path(f"build/search-runtime/{mode}/Games.cat").resolve(), "1"])

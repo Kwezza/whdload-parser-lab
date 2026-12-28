@@ -167,7 +167,7 @@ static int normalised_equal(const unsigned char *left, size_t left_length,
 
 static WHDF_CatalogueCode prepare_alias_exceptions(WHDF_SearchSession *search)
 {
-    unsigned long i, count = 0, alias_count =
+    unsigned long i, count = 0, capacity = 0, alias_count =
         whdf_catalogue_alias_count(search->catalogue);
     WHDF_AliasView alias;
     WHDF_TitleView title;
@@ -178,34 +178,45 @@ static WHDF_CatalogueCode prepare_alias_exceptions(WHDF_SearchSession *search)
             return code;
         code = whdf_catalogue_title(search->catalogue, alias.title_index, &title);
         if (code != WHDF_CAT_OK)
-            return code;
-        if (!normalised_equal(title.key, (size_t)title.key_length,
-                              alias.text, alias.length))
-            ++count;
-        if ((i & 63UL) == 63UL && search_cancelled(search))
-            return WHDF_CAT_CANCELLED;
-    }
-    if (count == 0)
-        return WHDF_CAT_OK;
-    if (count > 0xffffffffUL / sizeof(*search->alias_exceptions))
-        return WHDF_CAT_FORMAT;
-    search->alias_exceptions =
-        (unsigned long *)whdf_malloc(
-            (size_t)count * sizeof(*search->alias_exceptions));
-    if (!search->alias_exceptions) {
-        search->accelerated = 0;
-        return WHDF_CAT_OK;
-    }
-    for (i = count = 0; i < alias_count; ++i) {
-        code = whdf_catalogue_alias(search->catalogue, i, &alias);
-        if (code != WHDF_CAT_OK)
-            goto fail;
-        code = whdf_catalogue_title(search->catalogue, alias.title_index, &title);
-        if (code != WHDF_CAT_OK)
             goto fail;
         if (!normalised_equal(title.key, (size_t)title.key_length,
-                              alias.text, alias.length))
+                              alias.text, alias.length)) {
+            if (count == capacity) {
+                unsigned long next_capacity;
+                unsigned long *next;
+                if (capacity == 0)
+                    next_capacity = alias_count < 8UL ? alias_count : 8UL;
+                else if (capacity > alias_count - capacity)
+                    next_capacity = alias_count;
+                else
+                    next_capacity = capacity * 2UL;
+                if (next_capacity <= capacity ||
+                    next_capacity >
+                        0xffffffffUL /
+                        sizeof(*search->alias_exceptions)) {
+                    code = WHDF_CAT_FORMAT;
+                    goto fail;
+                }
+                /*
+                 * The acceleration is optional. On growth failure discard
+                 * partial state and retain the exhaustive resident scan.
+                 */
+                next = (unsigned long *)whdf_realloc(
+                    search->alias_exceptions,
+                    (size_t)next_capacity *
+                    sizeof(*search->alias_exceptions));
+                if (!next) {
+                    whdf_free(search->alias_exceptions);
+                    search->alias_exceptions = NULL;
+                    search->alias_exception_count = 0;
+                    search->accelerated = 0;
+                    return WHDF_CAT_OK;
+                }
+                search->alias_exceptions = next;
+                capacity = next_capacity;
+            }
             search->alias_exceptions[count++] = i;
+        }
         if ((i & 63UL) == 63UL && search_cancelled(search)) {
             code = WHDF_CAT_CANCELLED;
             goto fail;
