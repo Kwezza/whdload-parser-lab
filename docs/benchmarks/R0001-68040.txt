@@ -1,0 +1,216 @@
+[WHDFetch]
+Lab=2.1
+Engine=f410144
+Run=1
+CPU=68040
+AttnFlags=804f
+FPU_flags=40
+Exec=47.10
+DOS=47.30
+VBlank_Hz=50
+EClock_Hz=709379
+DateStamp=54,1121,1181
+Games_bytes=389260
+CRC32=f321a941
+Archives=3973
+Titles=2904
+Units=EClock_ticks
+Chip_total=2080768
+Fast_total=67108864
+Start_chip=2013200
+Start_fast=65513832
+Start_largest_chip=2013144
+Start_largest_fast=55162072
+Volume_0=RAM Disk
+Volume_1=Games
+Volume_2=Work
+Volume_3=Workbench
+Device_4=RAM
+Device_5=CON
+Device_6=RAW
+Volume_7=AmiTest
+Device_8=PIPE
+Device_9=SER
+Device_10=PAR
+Device_11=PRT
+Device_12=DF1
+Device_13=DF0
+Device_14=CC0
+Device_15=DH0
+Device_16=DH1
+Device_17=DH2
+
+[RAM_pass_1]
+header=4077
+segment_alloc_sort=392
+section_seek_read=66412
+offset_alloc=267
+count_display_alloc=10101
+prefix=2684
+titles_and_owners=124752
+display=34773
+variants_archives=107807
+dictionary=557
+definitions=21872
+extensions=218924
+close=923
+session=153
+prefix_exceptions=64020
+alias_count=209061
+alias_fill=210226
+cache_alloc=209
+setup_finish=51
+Raw read=32570
+Open+validate=593488
+Prepare=483775
+READY=1077263
+Blank=79876
+Starts Lotus=1043
+Contains Lotus=252125
+Exact Lotus=993
+
+[RAM_pass_2]
+header=4456
+segment_alloc_sort=379
+section_seek_read=65681
+offset_alloc=283
+count_display_alloc=10122
+prefix=2691
+titles_and_owners=123495
+display=34620
+variants_archives=107756
+dictionary=551
+definitions=22277
+extensions=219985
+close=954
+session=147
+prefix_exceptions=62832
+alias_count=208103
+alias_fill=210755
+cache_alloc=198
+setup_finish=44
+Raw read=32759
+Open+validate=593190
+Prepare=482141
+READY=1075331
+Blank=79869
+Starts Lotus=1045
+Contains Lotus=252228
+Exact Lotus=991
+
+[RAM_pass_3]
+header=3993
+segment_alloc_sort=381
+section_seek_read=66115
+offset_alloc=282
+count_display_alloc=9694
+prefix=3080
+titles_and_owners=123043
+display=34891
+variants_archives=107418
+dictionary=554
+definitions=22459
+extensions=218423
+close=949
+session=151
+prefix_exceptions=62811
+alias_count=208265
+alias_fill=212209
+cache_alloc=198
+setup_finish=44
+Raw read=33244
+Open+validate=591232
+Prepare=483730
+READY=1074962
+Blank=79839
+Starts Lotus=1035
+Contains Lotus=252406
+Exact Lotus=995
+
+[More_search]
+zero_cache_setup=481539
+starts_ticks=178026 count=170 hits=3
+exact_ticks=177772 count=173 hits=1
+Worms_ticks=250287 count=1 hits=3
+Mario_ticks=250806 count=1 hits=1
+The_ticks=238927 count=1 hits=170
+miss_ticks=248428 count=1 hits=0
+incremental_uncached=9426 queries=5
+reuse_4_alias_ids_setup=331
+repeat_ticks=160094 count=1024 hits=3
+incremental_cached=19210 queries=5
+
+[CRC32]
+crc_bitwise=960985 result=f321a941
+crc_table4=417665 result=f321a941
+crc_table8=285408 result=f321a941
+flip_restore=PASS
+
+[RAM]
+File=RAM:WHDLab.cat
+read_389260=34044
+index_last=60858,2903,51200
+resident_crc=285246
+index_prototype=29123
+read_crc_index_est=348413
+read_4096=59590
+read_16384=40633
+read_32768=37408
+read_65536=34713
+read_0=32667
+stream_crc=330621
+two_reads_crc=366493
+full_open=591833
+
+[Floppy]
+File=AmiTest:Bench/Games.cat
+read_389260=12716308
+index_last=60858,2903,51200
+resident_crc=284403
+index_prototype=30112
+read_crc_index_est=13030823
+read_4096=12883781
+read_0=12955763
+stream_crc=13060199
+two_reads_crc=25667940
+full_open=15350264
+
+[Workbench]
+File=Workbench:WHDLab0001.tmp
+read_389260=184307
+index_last=60858,2903,51200
+resident_crc=285173
+index_prototype=29908
+read_crc_index_est=499388
+read_4096=331613
+read_16384=226018
+read_32768=203524
+read_65536=193494
+read_0=183894
+stream_crc=517807
+two_reads_crc=703206
+full_open=952653
+
+[End]
+End_chip=2013200
+End_fast=65513832
+End_largest_chip=2013144
+End_largest_fast=55162072
+
+WHDFetch Lab 2.1   CPU 68040   Run 0001   milliseconds
+RAM benchmark           1       2       3  Median
+Raw read               46      46      47      46
+Open+validate         837     836     833     836
+Prepare               682     680     682     682
+READY                1519    1516    1515    1516
+Blank                 113     113     113     113
+Starts Lotus            1       1       1       1
+Contains Lotus        355     356     356     356
+Exact Lotus             1       1       1       1
+CRC32  bitwise 1355   4-bit 589   8-bit 402
+Medium           Read    +CRC +Index*  Stream  2-pass    Open
+RAM                48     450     491     466     517     834
+Floppy          17926   18327   18369   18411   36184   21639
+Workbench         260     662     704     730     991    1343
+* Read+CRC+index estimate only. 0 = below 0.5 ms.
+PASS - all completed checks matched

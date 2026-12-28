@@ -3,7 +3,7 @@
 Parser/definitions, the first versioned catalogue/resident reader and
 Milestone 6 title search/browsing are implemented on the memory/logging/job
 foundation. Profiles, ranking and selection have not started.
-Changes are committed locally on `rewrite/whdfetch`; no push or merge is authorised.
+The active development branch is `rewrite/whdfetch`.
 
 ## Resident search/browsing milestone — 26 December 2026
 
@@ -53,6 +53,14 @@ The physical 7 MHz A500+ took **21.42 s** to become search-ready from RAM:
 read took 0.36 s. Contains took 5.38 s. This expanded machine establishes
 our reference for CPU performance when storage is not limiting. The 2 MB
 memory target still needs separate testing.
+
+The [Lab 2.0 A500+ report](A500_PERFORMANCE.md) measured 21.517 s READY.
+Alias counting and population took 8.642 s combined. The CRC plus partial
+index trial did not establish a safe replacement for structural validation.
+
+The [physical A600 Lab 2.1 comparison](BENCHMARKS.md#physical-a600-68040-vs-a500-68000)
+measured 1.516 s READY at 35 MHz. Exception preparation and extension
+validation lead the optimisation priorities on both CPUs.
 
 ### Historical connected and emulator measurements
 

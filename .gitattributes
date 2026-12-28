@@ -1,5 +1,7 @@
 # Stable Markdown and metadata across Windows worktrees.
 *.md text eol=lf
+# Preserve the original bytes of physical benchmark reports.
+/docs/benchmarks/*.txt -text
 *.json text eol=lf
 .gitattributes text eol=lf
 .gitignore text eol=lf
