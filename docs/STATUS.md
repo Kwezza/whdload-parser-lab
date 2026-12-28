@@ -18,23 +18,32 @@ Release, profile and debug host suites pass all five packs and the independent
 22,243-prefix Games oracle. New synthetic suites cover zero, one, eight, nine,
 24 and 70 genuine aliases, including exact capacity, repeated growth, every
 record qualifying, cancellation, initial/growth allocation failure, persistent
-exhaustion, repeat open/close and exhaustive-result comparison. Profile-mode Games is at 443,796 requested project bytes peak and 129,656 bytes
-largest request, with 320 bookkeeping bytes and zero live blocks. One session
-retains 32 bytes for Games' alias list versus 16 bytes in the exact-count
-baseline. The candidate
-search executable is link-compatible with the original 68000 and cross-builds
-in release, profile and debug modes.
+exhaustion, repeat open/close and exhaustive-result comparison. Profile-mode
+Games is at 443,796 requested project bytes peak and 129,656 bytes largest
+request, with 320 bookkeeping bytes and zero live blocks. One session retains
+32 bytes for Games' alias list versus 16 bytes in the exact-count baseline. The
+candidate search executable is link-compatible with the original 68000 and
+cross-builds in release, profile and debug modes.
 
-The isolated baseline/candidate controller builds EClock drivers from baseline
-`731b232` and the current worktree with identical vbcc settings. The release
-68000 candidate executable measured 33,724 bytes, 64 bytes smaller than the
-33,788-byte baseline driver. See [BENCHMARK_OPTIMISATION.md](BENCHMARK_OPTIMISATION.md).
+The isolated baseline/candidate controller completed five measured passes per
+variant on WinUAE6804. The connected 68000/no-FPU target reported AmigaOS 3.1,
+1,047,552 bytes Chip RAM, 8,388,608 bytes Fast RAM and 709,379 EClock ticks per
+second. Alias preparation fell from 2,573 ms to 1,297 ms (49.6%), total
+preparation from 2,927 ms to 1,653 ms (43.5%) and READY from 6,610 ms to
+5,351 ms (19.0%). Blank, Starts-with, Contains and Exact medians changed by
+at most 0.7%.
 
-WinUAE6804 was unavailable at the native preflight on 28 December, so no new
-connected A/B timings are claimed. Native execution, the noise floor and
-physical A500+/A600 projections remain pending an available uninterrupted
-target. Host timings are coarse smoke checks only. No reset, emulator settings
-change or physical-machine run was attempted.
+All ten fresh sessions had matching functional checksums and no failed pass.
+Alias and READY samples did not overlap between variants, and the paired READY
+savings ranged from 1,248 to 1,333 ms. One separate profile pass per variant
+measured 438,676/438,692 bytes peak, an unchanged 129,656-byte largest request,
+120 bytes bookkeeping, 15 allocations and zero live blocks. The release 68000
+candidate executable is 33,560 bytes, 64 bytes smaller than baseline.
+
+See [BENCHMARK_OPTIMISATION.md](BENCHMARK_OPTIMISATION.md) for the raw campaign,
+repeat command, limitations and projected physical-hardware effect. This
+connected accelerated-emulator result is not a physical-hardware confirmation;
+the 2 MiB-only baseline and physical rerun remain pending.
 
 ## Resident search/browsing milestone — 26 December 2026
 

@@ -5,6 +5,7 @@
  */
 #include "search.h"
 #include "memory.h"
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,8 +22,21 @@
 static unsigned long phase_ticks[4], phase_at[4], benchmark_frequency;
 static unsigned long benchmark_checksum, failures;
 static unsigned long benchmark_pass;
+static FILE *report;
+
+static int benchmark_printf(const char *format, ...)
+{
+    va_list arguments;
+    int result;
+    va_start(arguments, format);
+    result = vfprintf(report ? report : stdout, format, arguments);
+    va_end(arguments);
+    return result;
+}
 
 #if WHDF_PLATFORM_AMIGA
+struct Device *TimerBase;
+
 typedef struct EClockVal BenchmarkTime;
 
 static BenchmarkTime benchmark_now(void)
@@ -74,7 +88,7 @@ static unsigned long milliseconds(unsigned long ticks)
 static void memory_line(const char *label)
 {
 #if WHDF_PLATFORM_AMIGA
-    printf("memory pass=%lu phase=%s chip=%lu chip_largest=%lu fast=%lu "
+    benchmark_printf("memory pass=%lu phase=%s chip=%lu chip_largest=%lu fast=%lu "
            "fast_largest=%lu\n",
            benchmark_pass, label,
            (unsigned long)AvailMem(MEMF_CHIP),
@@ -82,7 +96,7 @@ static void memory_line(const char *label)
            (unsigned long)AvailMem(MEMF_FAST),
            (unsigned long)AvailMem(MEMF_FAST | MEMF_LARGEST));
 #else
-    printf("memory phase=%s unavailable\n", label);
+    benchmark_printf("memory phase=%s unavailable\n", label);
 #endif
 }
 
@@ -149,7 +163,7 @@ static int query_once(WHDF_SearchSession *search, WHDF_SearchMode mode,
             return 0;
         ticks += benchmark_elapsed(page_start, benchmark_now());
     }
-    printf("timing name=%s operations=%lu ticks=%lu ms=%lu\n",
+    benchmark_printf("timing name=%s operations=%lu ticks=%lu ms=%lu\n",
            name, operations, ticks, milliseconds(ticks));
     return 1;
 }
@@ -172,7 +186,7 @@ static int pages(WHDF_SearchSession *search)
         count != 16)
         return 0;
     ticks = benchmark_elapsed(start, benchmark_now());
-    printf("timing name=first_page operations=1 ticks=%lu ms=%lu\n",
+    benchmark_printf("timing name=first_page operations=1 ticks=%lu ms=%lu\n",
            ticks, milliseconds(ticks));
     for (i = 0; i < count; ++i)
         benchmark_checksum = benchmark_checksum * 33UL +
@@ -183,7 +197,7 @@ static int pages(WHDF_SearchSession *search)
         count != 16)
         return 0;
     ticks = benchmark_elapsed(start, benchmark_now());
-    printf("timing name=second_page operations=1 ticks=%lu ms=%lu\n",
+    benchmark_printf("timing name=second_page operations=1 ticks=%lu ms=%lu\n",
            ticks, milliseconds(ticks));
     return 1;
 }
@@ -213,7 +227,7 @@ static int one_pass(const char *path, const char *experiment,
         return 0;
     }
 #endif
-    printf("[pass]\nexperiment=%s\npass=%lu\nraw_ticks=%lu\nraw_ms=%lu\n",
+    benchmark_printf("[pass]\nexperiment=%s\npass=%lu\nraw_ticks=%lu\nraw_ms=%lu\n",
            experiment, pass, raw_ticks, milliseconds(raw_ticks));
     memory_line("before");
     ready = benchmark_now();
@@ -235,17 +249,17 @@ static int one_pass(const char *path, const char *experiment,
     phase_ticks[0] = phase_at[1] - phase_at[0];
     phase_ticks[1] = phase_at[2] - phase_at[1];
     phase_ticks[2] = phase_at[3] - phase_at[2];
-    printf("timing name=open_validate operations=1 ticks=%lu ms=%lu\n",
+    benchmark_printf("timing name=open_validate operations=1 ticks=%lu ms=%lu\n",
            open_ticks, milliseconds(open_ticks));
-    printf("timing name=prefix_prepare operations=1 ticks=%lu ms=%lu\n",
+    benchmark_printf("timing name=prefix_prepare operations=1 ticks=%lu ms=%lu\n",
            phase_ticks[0], milliseconds(phase_ticks[0]));
-    printf("timing name=alias_prepare operations=1 ticks=%lu ms=%lu\n",
+    benchmark_printf("timing name=alias_prepare operations=1 ticks=%lu ms=%lu\n",
            phase_ticks[1], milliseconds(phase_ticks[1]));
-    printf("timing name=cache_prepare operations=1 ticks=%lu ms=%lu\n",
+    benchmark_printf("timing name=cache_prepare operations=1 ticks=%lu ms=%lu\n",
            phase_ticks[2], milliseconds(phase_ticks[2]));
-    printf("timing name=search_prepare operations=1 ticks=%lu ms=%lu\n",
+    benchmark_printf("timing name=search_prepare operations=1 ticks=%lu ms=%lu\n",
            setup_ticks, milliseconds(setup_ticks));
-    printf("timing name=ready operations=1 ticks=%lu ms=%lu\n",
+    benchmark_printf("timing name=ready operations=1 ticks=%lu ms=%lu\n",
            ready_ticks, milliseconds(ready_ticks));
     memory_line("ready");
     if (!query_once(search, WHDF_SEARCH_STARTS_WITH, "", 2904, "blank", 1) ||
@@ -264,7 +278,7 @@ static int one_pass(const char *path, const char *experiment,
 #if WHDF_MEMPROFILE
     {
         WHDF_MemoryStats stats = whdf_mem_stats();
-        printf("memory_tracking peak=%lu largest=%lu bookkeeping=%lu "
+        benchmark_printf("memory_tracking peak=%lu largest=%lu bookkeeping=%lu "
                "allocations=%lu reallocations=%lu failures=%lu live=%lu\n",
                (unsigned long)stats.peak_bytes,
                (unsigned long)stats.largest_request,
@@ -277,8 +291,9 @@ static int one_pass(const char *path, const char *experiment,
             goto failed;
     }
 #endif
-    printf("pass_result=ok checksum=%lu\n", benchmark_checksum);
-    fflush(stdout);
+    benchmark_printf("pass_result=ok checksum=%lu\n", benchmark_checksum);
+    if (fflush(report ? report : stdout))
+        goto failed;
     return 1;
 failed:
     whdf_search_close(&search);
@@ -289,6 +304,7 @@ failed:
 
 int main(int argc, char **argv)
 {
+    int result;
 #if WHDF_PLATFORM_AMIGA
     struct MsgPort *port = CreateMsgPort();
     struct timerequest request;
@@ -307,6 +323,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "cannot open timer.device\n");
         return 20;
     }
+    TimerBase = request.tr_node.io_Device;
     benchmark_frequency = ReadEClock(&clock_value);
     cpu = exec->AttnFlags & AFF_68060 ? 68060 :
           exec->AttnFlags & AFF_68040 ? 68040 :
@@ -320,12 +337,15 @@ int main(int argc, char **argv)
     if (argc < 4 || argc > 5 ||
         (passes = strtoul(argv[3], NULL, 10)) == 0)
         goto usage;
-    if (argc == 5 && !freopen(argv[4], "w", stdout))
-        goto usage;
-    printf("benchmark=alias-single-pass experiment=%s frequency=%lu\n",
+    if (argc == 5) {
+        report = fopen(argv[4], "w");
+        if (!report)
+            goto usage;
+    }
+    benchmark_printf("benchmark=alias-single-pass experiment=%s frequency=%lu\n",
            argv[2], benchmark_frequency);
 #if WHDF_PLATFORM_AMIGA
-    printf("cpu=%d fpu=%lu os=%u.%u chip_total=%lu fast_total=%lu\n",
+    benchmark_printf("cpu=%d fpu=%lu os=%u.%u chip_total=%lu fast_total=%lu\n",
            cpu,
            (unsigned long)(exec->AttnFlags &
                (AFF_68881 | AFF_68882 | AFF_FPU40)),
@@ -337,16 +357,31 @@ int main(int argc, char **argv)
     for (pass = 1; pass <= passes; ++pass)
         if (one_pass(argv[1], argv[2], pass, short_operations))
             ++success;
-    printf("benchmark_result=ok passes=%lu valid=%lu failed=%lu "
-           "checksum=%lu\n", passes, success, failures, benchmark_checksum);
+    result = success == passes ? 0 : 20;
+    benchmark_printf("benchmark_result=%s passes=%lu valid=%lu failed=%lu "
+           "checksum=%lu\n", result ? "failed" : "ok",
+           passes, success, failures, benchmark_checksum);
+    if (report) {
+        int close_failed = fflush(report) != 0;
+        if (fclose(report))
+            close_failed = 1;
+        report = NULL;
+        if (close_failed)
+            result = 20;
+    }
 #if WHDF_PLATFORM_AMIGA
     CloseDevice((struct IORequest *)&request);
+    TimerBase = NULL;
     DeleteMsgPort(port);
 #endif
-    return success == passes ? 0 : 20;
+    return result;
 usage:
+    if (report)
+        fclose(report);
+    report = NULL;
 #if WHDF_PLATFORM_AMIGA
     CloseDevice((struct IORequest *)&request);
+    TimerBase = NULL;
     DeleteMsgPort(port);
 #endif
     fprintf(stderr,

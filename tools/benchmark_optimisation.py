@@ -282,21 +282,31 @@ def command_build(args: argparse.Namespace) -> int:
     return 0
 
 
-def wait_report(path: Path, timeout: float) -> str:
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        if path.exists():
-            text = path.read_text(encoding="latin-1", errors="replace")
-            if "benchmark_result=ok passes=1 valid=1 failed=0" in text:
-                return text
-        time.sleep(0.25)
-    raise TimeoutError(f"native benchmark did not complete: {path}")
-
-
 def amiga_job(
     server: Any, machine: str, command: str, wait: float = 0
 ) -> str:
-    return str(server.amiga_job(machine=machine, command=command, wait=wait))
+    result = str(server.amiga_job(
+        machine=machine, command=command, wait=wait
+    ))
+    failure = re.search(r"job \d+ ended with rc (\d+)", result)
+    if failure and int(failure.group(1)) != 0:
+        raise RuntimeError(f"native job failed: {result}")
+    return result
+
+
+def retrieve_report(
+    server: Any, native_path: str, local_path: Path
+) -> str:
+    server.amiga_get(
+        machine=MACHINE,
+        amiga_path=native_path,
+        local_path=str(local_path),
+        speed="full",
+    )
+    text = local_path.read_text(encoding="latin-1", errors="replace")
+    if "benchmark_result=ok passes=1 valid=1 failed=0" not in text:
+        raise RuntimeError(f"incomplete native benchmark: {native_path}")
+    return text
 
 
 def command_run(args: argparse.Namespace) -> int:
@@ -316,6 +326,10 @@ def command_run(args: argparse.Namespace) -> int:
     if "68000, no FPU" not in preflight or ADDRESS not in preflight:
         raise RuntimeError(f"wrong or unavailable target: {preflight}")
     output_dir = campaign / "native"
+    if output_dir.exists() and any(output_dir.iterdir()):
+        raise RuntimeError(
+            f"native output already exists: {output_dir}; use a new campaign"
+        )
     output_dir.mkdir(parents=True, exist_ok=True)
     relative = campaign.relative_to(ROOT).as_posix()
     amiga_root = f"SYS:WHDBench/{args.campaign}"
@@ -340,20 +354,23 @@ def command_run(args: argparse.Namespace) -> int:
             f"Copy {pc_root}/executables/baseline-amiga "
             f"{amiga_root}/Base CLONE\n"
             f"Copy {pc_root}/executables/candidate-amiga "
-            f"{amiga_root}/Cand CLONE"
+            f"{amiga_root}/Cand CLONE\n"
+            f"Protect {amiga_root}/Base +e\n"
+            f"Protect {amiga_root}/Cand +e"
         )
         records.append({"type": "setup", "result": amiga_job(
             server, MACHINE, setup, wait=120)})
         for label in ("baseline", "candidate"):
             warm = output_dir / f"warmup-{label}.txt"
             program = "Base" if label == "baseline" else "Cand"
+            native_report = f"{amiga_root}/Results/{warm.stem}.txt"
             command = (
                 f"Stack 32768\n"
                 f"{amiga_root}/{program} {amiga_root}/Games.cat "
-                f"warmup-{label} 1 {pc_root}/native/{warm.name}"
+                f"warmup-{label} 1 {native_report}"
             )
-            amiga_job(server, MACHINE, command)
-            wait_report(warm, 300)
+            amiga_job(server, MACHINE, command, wait=300)
+            retrieve_report(server, native_report, warm)
         order = []
         for index in range(args.measured):
             pair = EXPERIMENTS if index % 2 == 0 else tuple(reversed(EXPERIMENTS))
@@ -366,14 +383,15 @@ def command_run(args: argparse.Namespace) -> int:
             run_id = f"{counts[label]:02d}-{label}"
             path = output_dir / f"{run_id}.txt"
             program = "Base" if label == "baseline" else "Cand"
+            native_report = f"{amiga_root}/Results/{run_id}.txt"
             started_ns = time.time_ns()
             command = (
                 f"Stack 32768\n"
                 f"{amiga_root}/{program} {amiga_root}/Games.cat "
-                f"{label} 1 {pc_root}/native/{path.name}"
+                f"{label} 1 {native_report}"
             )
-            job = amiga_job(server, MACHINE, command)
-            text = wait_report(path, 300)
+            job = amiga_job(server, MACHINE, command, wait=300)
+            text = retrieve_report(server, native_report, path)
             records.append({
                 "type": "measured",
                 "experiment": label,
@@ -386,6 +404,21 @@ def command_run(args: argparse.Namespace) -> int:
             })
             if counts == {name: args.measured for name in EXPERIMENTS}:
                 break
+        cleanup = amiga_job(
+            server,
+            MACHINE,
+            f"C:Delete {amiga_root} ALL FORCE QUIET",
+            wait=120,
+        )
+        server.amiga_wait_file(
+            machine=MACHINE, path=amiga_root, gone=True, timeout=30
+        )
+        records.append({
+            "type": "cleanup",
+            "path": amiga_root,
+            "result": cleanup,
+            "purged": True,
+        })
     except Exception as error:
         run_error = repr(error)
         raise
@@ -468,7 +501,11 @@ def command_compare(args: argparse.Namespace) -> int:
     for experiment in EXPERIMENTS:
         reports[experiment] = [
             parse_report(path)
-            for path in sorted((campaign / "native").glob(f"*-{experiment}.txt"))
+            for path in sorted(
+                (campaign / "native").glob(
+                    f"[0-9][0-9]-{experiment}.txt"
+                )
+            )
         ]
         if len(reports[experiment]) < args.minimum:
             raise RuntimeError(
