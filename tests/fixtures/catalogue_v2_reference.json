@@ -1,0 +1,791 @@
+{
+  "format": {
+    "header_size": 192,
+    "magic": "WHDFV2\u0000\u0000",
+    "search_rules": 1,
+    "version": 2
+  },
+  "packs": {
+    "Demos": {
+      "counts": {
+        "archives": 904,
+        "prefixes": 174,
+        "titles": 797,
+        "variants": 904
+      },
+      "crc32": "e06fc335",
+      "dat": "assets/dats/Demo(2026-03-23).dat",
+      "dat_sha256": "e87adea847ee20045256f5f4ea77f2d69331afb5ae75447dab3a8556bb101707",
+      "definition_count": 357,
+      "definition_manifest": {
+        "directory": "assets/defs",
+        "files": [
+          {
+            "path": "assets/defs/Chipset.csv",
+            "sha256": "8ce14f813c5b8f666b600ad3c74f413e699995d7f31ec8e3cc32df9991f4cc91"
+          },
+          {
+            "path": "assets/defs/ignore_tokens.csv",
+            "sha256": "ebf08ae24fe4268715a1a0dcc900c67d101d980cd87e6748a2331fe5a6eece78"
+          },
+          {
+            "path": "assets/defs/Language.csv",
+            "sha256": "634a31e0fbc2952d8ad80b778862c847da217527cdaafbca0b654f273122d0f9"
+          },
+          {
+            "path": "assets/defs/Media.csv",
+            "sha256": "c871f327009a32fca5550bbbb3aa218ae7c0c253f8865844d22dcdd206ee72c0"
+          },
+          {
+            "path": "assets/defs/metadata_overrides.csv",
+            "sha256": "acce8903df657c530aaa79cf1919393c995a20d13e4dd08524bfb761765f473f"
+          },
+          {
+            "path": "assets/defs/name_overrides.csv",
+            "sha256": "cd8ad0274a5c067435cf2e00050e6e4db46f5387f68c98d9c0773133e3382b02"
+          },
+          {
+            "path": "assets/defs/Packs.csv",
+            "sha256": "c8fe2d533511cee246a096a89d56321852af3a4bcb859c89ef0f92307e0fd291"
+          },
+          {
+            "path": "assets/defs/Platform.csv",
+            "sha256": "358b5811e5e8e70f76d644ea33fa117581e12269446e8bb1315ab8859f1a3fd1"
+          },
+          {
+            "path": "assets/defs/Rules.csv",
+            "sha256": "13cc79af088f5c869236cebd2901b63b0d86bd9f2ff42270a768ccb545b720f5"
+          },
+          {
+            "path": "assets/defs/Values.csv",
+            "sha256": "0ef66d0b57f93ac167d5bb8eb1f63ed0242787c0f80b7e71ef6ae35f13c48688"
+          }
+        ]
+      },
+      "display": {
+        "distinct_literal": 0,
+        "equivalent_literal": 0,
+        "inserted": 576,
+        "insertions": 942,
+        "raw": 221
+      },
+      "file_bytes": 80144,
+      "filename": "images/Demos.v2.reference.cat",
+      "pack": "Demos",
+      "proof": {
+        "allocations": 0,
+        "exception_visits": 0,
+        "full_equivalence_comparisons": 0,
+        "insertion_positions_checked": 942,
+        "insertion_records_checked": 576,
+        "normalisation_calls": 0,
+        "prefix_bytes_read": 1593,
+        "title_visits": 797,
+        "workspace_bytes": 0
+      },
+      "schema": "whdfetch.catalogue-v2.reference-pack/1",
+      "sections": {
+        "archives": {
+          "flags": 1,
+          "id": 5,
+          "length": 24332,
+          "offset": 35080
+        },
+        "definition_offsets": {
+          "flags": 1,
+          "id": 7,
+          "length": 1428,
+          "offset": 65440
+        },
+        "definitions": {
+          "flags": 1,
+          "id": 6,
+          "length": 6028,
+          "offset": 59412
+        },
+        "dictionaries": {
+          "flags": 1,
+          "id": 8,
+          "length": 224,
+          "offset": 66868
+        },
+        "extensions": {
+          "flags": 1,
+          "id": 9,
+          "length": 13048,
+          "offset": 67092
+        },
+        "prefix": {
+          "flags": 1,
+          "id": 1,
+          "length": 1048,
+          "offset": 192
+        },
+        "search_exceptions": {
+          "flags": 1,
+          "id": 10,
+          "length": 4,
+          "offset": 80140
+        },
+        "title_offsets": {
+          "flags": 1,
+          "id": 3,
+          "length": 3188,
+          "offset": 21044
+        },
+        "titles": {
+          "flags": 1,
+          "id": 2,
+          "length": 19804,
+          "offset": 1240
+        },
+        "variants": {
+          "flags": 1,
+          "id": 4,
+          "length": 10848,
+          "offset": 24232
+        }
+      },
+      "semantics": {
+        "all_prefix_checks": 10234,
+        "archive_round_trips": 904,
+        "definition_tuples": 357,
+        "display_only_prefix_checks": 4221,
+        "extension_variant_tuples": 904,
+        "query_checks": 13,
+        "raw_prefix_checks": 6013,
+        "variant_tuples": 904
+      },
+      "sha256": "231236fb17e98080f3c5259c7fa26aeb924b26f16bb7548d656eb4cfc937d57e",
+      "source_v1": "build/catalogue-analysis/stage1/catalogues/Demos.cat",
+      "source_v1_sha256": "3dc602af40123c21025a0861fb8992a8251a7b041f9652c5d24c484647e80711",
+      "unique_extensions": 387
+    },
+    "DemosBeta": {
+      "counts": {
+        "archives": 12,
+        "prefixes": 11,
+        "titles": 11,
+        "variants": 12
+      },
+      "crc32": "c0c0a476",
+      "dat": "assets/dats/DemB(2026-04-20).dat",
+      "dat_sha256": "88516fb393bdfe1a121a4b915d5add898f64df0cdd91b7589dc2fb1d94c7652e",
+      "definition_count": 4,
+      "definition_manifest": {
+        "directory": "assets/defs",
+        "files": [
+          {
+            "path": "assets/defs/Chipset.csv",
+            "sha256": "8ce14f813c5b8f666b600ad3c74f413e699995d7f31ec8e3cc32df9991f4cc91"
+          },
+          {
+            "path": "assets/defs/ignore_tokens.csv",
+            "sha256": "ebf08ae24fe4268715a1a0dcc900c67d101d980cd87e6748a2331fe5a6eece78"
+          },
+          {
+            "path": "assets/defs/Language.csv",
+            "sha256": "634a31e0fbc2952d8ad80b778862c847da217527cdaafbca0b654f273122d0f9"
+          },
+          {
+            "path": "assets/defs/Media.csv",
+            "sha256": "c871f327009a32fca5550bbbb3aa218ae7c0c253f8865844d22dcdd206ee72c0"
+          },
+          {
+            "path": "assets/defs/metadata_overrides.csv",
+            "sha256": "acce8903df657c530aaa79cf1919393c995a20d13e4dd08524bfb761765f473f"
+          },
+          {
+            "path": "assets/defs/name_overrides.csv",
+            "sha256": "cd8ad0274a5c067435cf2e00050e6e4db46f5387f68c98d9c0773133e3382b02"
+          },
+          {
+            "path": "assets/defs/Packs.csv",
+            "sha256": "c8fe2d533511cee246a096a89d56321852af3a4bcb859c89ef0f92307e0fd291"
+          },
+          {
+            "path": "assets/defs/Platform.csv",
+            "sha256": "358b5811e5e8e70f76d644ea33fa117581e12269446e8bb1315ab8859f1a3fd1"
+          },
+          {
+            "path": "assets/defs/Rules.csv",
+            "sha256": "13cc79af088f5c869236cebd2901b63b0d86bd9f2ff42270a768ccb545b720f5"
+          },
+          {
+            "path": "assets/defs/Values.csv",
+            "sha256": "0ef66d0b57f93ac167d5bb8eb1f63ed0242787c0f80b7e71ef6ae35f13c48688"
+          }
+        ]
+      },
+      "display": {
+        "distinct_literal": 0,
+        "equivalent_literal": 0,
+        "inserted": 8,
+        "insertions": 12,
+        "raw": 3
+      },
+      "file_bytes": 1580,
+      "filename": "images/DemosBeta.v2.reference.cat",
+      "pack": "DemosBeta",
+      "proof": {
+        "allocations": 0,
+        "exception_visits": 0,
+        "full_equivalence_comparisons": 0,
+        "insertion_positions_checked": 12,
+        "insertion_records_checked": 8,
+        "normalisation_calls": 0,
+        "prefix_bytes_read": 22,
+        "title_visits": 11,
+        "workspace_bytes": 0
+      },
+      "schema": "whdfetch.catalogue-v2.reference-pack/1",
+      "sections": {
+        "archives": {
+          "flags": 1,
+          "id": 5,
+          "length": 360,
+          "offset": 740
+        },
+        "definition_offsets": {
+          "flags": 1,
+          "id": 7,
+          "length": 16,
+          "offset": 1200
+        },
+        "definitions": {
+          "flags": 1,
+          "id": 6,
+          "length": 100,
+          "offset": 1100
+        },
+        "dictionaries": {
+          "flags": 1,
+          "id": 8,
+          "length": 128,
+          "offset": 1216
+        },
+        "extensions": {
+          "flags": 1,
+          "id": 9,
+          "length": 232,
+          "offset": 1344
+        },
+        "prefix": {
+          "flags": 1,
+          "id": 1,
+          "length": 72,
+          "offset": 192
+        },
+        "search_exceptions": {
+          "flags": 1,
+          "id": 10,
+          "length": 4,
+          "offset": 1576
+        },
+        "title_offsets": {
+          "flags": 1,
+          "id": 3,
+          "length": 44,
+          "offset": 552
+        },
+        "titles": {
+          "flags": 1,
+          "id": 2,
+          "length": 288,
+          "offset": 264
+        },
+        "variants": {
+          "flags": 1,
+          "id": 4,
+          "length": 144,
+          "offset": 596
+        }
+      },
+      "semantics": {
+        "all_prefix_checks": 213,
+        "archive_round_trips": 12,
+        "definition_tuples": 4,
+        "display_only_prefix_checks": 77,
+        "extension_variant_tuples": 12,
+        "query_checks": 13,
+        "raw_prefix_checks": 136,
+        "variant_tuples": 12
+      },
+      "sha256": "40f8e1af8948831c40471b37ea78044f139c8ed62a2ca6125033db78a41a48af",
+      "source_v1": "build/catalogue-analysis/stage1/catalogues/DemosBeta.cat",
+      "source_v1_sha256": "9ab36e2d300754a33468338b6e011f0b579baeeb0c04bd12acc7da7b92f3c395",
+      "unique_extensions": 7
+    },
+    "Games": {
+      "counts": {
+        "archives": 3973,
+        "prefixes": 269,
+        "titles": 2904,
+        "variants": 3973
+      },
+      "crc32": "62faaef8",
+      "dat": "assets/dats/Game(2026-04-17).dat",
+      "dat_sha256": "a2ab24377b7b88790e7733f8407442b6564893b0e75198fd7f36ad52facde946",
+      "definition_count": 111,
+      "definition_manifest": {
+        "directory": "assets/defs",
+        "files": [
+          {
+            "path": "assets/defs/Chipset.csv",
+            "sha256": "8ce14f813c5b8f666b600ad3c74f413e699995d7f31ec8e3cc32df9991f4cc91"
+          },
+          {
+            "path": "assets/defs/ignore_tokens.csv",
+            "sha256": "ebf08ae24fe4268715a1a0dcc900c67d101d980cd87e6748a2331fe5a6eece78"
+          },
+          {
+            "path": "assets/defs/Language.csv",
+            "sha256": "634a31e0fbc2952d8ad80b778862c847da217527cdaafbca0b654f273122d0f9"
+          },
+          {
+            "path": "assets/defs/Media.csv",
+            "sha256": "c871f327009a32fca5550bbbb3aa218ae7c0c253f8865844d22dcdd206ee72c0"
+          },
+          {
+            "path": "assets/defs/metadata_overrides.csv",
+            "sha256": "acce8903df657c530aaa79cf1919393c995a20d13e4dd08524bfb761765f473f"
+          },
+          {
+            "path": "assets/defs/name_overrides.csv",
+            "sha256": "cd8ad0274a5c067435cf2e00050e6e4db46f5387f68c98d9c0773133e3382b02"
+          },
+          {
+            "path": "assets/defs/Packs.csv",
+            "sha256": "c8fe2d533511cee246a096a89d56321852af3a4bcb859c89ef0f92307e0fd291"
+          },
+          {
+            "path": "assets/defs/Platform.csv",
+            "sha256": "358b5811e5e8e70f76d644ea33fa117581e12269446e8bb1315ab8859f1a3fd1"
+          },
+          {
+            "path": "assets/defs/Rules.csv",
+            "sha256": "13cc79af088f5c869236cebd2901b63b0d86bd9f2ff42270a768ccb545b720f5"
+          },
+          {
+            "path": "assets/defs/Values.csv",
+            "sha256": "0ef66d0b57f93ac167d5bb8eb1f63ed0242787c0f80b7e71ef6ae35f13c48688"
+          }
+        ]
+      },
+      "display": {
+        "distinct_literal": 4,
+        "equivalent_literal": 6,
+        "inserted": 2151,
+        "insertions": 4049,
+        "raw": 743
+      },
+      "file_bytes": 325072,
+      "filename": "images/Games.v2.reference.cat",
+      "pack": "Games",
+      "proof": {
+        "allocations": 0,
+        "exception_visits": 4,
+        "full_equivalence_comparisons": 10,
+        "insertion_positions_checked": 4049,
+        "insertion_records_checked": 2151,
+        "normalisation_calls": 20,
+        "prefix_bytes_read": 5817,
+        "title_visits": 2904,
+        "workspace_bytes": 0
+      },
+      "schema": "whdfetch.catalogue-v2.reference-pack/1",
+      "sections": {
+        "archives": {
+          "flags": 1,
+          "id": 5,
+          "length": 94242,
+          "offset": 137912
+        },
+        "definition_offsets": {
+          "flags": 1,
+          "id": 7,
+          "length": 444,
+          "offset": 234744
+        },
+        "definitions": {
+          "flags": 1,
+          "id": 6,
+          "length": 2588,
+          "offset": 232156
+        },
+        "dictionaries": {
+          "flags": 1,
+          "id": 8,
+          "length": 1264,
+          "offset": 235188
+        },
+        "extensions": {
+          "flags": 1,
+          "id": 9,
+          "length": 88584,
+          "offset": 236452
+        },
+        "prefix": {
+          "flags": 1,
+          "id": 1,
+          "length": 1620,
+          "offset": 192
+        },
+        "search_exceptions": {
+          "flags": 1,
+          "id": 10,
+          "length": 36,
+          "offset": 325036
+        },
+        "title_offsets": {
+          "flags": 1,
+          "id": 3,
+          "length": 11616,
+          "offset": 78620
+        },
+        "titles": {
+          "flags": 1,
+          "id": 2,
+          "length": 76808,
+          "offset": 1812
+        },
+        "variants": {
+          "flags": 1,
+          "id": 4,
+          "length": 47676,
+          "offset": 90236
+        }
+      },
+      "semantics": {
+        "all_prefix_checks": 40562,
+        "archive_round_trips": 3973,
+        "definition_tuples": 111,
+        "display_only_prefix_checks": 18319,
+        "extension_variant_tuples": 3973,
+        "query_checks": 20,
+        "raw_prefix_checks": 22243,
+        "variant_tuples": 3973
+      },
+      "sha256": "88aacc2fd437f25436b1ff5aa6e89066664a4fa9cd8fcf0ad58c512e87b35388",
+      "source_v1": "build/catalogue-analysis/stage1/catalogues/Games.cat",
+      "source_v1_sha256": "651750f088a51a1db2d8433d04cb91fa8aa331430035dd8d546657d822d1b98f",
+      "unique_extensions": 2376
+    },
+    "GamesBeta": {
+      "counts": {
+        "archives": 128,
+        "prefixes": 77,
+        "titles": 107,
+        "variants": 128
+      },
+      "crc32": "2ff21b0d",
+      "dat": "assets/dats/GamB(2026-04-26).dat",
+      "dat_sha256": "9e0e3c09e877a5e0a8d81cb4d458720e1fbccddfadf96ffa499294e0a108a87d",
+      "definition_count": 22,
+      "definition_manifest": {
+        "directory": "assets/defs",
+        "files": [
+          {
+            "path": "assets/defs/Chipset.csv",
+            "sha256": "8ce14f813c5b8f666b600ad3c74f413e699995d7f31ec8e3cc32df9991f4cc91"
+          },
+          {
+            "path": "assets/defs/ignore_tokens.csv",
+            "sha256": "ebf08ae24fe4268715a1a0dcc900c67d101d980cd87e6748a2331fe5a6eece78"
+          },
+          {
+            "path": "assets/defs/Language.csv",
+            "sha256": "634a31e0fbc2952d8ad80b778862c847da217527cdaafbca0b654f273122d0f9"
+          },
+          {
+            "path": "assets/defs/Media.csv",
+            "sha256": "c871f327009a32fca5550bbbb3aa218ae7c0c253f8865844d22dcdd206ee72c0"
+          },
+          {
+            "path": "assets/defs/metadata_overrides.csv",
+            "sha256": "acce8903df657c530aaa79cf1919393c995a20d13e4dd08524bfb761765f473f"
+          },
+          {
+            "path": "assets/defs/name_overrides.csv",
+            "sha256": "cd8ad0274a5c067435cf2e00050e6e4db46f5387f68c98d9c0773133e3382b02"
+          },
+          {
+            "path": "assets/defs/Packs.csv",
+            "sha256": "c8fe2d533511cee246a096a89d56321852af3a4bcb859c89ef0f92307e0fd291"
+          },
+          {
+            "path": "assets/defs/Platform.csv",
+            "sha256": "358b5811e5e8e70f76d644ea33fa117581e12269446e8bb1315ab8859f1a3fd1"
+          },
+          {
+            "path": "assets/defs/Rules.csv",
+            "sha256": "13cc79af088f5c869236cebd2901b63b0d86bd9f2ff42270a768ccb545b720f5"
+          },
+          {
+            "path": "assets/defs/Values.csv",
+            "sha256": "0ef66d0b57f93ac167d5bb8eb1f63ed0242787c0f80b7e71ef6ae35f13c48688"
+          }
+        ]
+      },
+      "display": {
+        "distinct_literal": 0,
+        "equivalent_literal": 0,
+        "inserted": 77,
+        "insertions": 145,
+        "raw": 30
+      },
+      "file_bytes": 10396,
+      "filename": "images/GamesBeta.v2.reference.cat",
+      "pack": "GamesBeta",
+      "proof": {
+        "allocations": 0,
+        "exception_visits": 0,
+        "full_equivalence_comparisons": 0,
+        "insertion_positions_checked": 145,
+        "insertion_records_checked": 77,
+        "normalisation_calls": 0,
+        "prefix_bytes_read": 214,
+        "title_visits": 107,
+        "workspace_bytes": 0
+      },
+      "schema": "whdfetch.catalogue-v2.reference-pack/1",
+      "sections": {
+        "archives": {
+          "flags": 1,
+          "id": 5,
+          "length": 2936,
+          "offset": 5384
+        },
+        "definition_offsets": {
+          "flags": 1,
+          "id": 7,
+          "length": 88,
+          "offset": 8828
+        },
+        "definitions": {
+          "flags": 1,
+          "id": 6,
+          "length": 508,
+          "offset": 8320
+        },
+        "dictionaries": {
+          "flags": 1,
+          "id": 8,
+          "length": 392,
+          "offset": 8916
+        },
+        "extensions": {
+          "flags": 1,
+          "id": 9,
+          "length": 1084,
+          "offset": 9308
+        },
+        "prefix": {
+          "flags": 1,
+          "id": 1,
+          "length": 468,
+          "offset": 192
+        },
+        "search_exceptions": {
+          "flags": 1,
+          "id": 10,
+          "length": 4,
+          "offset": 10392
+        },
+        "title_offsets": {
+          "flags": 1,
+          "id": 3,
+          "length": 428,
+          "offset": 3420
+        },
+        "titles": {
+          "flags": 1,
+          "id": 2,
+          "length": 2760,
+          "offset": 660
+        },
+        "variants": {
+          "flags": 1,
+          "id": 4,
+          "length": 1536,
+          "offset": 3848
+        }
+      },
+      "semantics": {
+        "all_prefix_checks": 1902,
+        "archive_round_trips": 128,
+        "definition_tuples": 22,
+        "display_only_prefix_checks": 790,
+        "extension_variant_tuples": 128,
+        "query_checks": 13,
+        "raw_prefix_checks": 1112,
+        "variant_tuples": 128
+      },
+      "sha256": "200e3c8e18bb14139f767ffa32e9e40117668c84a5c49e2c5bf01c62b6ab5537",
+      "source_v1": "build/catalogue-analysis/stage1/catalogues/GamesBeta.cat",
+      "source_v1_sha256": "4ea544c7c47a58fe9696140a6e8b6e1b9b0af1b8efb853b7f6354613fd406de8",
+      "unique_extensions": 33
+    },
+    "Magazines": {
+      "counts": {
+        "archives": 104,
+        "prefixes": 18,
+        "titles": 103,
+        "variants": 104
+      },
+      "crc32": "69d0b7bc",
+      "dat": "assets/dats/Mags(2025-07-24).dat",
+      "dat_sha256": "d85daf5b050f3655d18a07dbc0d0df0913d4013d8ec2b3761ba0bcdc7ed8cf38",
+      "definition_count": 24,
+      "definition_manifest": {
+        "directory": "assets/defs",
+        "files": [
+          {
+            "path": "assets/defs/Chipset.csv",
+            "sha256": "8ce14f813c5b8f666b600ad3c74f413e699995d7f31ec8e3cc32df9991f4cc91"
+          },
+          {
+            "path": "assets/defs/ignore_tokens.csv",
+            "sha256": "ebf08ae24fe4268715a1a0dcc900c67d101d980cd87e6748a2331fe5a6eece78"
+          },
+          {
+            "path": "assets/defs/Language.csv",
+            "sha256": "634a31e0fbc2952d8ad80b778862c847da217527cdaafbca0b654f273122d0f9"
+          },
+          {
+            "path": "assets/defs/Media.csv",
+            "sha256": "c871f327009a32fca5550bbbb3aa218ae7c0c253f8865844d22dcdd206ee72c0"
+          },
+          {
+            "path": "assets/defs/metadata_overrides.csv",
+            "sha256": "acce8903df657c530aaa79cf1919393c995a20d13e4dd08524bfb761765f473f"
+          },
+          {
+            "path": "assets/defs/name_overrides.csv",
+            "sha256": "cd8ad0274a5c067435cf2e00050e6e4db46f5387f68c98d9c0773133e3382b02"
+          },
+          {
+            "path": "assets/defs/Packs.csv",
+            "sha256": "c8fe2d533511cee246a096a89d56321852af3a4bcb859c89ef0f92307e0fd291"
+          },
+          {
+            "path": "assets/defs/Platform.csv",
+            "sha256": "358b5811e5e8e70f76d644ea33fa117581e12269446e8bb1315ab8859f1a3fd1"
+          },
+          {
+            "path": "assets/defs/Rules.csv",
+            "sha256": "13cc79af088f5c869236cebd2901b63b0d86bd9f2ff42270a768ccb545b720f5"
+          },
+          {
+            "path": "assets/defs/Values.csv",
+            "sha256": "0ef66d0b57f93ac167d5bb8eb1f63ed0242787c0f80b7e71ef6ae35f13c48688"
+          }
+        ]
+      },
+      "display": {
+        "distinct_literal": 0,
+        "equivalent_literal": 0,
+        "inserted": 89,
+        "insertions": 131,
+        "raw": 14
+      },
+      "file_bytes": 8424,
+      "filename": "images/Magazines.v2.reference.cat",
+      "pack": "Magazines",
+      "proof": {
+        "allocations": 0,
+        "exception_visits": 0,
+        "full_equivalence_comparisons": 0,
+        "insertion_positions_checked": 131,
+        "insertion_records_checked": 89,
+        "normalisation_calls": 0,
+        "prefix_bytes_read": 206,
+        "title_visits": 103,
+        "workspace_bytes": 0
+      },
+      "schema": "whdfetch.catalogue-v2.reference-pack/1",
+      "sections": {
+        "archives": {
+          "flags": 1,
+          "id": 5,
+          "length": 2596,
+          "offset": 4368
+        },
+        "definition_offsets": {
+          "flags": 1,
+          "id": 7,
+          "length": 96,
+          "offset": 7356
+        },
+        "definitions": {
+          "flags": 1,
+          "id": 6,
+          "length": 392,
+          "offset": 6964
+        },
+        "dictionaries": {
+          "flags": 1,
+          "id": 8,
+          "length": 160,
+          "offset": 7452
+        },
+        "extensions": {
+          "flags": 1,
+          "id": 9,
+          "length": 808,
+          "offset": 7612
+        },
+        "prefix": {
+          "flags": 1,
+          "id": 1,
+          "length": 112,
+          "offset": 192
+        },
+        "search_exceptions": {
+          "flags": 1,
+          "id": 10,
+          "length": 4,
+          "offset": 8420
+        },
+        "title_offsets": {
+          "flags": 1,
+          "id": 3,
+          "length": 412,
+          "offset": 2708
+        },
+        "titles": {
+          "flags": 1,
+          "id": 2,
+          "length": 2404,
+          "offset": 304
+        },
+        "variants": {
+          "flags": 1,
+          "id": 4,
+          "length": 1248,
+          "offset": 3120
+        }
+      },
+      "semantics": {
+        "all_prefix_checks": 428,
+        "archive_round_trips": 104,
+        "definition_tuples": 24,
+        "display_only_prefix_checks": 171,
+        "extension_variant_tuples": 104,
+        "query_checks": 13,
+        "raw_prefix_checks": 257,
+        "variant_tuples": 104
+      },
+      "sha256": "c97fea8a5d28f83b536306f2eef734e081d14a14d57e98510fd73feaa8c1cc40",
+      "source_v1": "build/catalogue-analysis/stage1/catalogues/Magazines.cat",
+      "source_v1_sha256": "ecefb2013aa050682c1b54c1136a80b4aa032a92dc0bf2c30cb602fa8d520ac8",
+      "unique_extensions": 25
+    }
+  },
+  "provenance": {
+    "logical_input_route": "v1 production writer -> analyse_catalogue_v1 independent decode",
+    "revision": "f245a16c25808e439125eedf9157a97dfd344c81",
+    "v1_baseline_revision": "2e0649add8090fb4027fd617a3dfdc85d312f41b"
+  },
+  "schema": "whdfetch.catalogue-v2.reference-manifest/1"
+}

@@ -3,6 +3,24 @@
 The preparation decisions below are historical. The memory-foundation decision
 and jobs-foundation decisions at the end record the newly authorised scope.
 
+## Catalogue v2 Stage 3B.2 exact reference contract
+
+The initial v2 approval candidate is one 192-byte header/directory followed by
+ten required, four-byte-aligned sections. Use 32-bit global counts, direct
+title/extension offsets, inline display descriptors, title-ordered 8-byte
+search exceptions and catalogue-local definition references. Shared
+extension payloads are deduplicated in variant first-use order and direct
+equality is complete byte identity. Character masks and normalized streams
+remain undefined optional reservations rather than mandatory core data.
+
+The exact byte contract is in `CATALOGUE_V2_SPECIFICATION.md`; activation and
+reader lifecycle rules are in `CATALOGUE_V2_VALIDATION.md`. Five reference
+images, independent decoding, repaired-CRC mutations and exhaustive prefix
+checks are pinned under `tests/fixtures/`. This checkpoint does not approve
+the format or start Stage 4. Native 68000 writer/reader, fragmentation and
+2 MiB evidence remain outstanding, and any executable counterexample must
+reconcile the specification and fixtures before user approval.
+
 ## Catalogue v2 Stage 3A architecture direction
 
 Stage 3A is an evidence checkpoint, not a format freeze. Adopt inline title

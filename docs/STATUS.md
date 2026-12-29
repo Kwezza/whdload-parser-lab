@@ -5,6 +5,28 @@ Milestone 6 title search/browsing are implemented on the memory/logging/job
 foundation. Profiles, ranking and selection have not started.
 The active development branch is `rewrite/whdfetch`.
 
+## Catalogue v2 Stage 3B.2 reference contract — 29 December 2026
+
+The host-only Stage 3B.2 checkpoint selects one coherent v2 byte layout and
+provides a deterministic writer, independent byte-only verifier, bounded
+ordinary-open proof, golden manifest and repaired-CRC negative tests. The
+five images are 325,072 Games, 80,144 Demos, 8,424 Magazines, 10,396
+GamesBeta and 1,580 DemosBeta bytes. All 5,121 archive identities, 22,243
+Games raw prefixes and 18,319 display-only Games prefixes round-trip.
+
+The initial header/directory is 192 bytes and the mandatory core includes no
+mask or normalized stream. Games proof counters are one 2,904-title visit,
+5,817 prefix bytes, 4,049 insertion positions, ten full spelling comparisons
+and four exception records with zero title-sized workspace. Two complete
+generations are byte-identical. Production C and the installed v1 image are
+unchanged. See [CATALOGUE_V2_STAGE3B2.md](CATALOGUE_V2_STAGE3B2.md),
+[CATALOGUE_V2_SPECIFICATION.md](CATALOGUE_V2_SPECIFICATION.md) and
+[CATALOGUE_V2_VALIDATION.md](CATALOGUE_V2_VALIDATION.md).
+
+The format remains unapproved. Native 68000/2 MiB memory, fragmentation,
+creation, paging, cancellation and timing qualification remain Stage 4
+acceptance evidence.
+
 ## Catalogue v2 Stage 3A host architecture research — 29 December 2026
 
 The host-only Stage 3A campaign corrects the Stage 2 search comparison by
