@@ -18,6 +18,19 @@ v2 records, never from a required v1 image or machine/process provenance.
 Production candidate verification uses bounded even-offset state, then the
 independent host oracle establishes byte and source equivalence.
 
+Stage 4C/4D keeps the frozen bytes and makes installation verification
+independent in C. Hash buckets accelerate extension lookup only: each candidate
+duplicate requires complete payload equality, and comparison I/O failure is
+fatal. The explicit 1 MiB/768 KiB workspace counts retained range and
+transformation arrays. A lower budget is a memory failure, not an unbounded
+fallback or format change. Measured host heap does not justify a 2 MiB claim
+because stack, executable, runtime, OS and fragmentation remain separate.
+
+Native acceptance is explicit-target-only. If `WinUAE6804` is offline or a
+required assign is absent, preserve host evidence and resume at status and
+assignment preflight rather than scanning, changing emulator settings or
+falling back to another machine.
+
 ## Catalogue v2 Stage 3B.2 exact reference contract
 
 The initial v2 approval candidate is one 192-byte header/directory followed by

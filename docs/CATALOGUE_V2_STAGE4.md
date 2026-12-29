@@ -131,3 +131,79 @@ stack initially. Confirm CPU, AmigaDOS assignments, output ownership and full
 report retrieval before cleanup. Do not install as a default catalogue and do
 not run WinUAE, Amigent, networking or publication as part of this Windows
 checkpoint.
+
+## 29 December 2026 completion checkpoint
+
+The standalone C verifier now checks the complete closed candidate:
+directory and integrity, title offsets/order/ranges, display canonicality,
+exceptions, prefix boundaries, dictionaries, definitions, extension domains
+and exact deduplication, variants and reconstructed archive tokens. Malformed
+data, unsupported data, memory, cancellation and I/O failures remain distinct.
+
+Extension processing uses bounded hash buckets and collision chains. Complete
+payload equality remains mandatory; comparison seek/read failures abort. The
+old Games writer counted 4,771,594 prior candidate positions and the old
+verifier counted 2,821,500. Indexed Games processing performs 2,445 writer
+probes and 1,597 complete comparisons, plus 278 verifier probes and zero
+equality comparisons. Demos performs 547/517 writer probes/comparisons and 13
+verifier probes.
+
+The optional final writer CLI argument is a workspace limit. The default is
+1,048,576 bytes and the tested constrained mode is 786,432 bytes; smaller limits
+fail as memory errors before activation. Host profile Games peaks at
+1,030,888 requested bytes at 1 MiB and 1,018,408 bytes at 768 KiB, with a
+798,720/786,240-byte largest request, 320-byte peak bookkeeping and no live
+blocks. Demos peaks at 1,030,888 bytes. Sampled Games/Demos owned disk
+high-water is 943,566/235,024 bytes. These exclude runtime heap, stack,
+executable, DOS and OS overhead and do not establish 2 MiB qualification.
+
+| Pack | Bytes | CRC32 | SHA-256 | Windows | WinUAE |
+|---|---:|---|---|---|---|
+| Games | 325,072 | `22e6b6ed` | `3b89d0e41196f9e878bd4029ff6a1a4faa35bd820edf5c14992530f8899ce301` | release/profile/debug, 1 MiB/768 KiB | pending |
+| Demos | 80,144 | `500a9442` | `85e4003fb483c17066d9261e9e35df27fcd9a1ef8ec27e78016dc0edfef3e9e4` | release/profile/debug, 1 MiB/768 KiB | pending |
+| Magazines | 8,424 | `2f26c1e0` | `d44fde2c6fdfffeeab767eaa0231239f5c3050920a36079c062a0699cc5327b3` | release/profile/debug, 1 MiB/768 KiB | pending |
+| GamesBeta | 10,396 | `eaae0e09` | `fc8264c8d819e87cd9bfdffb90a2ec49363f3f5d33b831083ddb073446d68d29` | release/profile/debug, 1 MiB/768 KiB | pending |
+| DemosBeta | 1,580 | `e51b768b` | `8b2c23bb5c2e366c68eeedef8a5dd733d1fc759f542f76eb57c661747c012411` | release/profile/debug, 1 MiB/768 KiB | pending |
+
+Each mode and budget generated all packs twice in separate directories with
+the pinned manifest hash unchanged. The independent decoder checked the full
+logical image. The C fault suite covers repaired-CRC title offsets, aliases,
+fact domains and archive tokens; forced complete hash collisions; early/late
+cancellation; low workspace; individual/persistent allocation failure;
+partial reads and failed writes, seeks, flushes and closes; promotion failure;
+and failed rollback. `make verify` passes in release, profile and debug with
+all 5,121 v1 identities, 22,243 Games raw prefixes and 47 Python controls.
+
+| 68000 mode | Bytes | SHA-256 |
+|---|---:|---|
+| release | 100,132 | `D425B313F1C085699878225967F53E65E08A16A19F3521E43C92A7CADF3C5DFF` |
+| profile | 100,820 | `F1DB983F5CF20BDC15EC6A04E50989EA3512F04C3926CB53D8CA0427B95E6860` |
+| debug | 103,468 | `6D32249B156CAA0B2704C1DE4AEC2463D8A960B8232AA440F571640D27D90EB6` |
+
+Three Windows release samples took 0.119–0.122 s for Games and 0.046–0.048 s
+for Demos. These are engineering context, not native timing.
+
+## Repeatable completion commands
+
+```bat
+make verify
+python tools\catalogue_v2_acceptance.py --writer build\host\profile\catalogue_build_v2.exe --output-dir build\catalogue-v2\completion\host-profile --workspace 786432
+```
+
+Native resume starts with an explicit-only target preflight:
+
+```text
+amiga_machines
+amiga_status machine=WinUAE6804
+```
+
+Continue only after the response identifies the intended 68000/no-FPU target
+and `C:`, `SYS:`, `T:`, `RAM:` and the host share are mounted in the same job
+context. Use a new `SYS:WHDBench/` child, 32,768-byte stack and DemosBeta,
+Magazines, GamesBeta, Demos, Games order. Retrieve and independently verify
+every output before cleanup.
+
+On 29 December, `WinUAE6804` resolved to `127.0.0.4`, but `amiga_status` failed
+with “device (or volume) is not mounted”. No deployment, reset, assignment
+change, fallback machine or physical-machine operation occurred. The exact
+resume point is the explicit status/assignment preflight above.

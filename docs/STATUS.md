@@ -18,6 +18,18 @@ The original-68000 release/profile/debug writers cross-compile successfully.
 Native execution, 2 MiB qualification and timing remain explicitly pending
 Stage 4E. See [CATALOGUE_V2_STAGE4.md](CATALOGUE_V2_STAGE4.md).
 
+Stage 4C/4D completion adds complete candidate semantics, collision-safe
+bounded extension indexing, explicit 768 KiB/1 MiB workspace controls and fault
+coverage. `make verify` passes in all modes, all five host images match at both
+budgets and release/profile/debug 68000 binaries cross-compile. Host profile
+Games peaks at 1,030,888 bytes at 1 MiB and 1,018,408 bytes at 768 KiB; this is
+not a 2 MiB qualification.
+
+Native Stage 4E remains pending: `WinUAE6804` at `127.0.0.4` was identified
+explicitly, but the status call failed because a required device/volume assign
+was not mounted. No native file was staged and no reset or physical-machine
+operation occurred. Verdict: **host complete, native evidence pending**.
+
 ## Catalogue v2 Stage 3B.2 reference contract — 29 December 2026
 
 The host-only Stage 3B.2 checkpoint selects one coherent v2 byte layout and
