@@ -95,7 +95,15 @@ typedef struct WHDF_CatalogueBuildOptions {
     const char *dat_path;
     const char *pack;
     const char *output_path;
+    size_t workspace_limit;
 } WHDF_CatalogueBuildOptions;
+
+typedef struct WHDF_CatalogueV2Stats {
+    unsigned long extension_inputs, extension_unique;
+    unsigned long hash_probes, payload_comparisons, payload_bytes;
+    unsigned long payload_reads, payload_seeks, workspace_limit;
+    unsigned long prior_pair_checks;
+} WHDF_CatalogueV2Stats;
 
 /* Build, fully verify and atomically install a sibling candidate with backup. */
 WHDF_CatalogueCode whdf_catalogue_build(const WHDF_CatalogueBuildOptions *options);
@@ -104,6 +112,15 @@ WHDF_CatalogueCode whdf_catalogue_build_v2_controlled(
     const WHDF_CatalogueBuildOptions *options,
     const WHDF_CatalogueControl *control);
 WHDF_CatalogueCode whdf_catalogue_v2_verify(const char *path);
+WHDF_CatalogueCode whdf_catalogue_v2_verify_controlled(
+    const char *path, const WHDF_CatalogueControl *control,
+    size_t workspace_limit);
+void whdf_catalogue_v2_writer_stats(WHDF_CatalogueV2Stats *out);
+void whdf_catalogue_v2_verifier_stats(WHDF_CatalogueV2Stats *out);
+#if WHDF_MEMDEBUG
+void whdf_catalogue_v2_force_writer_hash_collision(int enabled);
+void whdf_catalogue_v2_force_verifier_hash_collision(int enabled);
+#endif
 WHDF_Result whdf_catalogue_build_begin(const WHDF_CatalogueBuildOptions *options,
                                        const WHDF_Observer *observer,
                                        WHDF_Job **job);
