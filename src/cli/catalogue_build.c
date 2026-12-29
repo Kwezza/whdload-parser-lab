@@ -2,6 +2,7 @@
 #include "catalogue.h"
 #include "cli_break.h"
 #include <stdio.h>
+#include <string.h>
 
 static int cancel_query(void *context)
 {
@@ -12,6 +13,7 @@ static int cancel_query(void *context)
 int main(int argc, char **argv)
 {
     WHDF_CatalogueBuildOptions options;
+    memset(&options, 0, sizeof(options));
     WHDF_Observer observer = {NULL, NULL, cancel_query};
     WHDF_Job *job = NULL;
     WHDF_JobSummary summary;

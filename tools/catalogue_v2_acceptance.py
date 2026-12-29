@@ -37,6 +37,12 @@ def main() -> int:
         type=Path,
         default=ROOT / "tests/fixtures/catalogue_v2_reference.json",
     )
+    parser.add_argument(
+        "--workspace",
+        type=int,
+        default=None,
+        help="optional writer workspace limit in bytes",
+    )
     args = parser.parse_args()
     expected = json.loads(args.manifest.read_text(encoding="utf-8"))
     writer = args.writer.resolve()
@@ -54,6 +60,7 @@ def main() -> int:
                 [
                     str(writer), str(ROOT / "assets/defs"), pack,
                     str(ROOT / "assets/dats" / filename), str(candidate),
+                    *([str(args.workspace)] if args.workspace is not None else []),
                 ],
                 cwd=ROOT, check=True,
             )
@@ -80,6 +87,7 @@ def main() -> int:
             raise RuntimeError(f"{pack}: non-deterministic production output")
     evidence = {
         "writer": str(writer),
+        "workspace": args.workspace,
         "manifest_sha256": sha256(args.manifest),
         "deterministic": True,
         "packs": rows,

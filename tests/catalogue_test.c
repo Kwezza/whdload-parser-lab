@@ -249,6 +249,7 @@ int main(int argc, char **argv)
     WHDF_Job *job = NULL;
     CancelObserver cancel = {NULL, 0, 3};
     WHDF_Observer observer = {&cancel, cancel_event, never_cancel};
+    memset(&options, 0, sizeof(options));
     synthetic_bytes();
     if (argc != 5) {
         fprintf(stderr, "usage: catalogue_test defs Pack input.dat output.cat\n");
