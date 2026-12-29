@@ -462,7 +462,7 @@ def catalogue_identities(decoded: dict, sections: dict[str, bytes]) -> dict:
             label.decode("latin1")
         ]
         match = re.search(
-            rb"<revision>([^<]*)</revision>", dat_path.read_bytes()
+            rb"<version>([^<]*)</version>", dat_path.read_bytes()
         )
         revision = match.group(1) if match else b""
     if revision is None:
@@ -517,7 +517,7 @@ def load_inputs(v1_dir: Path, pack: str, build_inputs: bool) -> tuple[dict, Path
     decoded["label"] = pack
     source = ROOT / "assets/dats" / v1.PACK_FILES[pack]
     match = re.search(
-        rb"<revision>([^<]*)</revision>", source.read_bytes()
+        rb"<version>([^<]*)</version>", source.read_bytes()
     )
     decoded["dat_revision"] = match.group(1).decode("latin1") if match else ""
     return decoded, path

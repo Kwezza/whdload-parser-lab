@@ -80,7 +80,7 @@ writer use the same byte inputs:
 | Identity | CRC-32 input |
 |---|---|
 | pack | ASCII `WHDFPACK-v2\0`, then the exact canonical pack name |
-| release | exact UTF-8 bytes of the DAT `<revision>` text, or zero bytes when absent |
+| release | exact UTF-8 bytes of the DAT header `<version>` text, or zero bytes when absent |
 | source | for each archive in variant order: name length `u32`, size `u32`, CRC-present `u8`, CRC-valid `u8`, exact XML-decoded name bytes, CRC `u32` |
 | definition set | complete v2 section 6 followed by section 7, including canonical records, offsets and zero padding |
 | builder | the ten ASCII bytes `WHDFCAT-v2`, with no terminator |

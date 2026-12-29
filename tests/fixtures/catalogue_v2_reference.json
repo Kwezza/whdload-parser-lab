@@ -13,7 +13,7 @@
         "titles": 797,
         "variants": 904
       },
-      "crc32": "9e1e4359",
+      "crc32": "500a9442",
       "dat": "assets/dats/Demo(2026-03-23).dat",
       "dat_sha256": "e87adea847ee20045256f5f4ea77f2d69331afb5ae75447dab3a8556bb101707",
       "definition_count": 357,
@@ -75,7 +75,7 @@
         "builder": "7e131381",
         "definition_set": "a00bb4f0",
         "pack": "60d74a79",
-        "release": "00000000",
+        "release": "375e273c",
         "source": "213e1c06"
       },
       "pack": "Demos",
@@ -163,7 +163,7 @@
         "raw_prefix_checks": 6013,
         "variant_tuples": 904
       },
-      "sha256": "60dcc9330a2c4471627bd92c0bcfeb5d1396b390c006225292969440c82bc8f1",
+      "sha256": "85e4003fb483c17066d9261e9e35df27fcd9a1ef8ec27e78016dc0edfef3e9e4",
       "source_v1": "build/catalogue-analysis/stage1/catalogues/Demos.cat",
       "source_v1_sha256": "3dc602af40123c21025a0861fb8992a8251a7b041f9652c5d24c484647e80711",
       "unique_extensions": 387
@@ -175,7 +175,7 @@
         "titles": 11,
         "variants": 12
       },
-      "crc32": "b4f0164f",
+      "crc32": "e51b768b",
       "dat": "assets/dats/DemB(2026-04-20).dat",
       "dat_sha256": "88516fb393bdfe1a121a4b915d5add898f64df0cdd91b7589dc2fb1d94c7652e",
       "definition_count": 4,
@@ -237,7 +237,7 @@
         "builder": "7e131381",
         "definition_set": "cfa9298e",
         "pack": "c7527edd",
-        "release": "00000000",
+        "release": "33804e3f",
         "source": "b7eace25"
       },
       "pack": "DemosBeta",
@@ -325,7 +325,7 @@
         "raw_prefix_checks": 136,
         "variant_tuples": 12
       },
-      "sha256": "5b0c3d5009ac49d9e88c48ee753b87f19cbfa8ce4c5206fb1de5883f544fde63",
+      "sha256": "8b2c23bb5c2e366c68eeedef8a5dd733d1fc759f542f76eb57c661747c012411",
       "source_v1": "build/catalogue-analysis/stage1/catalogues/DemosBeta.cat",
       "source_v1_sha256": "9ab36e2d300754a33468338b6e011f0b579baeeb0c04bd12acc7da7b92f3c395",
       "unique_extensions": 7
@@ -337,7 +337,7 @@
         "titles": 2904,
         "variants": 3973
       },
-      "crc32": "fa88447b",
+      "crc32": "22e6b6ed",
       "dat": "assets/dats/Game(2026-04-17).dat",
       "dat_sha256": "a2ab24377b7b88790e7733f8407442b6564893b0e75198fd7f36ad52facde946",
       "definition_count": 111,
@@ -399,7 +399,7 @@
         "builder": "7e131381",
         "definition_set": "6a625ef5",
         "pack": "52fa4f74",
-        "release": "00000000",
+        "release": "86c9885f",
         "source": "a6b0621e"
       },
       "pack": "Games",
@@ -487,7 +487,7 @@
         "raw_prefix_checks": 22243,
         "variant_tuples": 3973
       },
-      "sha256": "fefa875e303fcaeafa88169d3c1ab7a59f1b5f2a1f37d522ab0c97dc01482a1f",
+      "sha256": "3b89d0e41196f9e878bd4029ff6a1a4faa35bd820edf5c14992530f8899ce301",
       "source_v1": "build/catalogue-analysis/stage1/catalogues/Games.cat",
       "source_v1_sha256": "651750f088a51a1db2d8433d04cb91fa8aa331430035dd8d546657d822d1b98f",
       "unique_extensions": 2376
@@ -499,7 +499,7 @@
         "titles": 107,
         "variants": 128
       },
-      "crc32": "02f01de8",
+      "crc32": "eaae0e09",
       "dat": "assets/dats/GamB(2026-04-26).dat",
       "dat_sha256": "9e0e3c09e877a5e0a8d81cb4d458720e1fbccddfadf96ffa499294e0a108a87d",
       "definition_count": 22,
@@ -561,7 +561,7 @@
         "builder": "7e131381",
         "definition_set": "0e929590",
         "pack": "db0e6f84",
-        "release": "00000000",
+        "release": "dae3eb0a",
         "source": "488f27cc"
       },
       "pack": "GamesBeta",
@@ -649,7 +649,7 @@
         "raw_prefix_checks": 1112,
         "variant_tuples": 128
       },
-      "sha256": "acdb2e36354a2434f4302f75ac789b27689ee6605e585e3240ef6bf62d6e3f29",
+      "sha256": "fc8264c8d819e87cd9bfdffb90a2ec49363f3f5d33b831083ddb073446d68d29",
       "source_v1": "build/catalogue-analysis/stage1/catalogues/GamesBeta.cat",
       "source_v1_sha256": "4ea544c7c47a58fe9696140a6e8b6e1b9b0af1b8efb853b7f6354613fd406de8",
       "unique_extensions": 33
@@ -661,7 +661,7 @@
         "titles": 103,
         "variants": 104
       },
-      "crc32": "bcbcb91d",
+      "crc32": "2f26c1e0",
       "dat": "assets/dats/Mags(2025-07-24).dat",
       "dat_sha256": "d85daf5b050f3655d18a07dbc0d0df0913d4013d8ec2b3761ba0bcdc7ed8cf38",
       "definition_count": 24,
@@ -723,7 +723,7 @@
         "builder": "7e131381",
         "definition_set": "772f000c",
         "pack": "a7d70fb5",
-        "release": "00000000",
+        "release": "17b03f55",
         "source": "de172f64"
       },
       "pack": "Magazines",
@@ -811,7 +811,7 @@
         "raw_prefix_checks": 257,
         "variant_tuples": 104
       },
-      "sha256": "2c50f8a69e2e82311a29f0c54a58990625c3f59dd803d6ceb294afe1ab987c79",
+      "sha256": "d44fde2c6fdfffeeab767eaa0231239f5c3050920a36079c062a0699cc5327b3",
       "source_v1": "build/catalogue-analysis/stage1/catalogues/Magazines.cat",
       "source_v1_sha256": "ecefb2013aa050682c1b54c1136a80b4aa032a92dc0bf2c30cb602fa8d520ac8",
       "unique_extensions": 25
@@ -819,7 +819,7 @@
   },
   "provenance": {
     "logical_input_route": "v1 production writer -> analyse_catalogue_v1 independent decode",
-    "revision": "dfa83437402e409f70ba71c84fac35da0757efa5",
+    "revision": "74270cf1a0f5d1bb3655bbddcdd76aeef294668b",
     "v1_baseline_revision": "2e0649add8090fb4027fd617a3dfdc85d312f41b"
   },
   "schema": "whdfetch.catalogue-v2.reference-manifest/1"
