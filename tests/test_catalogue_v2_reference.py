@@ -296,6 +296,74 @@ class CatalogueV2ReferenceTests(unittest.TestCase):
         decoded = verify.decode_image(reference.repair_crc(bytes(image)), "optional")
         self.assertEqual(len(decoded["sections"]), len(reference.SECTIONS))
 
+    def test_backwards_exact_extension_start_and_payload_first_use_are_legal(self):
+        decoded = {
+            "extensions": [
+                {"index": 0, "payload": b"\0\0\0\0\0\0"},
+                {"index": 1, "payload": b"\0\0\0\1\0\0"},
+                {"index": 2, "payload": b"\0\0\0\0\0\0"},
+            ],
+        }
+        data, offsets, mapping = reference.encode_extensions(
+            decoded, {(2, 1): 1}
+        )
+        variants = [
+            {"extension_offset": offsets[mapping[0]]},
+            {"extension_offset": offsets[mapping[1]]},
+            {"extension_offset": offsets[mapping[0]]},
+        ]
+        result = verify.decode_extensions(data, variants)
+        self.assertEqual([row["extension_offset"] for row in variants],
+                         [4, 10, 4])
+        self.assertEqual(result["start_bitmap_bytes"], 1)
+
+    def test_extension_boundary_rejects_interior_skipped_and_orphan(self):
+        data, offsets, _ = reference.encode_extensions({
+            "extensions": [
+                {"index": 0, "payload": b"\0\0\0\0\0\0"},
+                {"index": 1, "payload": b"\0\0\0\1\0\0"},
+            ],
+        }, {(2, 1): 1})
+        with self.assertRaises(verify.VerifyError):
+            verify.decode_extensions(data, [{"extension_offset": offsets[0] + 2},
+                                             {"extension_offset": offsets[0]}])
+        with self.assertRaises(verify.VerifyError):
+            verify.decode_extensions(data, [{"extension_offset": offsets[1]},
+                                             {"extension_offset": offsets[1]}])
+        with self.assertRaises(verify.VerifyError):
+            verify.decode_extensions(data, [{"extension_offset": offsets[0]}])
+
+    def test_every_inter_section_padding_byte_is_checked_after_crc_repair(self):
+        decoded = verify.decode_image(self.games_image, "padding-source")
+        available = 0
+        for name, row in decoded["sections"].items():
+            del name
+            end = row["offset"] + row["length"]
+            following = min(
+                (other["offset"] for other in decoded["sections"].values()
+                 if other["offset"] >= end), default=len(self.games_image)
+            )
+            for position in range(end, following):
+                available += 1
+                damaged = self.changed(
+                    self.games_image, position, b"\x01", crc=True
+                )
+                self.assert_rejected(damaged, f"padding-{position}")
+        self.assertGreater(available, 0)
+
+    def test_v2_identities_are_independent_of_v1_header(self):
+        left = dict(self.small_v1)
+        right = dict(self.small_v1)
+        left["header"] = dict(left["header"])
+        right["header"] = dict(right["header"])
+        for key in ("pack_id", "release_id", "source_id",
+                    "definition_id", "build_id"):
+            left["header"][key] = 0
+            right["header"][key] = 0xffffffff
+        left_image, _ = reference.encode_image(left)
+        right_image, _ = reference.encode_image(right)
+        self.assertEqual(left_image, right_image)
+
     def test_unsigned_boundaries_fail_before_native_conversion(self):
         for bits in (8, 16, 32):
             for value in (0, 255, 256, 65534, 65535, 65536, 0xFFFFFFFF):

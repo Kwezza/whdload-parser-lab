@@ -152,22 +152,29 @@ record, and verify:
 - equal padded payloads do not appear twice;
 - newly first-seen variant references follow unique record order.
 
+The preferred ordinary-open strategy is a bit for every possible even
+section-relative byte position. It indexes only after rejecting an odd or
+out-of-bounds reference and costs `((section_length + 1) / 2 + 7) / 8` bytes.
+For Games this is 5,537 bytes for the 88,584-byte section, not the 297-byte
+count-ordinal bitmap previously suggested. The count-ordinal approach remains
+invalid because a byte offset cannot be mapped to it without additional state.
+The first valid payload starts at offset four after the section count; offset
+zero never means “present record”.
+
 Two implementation strategies are permitted:
 
 | Strategy | Temporary state for `n` unique records | Main property |
 |---|---:|---|
-| Compact seen bitmap | `(n + 7) / 8` bytes plus one record cursor | exact referenced/no-orphan proof |
+| Even-byte start bitmap | `((s + 1) / 2 + 7) / 8` bytes plus one record cursor | exact byte-offset start proof |
 | First-use order | no title-sized bitmap; one next-record index and a membership test | compact, but pointer-to-start is still mandatory |
 
-The reference decoder traverses with a bounded offset map for reporting. A
-production 68000 reader must use a bitmap or equivalent linear first-use
-validation without hidden title/extension-sized candidate lists. Exact
-temporary bytes are `(extension_count + 7) >> 3`; the Games count is 2,376,
-so the bitmap is 297 bytes. The peak overlap with that bitmap is one 68000
-reader stack frame plus the separately owned extension section; no payload
-copy is required. If a bitmap cannot be allocated, full verification may
-stream the variant references in file order with a checked O(references)
-fallback, but ordinary open must not accept an unchecked interior pointer.
+The reference decoder traverses with an even-byte bitmap. A production 68000
+reader must allocate that bounded state or fail ordinary open. The peak overlap
+is the 5,537-byte Games bitmap, one 68000 reader stack frame and the separately
+owned extension section; no payload copy is required. Cancellation and every
+success/error exit release the bitmap exactly once. Full verification compares
+the complete unpadded payload for every newly seen record to enforce
+canonical deduplication; the boundary bitmap alone is not a uniqueness proof.
 
 ## Archive-to-title lookup
 
@@ -208,7 +215,7 @@ must not advertise that capability.
 |---|---|
 | genuine absence | use defined core semantics |
 | deliberate skip of a known optional section | use validated core |
-| optional allocation failure | use validated core |
+| genuine optional allocation failure | use separately validated core |
 | unsafe optional extent/flags | reject candidate or, only after image isolation, skip known optional extent without authority |
 | semantically stale accelerator | disable it and use core |
 | unsafe required core | hard failure; no incomplete search fallback |

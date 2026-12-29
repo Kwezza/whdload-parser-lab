@@ -201,6 +201,8 @@ def parse_directory(data: bytes) -> tuple[dict, dict]:
     for row in present:
         if row["offset"] != (cursor + 3) & ~3:
             raise VerifyError("non-canonical inter-section padding or overlap")
+        if any(data[cursor:row["offset"]]):
+            raise VerifyError("nonzero inter-section padding")
         if row["offset"] > len(data) - row["length"]:
             raise VerifyError(f"{row['name']}: invalid section extent")
         cursor = row["offset"] + row["length"]
@@ -444,16 +446,26 @@ def decode_extensions(data: bytes, variants: list[dict]) -> dict:
     count = u32(data, 0)
     cursor = 4
     rows = []
+    even_positions = (len(data) + 1) >> 1
+    start_bitmap = bytearray((even_positions + 7) >> 3)
+    start_count = 0
     starts = {}
     for index in range(count):
         need(data, cursor, 6, "extension header")
         fact_count = u16(data, cursor)
+        if fact_count > (0xffffffff - 6) // 13:
+            raise VerifyError("extension fact count overflows layout")
         raw_length = 6 + fact_count * 13
         record_length = (raw_length + 1) & ~1
         need(data, cursor, record_length, "extension record")
         payload = data[cursor:cursor + raw_length]
         if any(data[cursor + raw_length:cursor + record_length]):
             raise VerifyError("extension padding")
+        if cursor & 1:
+            raise VerifyError("extension record starts on an odd offset")
+        bit = cursor >> 1
+        start_bitmap[bit >> 3] |= 1 << (bit & 7)
+        start_count += 1
         starts[cursor] = index
         rows.append({"index": index, "offset": cursor, "payload": payload})
         cursor += record_length
@@ -464,9 +476,12 @@ def decode_extensions(data: bytes, variants: list[dict]) -> dict:
         row["extension_offset"] for row in variants
         if row["extension_offset"] != MISSING32
     ]
-    if any(reference not in starts for reference in references):
+    if any(reference & 1 or reference >= len(data) or
+           not (start_bitmap[(reference >> 1) >> 3] &
+                (1 << ((reference >> 1) & 7)))
+           for reference in references):
         raise VerifyError("extension reference does not point to record start")
-    if set(references) != set(starts):
+    if start_count != count or len(set(references)) != count:
         raise VerifyError("orphan extension block")
     payloads = [row["payload"] for row in rows]
     if len(payloads) != len(set(payloads)):
@@ -480,7 +495,10 @@ def decode_extensions(data: bytes, variants: list[dict]) -> dict:
             raise VerifyError("extensions are not in variant first-use order")
         seen.add(reference)
         next_index += 1
-    return {"rows": rows, "starts": starts, "references": references}
+    return {
+        "rows": rows, "starts": starts, "references": references,
+        "start_bitmap_bytes": len(start_bitmap),
+    }
 
 
 def validate_extension(payload: bytes, definitions: list[dict]) -> None:

@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import shutil
 import struct
@@ -43,6 +44,8 @@ SECTIONS = (
 HEADER_SIZE = HEADER_FIXED_SIZE + len(SECTIONS) * DIRECTORY_ENTRY_SIZE
 SECTION_BY_NAME = {name: identifier for identifier, name, _flags in SECTIONS}
 IGNORED = b" -'"
+BUILDER_RULES_TAG = b"WHDFCAT-v2"
+PACK_IDENTITY_TAG = b"WHDFPACK-v2\0"
 
 
 class ReferenceError(ValueError):
@@ -395,6 +398,7 @@ def encode_image(decoded: dict) -> tuple[bytes, dict]:
             checked_unsigned(len(section), 32, "section length"),
         ))
         payload += section
+    identities = catalogue_identities(decoded, sections)
     header = bytearray(HEADER_SIZE)
     header[:8] = MAGIC
     struct.pack_into(">HHHH", header, 8, FORMAT_VERSION, SEARCH_RULE_VERSION,
@@ -402,11 +406,11 @@ def encode_image(decoded: dict) -> tuple[bytes, dict]:
     struct.pack_into(
         ">IIIIII", header, 16,
         checked_unsigned(HEADER_SIZE + len(payload), 32, "total image size"),
-        checked_unsigned(decoded["header"]["pack_id"], 32, "pack ID"),
-        checked_unsigned(decoded["header"]["release_id"], 32, "release ID"),
-        checked_unsigned(decoded["header"]["source_id"], 32, "source ID"),
-        checked_unsigned(decoded["header"]["definition_id"], 32, "definition ID"),
-        checked_unsigned(decoded["header"]["build_id"], 32, "builder ID")
+        checked_unsigned(identities["pack_id"], 32, "pack ID"),
+        checked_unsigned(identities["release_id"], 32, "release ID"),
+        checked_unsigned(identities["source_id"], 32, "source ID"),
+        checked_unsigned(identities["definition_id"], 32, "definition ID"),
+        checked_unsigned(identities["build_id"], 32, "builder ID")
     )
     struct.pack_into(
         ">IIII", header, 40,
@@ -434,6 +438,44 @@ def encode_image(decoded: dict) -> tuple[bytes, dict]:
             in zip(directory, SECTIONS)
         },
         **experiment,
+    }
+
+
+def canonical_source_bytes(decoded: dict) -> bytes:
+    result = bytearray()
+    for row in decoded["archives"]:
+        result += struct.pack(
+            ">IIBB", len(row["name"]), row["size"], row["crc_present"],
+            row["crc_valid"]
+        )
+        result += row["name"]
+        result += struct.pack(">I", row["crc"])
+    return bytes(result)
+
+
+def catalogue_identities(decoded: dict, sections: dict[str, bytes]) -> dict:
+    """Derive stable v2 provenance without consulting a v1 binary header."""
+    label = str(decoded.get("pack", decoded.get("label", ""))).encode("latin1")
+    revision = decoded.get("dat_revision")
+    if revision is None and label in (name.encode("latin1") for name in PACK_ORDER):
+        dat_path = ROOT / "assets/dats" / v1.PACK_FILES[
+            label.decode("latin1")
+        ]
+        match = re.search(
+            rb"<revision>([^<]*)</revision>", dat_path.read_bytes()
+        )
+        revision = match.group(1) if match else b""
+    if revision is None:
+        revision = b""
+    if isinstance(revision, str):
+        revision = revision.encode("latin1")
+    definitions = sections["definitions"] + sections["definition_offsets"]
+    return {
+        "pack_id": crc32(PACK_IDENTITY_TAG + label),
+        "release_id": crc32(revision),
+        "source_id": crc32(canonical_source_bytes(decoded)),
+        "definition_id": crc32(definitions),
+        "build_id": crc32(BUILDER_RULES_TAG),
     }
 
 
@@ -472,6 +514,12 @@ def load_inputs(v1_dir: Path, pack: str, build_inputs: bool) -> tuple[dict, Path
             "and definitions"
         )
     decoded = v1.decode_catalogue_bytes(path.read_bytes(), path.name)
+    decoded["label"] = pack
+    source = ROOT / "assets/dats" / v1.PACK_FILES[pack]
+    match = re.search(
+        rb"<revision>([^<]*)</revision>", source.read_bytes()
+    )
+    decoded["dat_revision"] = match.group(1).decode("latin1") if match else ""
     return decoded, path
 
 
@@ -672,6 +720,13 @@ def generate_one(pack: str, output_dir: Path, v1_dir: Path,
         "sha256": hashlib.sha256(image).hexdigest(),
         "crc32": f"{struct.unpack_from('>I', image, 64)[0]:08x}",
         "file_bytes": len(image),
+        "identities": {
+            "pack": f"{struct.unpack_from('>I', image, 20)[0]:08x}",
+            "release": f"{struct.unpack_from('>I', image, 24)[0]:08x}",
+            "source": f"{struct.unpack_from('>I', image, 28)[0]:08x}",
+            "definition_set": f"{struct.unpack_from('>I', image, 32)[0]:08x}",
+            "builder": f"{struct.unpack_from('>I', image, 36)[0]:08x}",
+        },
         "source_v1": v1.repository_path(source),
         "source_v1_sha256": sha256(source),
         "dat": v1.repository_path(dat),

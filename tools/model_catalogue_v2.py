@@ -1458,6 +1458,7 @@ def baseline_decode(pack: str, v1_dir: Path) -> tuple[dict, Path, dict]:
         raise ModelError(f"missing Stage 1 image: {path}")
     raw = path.read_bytes()
     decoded = v1.decode_catalogue_bytes(raw, v1.repository_path(path))
+    decoded["pack"] = pack
     analysis_path = v1_dir / f"{pack}.json"
     if not analysis_path.is_file():
         raise ModelError(f"missing Stage 1 analysis: {analysis_path}")

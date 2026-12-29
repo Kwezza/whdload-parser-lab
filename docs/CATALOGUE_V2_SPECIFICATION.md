@@ -71,10 +71,27 @@ ignored bytes, matching or exception identity changes the search-rules
 version. Rebuilding the same logical source with another valid implementation
 must not change the bytes.
 
-The release/source/definition/builder identities are supplied from the source
-manifest. They are not file timestamps, absolute paths, compiler identifiers,
-process IDs, host names or elapsed times. Nondeterministic provenance belongs
-in an external manifest.
+The release/source/definition/builder identities are reproducible CRC-32 values
+derived from the exact inputs below. They do not depend on a v1 binary, a
+pre-existing manifest, timestamps, absolute paths, compiler identifiers, Git
+state, process IDs, host names or elapsed time. The reference and production
+writer use the same byte inputs:
+
+| Identity | CRC-32 input |
+|---|---|
+| pack | ASCII `WHDFPACK-v2\0`, then the exact canonical pack name |
+| release | exact UTF-8 bytes of the DAT `<revision>` text, or zero bytes when absent |
+| source | for each archive in variant order: name length `u32`, size `u32`, CRC-present `u8`, CRC-valid `u8`, exact XML-decoded name bytes, CRC `u32` |
+| definition set | complete v2 section 6 followed by section 7, including canonical records, offsets and zero padding |
+| builder | the ten ASCII bytes `WHDFCAT-v2`, with no terminator |
+
+Unknown DAT revision state hashes the empty byte sequence. Identity fields
+describe logical source/content inputs, not emitted image bytes. Definition
+identity therefore tracks the sorted local definition numbering. Builder
+identity describes the stable builder rules tag and changes only when an
+incompatible deterministic generation rule is changed independently of the
+format version. The whole-image CRC at bytes 64–67 remains a separate integrity
+value and is never an identity input.
 
 ## Section directory
 
@@ -106,9 +123,10 @@ Section flags currently use only bit 0 (`0x0001`, required by the core). Other
 bits must be zero. A future known optional section is allowed to have flags
 zero. For an unknown section, flags zero means the entire payload is
 independently skippable and cannot alter core results; a set required bit must
-cause an unsupported-required-section outcome. An unknown optional section may
-never define title identity, matching, archive recovery, definitions or any
-other core semantic.
+cause an unsupported-required-section outcome. Unknown optional entries are
+represented solely by directory entries; optional summary bits are reserved and
+must be zero. An unknown optional section may never define title identity,
+matching, archive recovery, definitions or any other core semantic.
 
 Section IDs must be nonzero and unique. Present payloads and zero-length
 mandatory arrays must be in file-offset order without gaps except 0–3 zero
@@ -390,9 +408,26 @@ facts. A fingerprint is only a hint and must be followed by complete equality.
 Padding is never part of identity.
 
 Variants identify the exact start offset of one shared payload or
-`0xffffffff`. The writer assigns a unique record the first time its payload is
-seen in variant order and emits it in that order. Every unique record must be
-referenced; an orphan is invalid. A backward or interior pointer is invalid.
+`0xffffffff`. Offset zero is not an absent marker: section 9 starts with a
+four-byte count and the first legal payload starts at offset four. The writer
+assigns a unique record the first time its payload is seen in variant order and
+emits it at the next canonical boundary. Every later reference may reuse an
+earlier exact start, including a backward reference in A, B, A order. A first
+reference to unseen payload must select the next canonical record. Interior,
+forward-skipping, odd, out-of-section, orphan, count-inconsistent and
+misordered first-use references are invalid.
+
+An executable bounded validator may allocate one bit per possible even
+section-relative byte position. For length `n`, allocation is
+`((n + 1) / 2 + 7) / 8`, computed with checked arithmetic; the 88,584-byte
+Games section therefore needs 5,537 bytes. As the stream is parsed, every new
+header, payload extent, padding byte and field domain is checked before its
+start bit is marked. A reference is reusable only when its even-position bit
+is already marked. At completion, record count, unique referenced-start count,
+canonical final padding and orphan absence must agree. Failure to allocate
+validation state is an allocation failure, not an unchecked fallback. The
+bitmap proves boundaries, not payload uniqueness; full verification separately
+compares each complete unpadded payload and enforces canonical deduplication.
 Batch size, scratch storage, sort algorithm, hash choice and host iteration
 order must not alter canonical bytes.
 

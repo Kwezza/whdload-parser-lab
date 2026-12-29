@@ -13,7 +13,7 @@
         "titles": 797,
         "variants": 904
       },
-      "crc32": "e06fc335",
+      "crc32": "9e1e4359",
       "dat": "assets/dats/Demo(2026-03-23).dat",
       "dat_sha256": "e87adea847ee20045256f5f4ea77f2d69331afb5ae75447dab3a8556bb101707",
       "definition_count": 357,
@@ -71,6 +71,13 @@
       },
       "file_bytes": 80144,
       "filename": "images/Demos.v2.reference.cat",
+      "identities": {
+        "builder": "7e131381",
+        "definition_set": "a00bb4f0",
+        "pack": "60d74a79",
+        "release": "00000000",
+        "source": "213e1c06"
+      },
       "pack": "Demos",
       "proof": {
         "allocations": 0,
@@ -156,7 +163,7 @@
         "raw_prefix_checks": 6013,
         "variant_tuples": 904
       },
-      "sha256": "231236fb17e98080f3c5259c7fa26aeb924b26f16bb7548d656eb4cfc937d57e",
+      "sha256": "60dcc9330a2c4471627bd92c0bcfeb5d1396b390c006225292969440c82bc8f1",
       "source_v1": "build/catalogue-analysis/stage1/catalogues/Demos.cat",
       "source_v1_sha256": "3dc602af40123c21025a0861fb8992a8251a7b041f9652c5d24c484647e80711",
       "unique_extensions": 387
@@ -168,7 +175,7 @@
         "titles": 11,
         "variants": 12
       },
-      "crc32": "c0c0a476",
+      "crc32": "b4f0164f",
       "dat": "assets/dats/DemB(2026-04-20).dat",
       "dat_sha256": "88516fb393bdfe1a121a4b915d5add898f64df0cdd91b7589dc2fb1d94c7652e",
       "definition_count": 4,
@@ -226,6 +233,13 @@
       },
       "file_bytes": 1580,
       "filename": "images/DemosBeta.v2.reference.cat",
+      "identities": {
+        "builder": "7e131381",
+        "definition_set": "cfa9298e",
+        "pack": "c7527edd",
+        "release": "00000000",
+        "source": "b7eace25"
+      },
       "pack": "DemosBeta",
       "proof": {
         "allocations": 0,
@@ -311,7 +325,7 @@
         "raw_prefix_checks": 136,
         "variant_tuples": 12
       },
-      "sha256": "40f8e1af8948831c40471b37ea78044f139c8ed62a2ca6125033db78a41a48af",
+      "sha256": "5b0c3d5009ac49d9e88c48ee753b87f19cbfa8ce4c5206fb1de5883f544fde63",
       "source_v1": "build/catalogue-analysis/stage1/catalogues/DemosBeta.cat",
       "source_v1_sha256": "9ab36e2d300754a33468338b6e011f0b579baeeb0c04bd12acc7da7b92f3c395",
       "unique_extensions": 7
@@ -323,7 +337,7 @@
         "titles": 2904,
         "variants": 3973
       },
-      "crc32": "62faaef8",
+      "crc32": "fa88447b",
       "dat": "assets/dats/Game(2026-04-17).dat",
       "dat_sha256": "a2ab24377b7b88790e7733f8407442b6564893b0e75198fd7f36ad52facde946",
       "definition_count": 111,
@@ -381,6 +395,13 @@
       },
       "file_bytes": 325072,
       "filename": "images/Games.v2.reference.cat",
+      "identities": {
+        "builder": "7e131381",
+        "definition_set": "6a625ef5",
+        "pack": "52fa4f74",
+        "release": "00000000",
+        "source": "a6b0621e"
+      },
       "pack": "Games",
       "proof": {
         "allocations": 0,
@@ -466,7 +487,7 @@
         "raw_prefix_checks": 22243,
         "variant_tuples": 3973
       },
-      "sha256": "88aacc2fd437f25436b1ff5aa6e89066664a4fa9cd8fcf0ad58c512e87b35388",
+      "sha256": "fefa875e303fcaeafa88169d3c1ab7a59f1b5f2a1f37d522ab0c97dc01482a1f",
       "source_v1": "build/catalogue-analysis/stage1/catalogues/Games.cat",
       "source_v1_sha256": "651750f088a51a1db2d8433d04cb91fa8aa331430035dd8d546657d822d1b98f",
       "unique_extensions": 2376
@@ -478,7 +499,7 @@
         "titles": 107,
         "variants": 128
       },
-      "crc32": "2ff21b0d",
+      "crc32": "02f01de8",
       "dat": "assets/dats/GamB(2026-04-26).dat",
       "dat_sha256": "9e0e3c09e877a5e0a8d81cb4d458720e1fbccddfadf96ffa499294e0a108a87d",
       "definition_count": 22,
@@ -536,6 +557,13 @@
       },
       "file_bytes": 10396,
       "filename": "images/GamesBeta.v2.reference.cat",
+      "identities": {
+        "builder": "7e131381",
+        "definition_set": "0e929590",
+        "pack": "db0e6f84",
+        "release": "00000000",
+        "source": "488f27cc"
+      },
       "pack": "GamesBeta",
       "proof": {
         "allocations": 0,
@@ -621,7 +649,7 @@
         "raw_prefix_checks": 1112,
         "variant_tuples": 128
       },
-      "sha256": "200e3c8e18bb14139f767ffa32e9e40117668c84a5c49e2c5bf01c62b6ab5537",
+      "sha256": "acdb2e36354a2434f4302f75ac789b27689ee6605e585e3240ef6bf62d6e3f29",
       "source_v1": "build/catalogue-analysis/stage1/catalogues/GamesBeta.cat",
       "source_v1_sha256": "4ea544c7c47a58fe9696140a6e8b6e1b9b0af1b8efb853b7f6354613fd406de8",
       "unique_extensions": 33
@@ -633,7 +661,7 @@
         "titles": 103,
         "variants": 104
       },
-      "crc32": "69d0b7bc",
+      "crc32": "bcbcb91d",
       "dat": "assets/dats/Mags(2025-07-24).dat",
       "dat_sha256": "d85daf5b050f3655d18a07dbc0d0df0913d4013d8ec2b3761ba0bcdc7ed8cf38",
       "definition_count": 24,
@@ -691,6 +719,13 @@
       },
       "file_bytes": 8424,
       "filename": "images/Magazines.v2.reference.cat",
+      "identities": {
+        "builder": "7e131381",
+        "definition_set": "772f000c",
+        "pack": "a7d70fb5",
+        "release": "00000000",
+        "source": "de172f64"
+      },
       "pack": "Magazines",
       "proof": {
         "allocations": 0,
@@ -776,7 +811,7 @@
         "raw_prefix_checks": 257,
         "variant_tuples": 104
       },
-      "sha256": "c97fea8a5d28f83b536306f2eef734e081d14a14d57e98510fd73feaa8c1cc40",
+      "sha256": "2c50f8a69e2e82311a29f0c54a58990625c3f59dd803d6ceb294afe1ab987c79",
       "source_v1": "build/catalogue-analysis/stage1/catalogues/Magazines.cat",
       "source_v1_sha256": "ecefb2013aa050682c1b54c1136a80b4aa032a92dc0bf2c30cb602fa8d520ac8",
       "unique_extensions": 25
@@ -784,7 +819,7 @@
   },
   "provenance": {
     "logical_input_route": "v1 production writer -> analyse_catalogue_v1 independent decode",
-    "revision": "f245a16c25808e439125eedf9157a97dfd344c81",
+    "revision": "dfa83437402e409f70ba71c84fac35da0757efa5",
     "v1_baseline_revision": "2e0649add8090fb4027fd617a3dfdc85d312f41b"
   },
   "schema": "whdfetch.catalogue-v2.reference-manifest/1"
