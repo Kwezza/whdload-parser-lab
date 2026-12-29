@@ -5,6 +5,19 @@ Milestone 6 title search/browsing are implemented on the memory/logging/job
 foundation. Profiles, ranking and selection have not started.
 The active development branch is `rewrite/whdfetch`.
 
+## Catalogue v2 Stage 4 production writer — 29 December 2026
+
+The opt-in `catalogue_build_v2` path now writes every v2 section directly from
+the local DAT and editable definitions, verifies the closed candidate and
+activates it without involving Python or a v1 image. All five production
+candidates match the independently pinned reference byte-for-byte twice in
+release, profile and debug host modes. The Games writer retains 2,376 complete
+extension payloads from 3,973 variants with canonical backward sharing.
+
+The original-68000 release/profile/debug writers cross-compile successfully.
+Native execution, 2 MiB qualification and timing remain explicitly pending
+Stage 4E. See [CATALOGUE_V2_STAGE4.md](CATALOGUE_V2_STAGE4.md).
+
 ## Catalogue v2 Stage 3B.2 reference contract — 29 December 2026
 
 The host-only Stage 3B.2 checkpoint selects one coherent v2 byte layout and

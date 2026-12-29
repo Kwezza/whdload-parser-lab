@@ -99,6 +99,11 @@ typedef struct WHDF_CatalogueBuildOptions {
 
 /* Build, fully verify and atomically install a sibling candidate with backup. */
 WHDF_CatalogueCode whdf_catalogue_build(const WHDF_CatalogueBuildOptions *options);
+WHDF_CatalogueCode whdf_catalogue_build_v2(const WHDF_CatalogueBuildOptions *options);
+WHDF_CatalogueCode whdf_catalogue_build_v2_controlled(
+    const WHDF_CatalogueBuildOptions *options,
+    const WHDF_CatalogueControl *control);
+WHDF_CatalogueCode whdf_catalogue_v2_verify(const char *path);
 WHDF_Result whdf_catalogue_build_begin(const WHDF_CatalogueBuildOptions *options,
                                        const WHDF_Observer *observer,
                                        WHDF_Job **job);

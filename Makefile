@@ -47,7 +47,7 @@ CORE := $(MEMORY) $(BUILD)/src/core/log.o $(BUILD)/src/core/job.o
 PARSER := $(MEMORY) $(BUILD)/src/parser/csv.o $(BUILD)/src/parser/definitions.o $(BUILD)/src/parser/filename.o $(BUILD)/src/parser/audit.o $(BUILD)/src/parser/dat.o
 CATALOGUE := $(MEMORY) $(BUILD)/src/catalogue/io.o $(BUILD)/src/catalogue/format.o $(BUILD)/src/catalogue/reader.o
 SEARCH := $(CATALOGUE) $(BUILD)/src/catalogue/search.o
-CATALOGUE_BUILDER := $(CORE) $(BUILD)/src/catalogue/io.o $(BUILD)/src/catalogue/format.o $(BUILD)/src/catalogue/reader.o $(BUILD)/src/catalogue/builder.o $(BUILD)/src/parser/csv.o $(BUILD)/src/parser/definitions.o $(BUILD)/src/parser/filename.o $(BUILD)/src/parser/dat.o
+CATALOGUE_BUILDER := $(CORE) $(BUILD)/src/catalogue/io.o $(BUILD)/src/catalogue/format.o $(BUILD)/src/catalogue/reader.o $(BUILD)/src/catalogue/builder.o $(BUILD)/src/catalogue/v2_verify.o $(BUILD)/src/parser/csv.o $(BUILD)/src/parser/definitions.o $(BUILD)/src/parser/filename.o $(BUILD)/src/parser/dat.o
 PARSER_AUDIT := $(BUILD)/parser_audit$(EXT)
 PARSER_TEST := $(BUILD)/parser_test$(EXT)
 CLIENT := $(BUILD)/src/platform/cli_break.o
@@ -57,15 +57,21 @@ JOB_TEST := $(BUILD)/job_test$(EXT)
 BENCH := $(BUILD)/memory_bench$(EXT)
 DIRECT := $(BUILD)/memory_direct$(EXT)
 CATALOGUE_BUILD := $(BUILD)/catalogue_build$(EXT)
+CATALOGUE_BUILD_V2 := $(BUILD)/catalogue_build_v2$(EXT)
 CATALOGUE_TEST := $(BUILD)/catalogue_test$(EXT)
 CATALOGUE_READ := $(BUILD)/catalogue_read$(EXT)
+CATALOGUE_V2_TEST := $(BUILD)/catalogue_v2_test$(EXT)
 CATALOGUE_SEARCH := $(BUILD)/catalogue_search$(EXT)
 SEARCH_TEST := $(BUILD)/search_test$(EXT)
 ALIAS_TEST := $(BUILD)/alias_preparation_test$(EXT)
 SEARCH_BENCH := $(BUILD)/search_bench$(EXT)
 
-.PHONY: all test amiga-test benchmark verify regression source-check parser-test parser-audit catalogue-test search-test search-benchmark alias-test
+.PHONY: all test amiga-test benchmark verify regression source-check parser-test parser-audit catalogue-test catalogue-v2-test amiga-catalogue-v2 search-test search-benchmark alias-test
 all: $(APP)
+
+help:
+	@echo catalogue v2: make TARGET=host catalogue-v2-test
+	@echo 68000 writer: make TARGET=amiga amiga-catalogue-v2
 
 $(BUILD)/%.o: %.c $(wildcard include/*.h) $(wildcard src/parser/internal.h) Makefile
 	@$(PYTHON) -c "from pathlib import Path; Path('$(@D)').mkdir(parents=True, exist_ok=True)"
@@ -87,6 +93,12 @@ $(PARSER_TEST): $(PARSER) $(BUILD)/src/core/log.o $(BUILD)/src/core/job.o $(BUIL
 	$(CC) $(LDFLAGS) $^ -o $@
 
 $(CATALOGUE_BUILD): $(CATALOGUE_BUILDER) $(CLIENT) $(BUILD)/src/cli/catalogue_build.o
+	$(CC) $(LDFLAGS) $^ -o $@
+
+$(CATALOGUE_BUILD_V2): $(CATALOGUE_BUILDER) $(CLIENT) $(BUILD)/src/cli/catalogue_build_v2.o
+	$(CC) $(LDFLAGS) $^ -o $@
+
+$(CATALOGUE_V2_TEST): $(CATALOGUE_BUILDER) $(BUILD)/tests/catalogue_v2_test.o
 	$(CC) $(LDFLAGS) $^ -o $@
 
 $(CATALOGUE_TEST): $(CATALOGUE_BUILDER) $(BUILD)/tests/catalogue_test.o
@@ -122,6 +134,8 @@ parser-audit: $(PARSER_AUDIT)
 
 catalogue-test: $(CATALOGUE_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_READ)
 
+catalogue-v2-test: $(CATALOGUE_BUILD_V2) $(CATALOGUE_V2_TEST)
+
 search-test: $(SEARCH_TEST) $(ALIAS_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_SEARCH)
 search-benchmark: $(SEARCH_BENCH) $(CATALOGUE_BUILD)
 
@@ -137,6 +151,9 @@ test: $(TEST) $(JOB_TEST) $(APP) $(PARSER_TEST) $(PARSER_AUDIT) $(CATALOGUE_TEST
 	$(PYTHON) tools/search_verify.py $(SEARCH_TEST) $(CATALOGUE_SEARCH) $(CATALOGUE_BUILD) $(ALIAS_TEST) $(MODE)
 catalogue-test: $(CATALOGUE_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_READ) $(PARSER_AUDIT)
 	$(PYTHON) tools/catalogue_verify.py $(MODE)
+catalogue-v2-test: $(CATALOGUE_BUILD_V2) $(CATALOGUE_V2_TEST)
+	$(subst /,\,$(CATALOGUE_V2_TEST))
+	$(PYTHON) tools/catalogue_v2_acceptance.py
 search-test: $(SEARCH_TEST) $(ALIAS_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_SEARCH)
 	$(PYTHON) tools/search_verify.py $(SEARCH_TEST) $(CATALOGUE_SEARCH) $(CATALOGUE_BUILD) $(ALIAS_TEST) $(MODE)
 benchmark: $(BENCH) $(DIRECT)
@@ -147,6 +164,8 @@ parser-test: $(PARSER_TEST) $(PARSER_AUDIT) source-check
 
 test: amiga-test
 amiga-test: $(TEST) $(JOB_TEST) $(APP) $(PARSER_TEST) $(PARSER_AUDIT) $(CATALOGUE_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_READ) $(SEARCH_TEST) $(ALIAS_TEST) $(CATALOGUE_SEARCH) $(SEARCH_BENCH) $(BENCH) $(DIRECT) source-check
+	@echo Cross-compiled 68000 binaries in $(BUILD). Hardware execution is a separate check.
+amiga-catalogue-v2: $(CATALOGUE_BUILD_V2)
 	@echo Cross-compiled 68000 binaries in $(BUILD). Hardware execution is a separate check.
 benchmark: $(BENCH) $(DIRECT)
 	@echo Cross-compiled 68000 benchmarks in $(BUILD). Run on Amiga to measure.

@@ -3,6 +3,21 @@
 The preparation decisions below are historical. The memory-foundation decision
 and jobs-foundation decisions at the end record the newly authorised scope.
 
+## Catalogue v2 Stage 4 production route
+
+Keep the v1 builder and default installed catalogue unchanged. The v2 writer is
+a separate API and executable, reuses the established streaming parser and
+current-prefix sort, and writes a closed candidate in ten canonical section
+streams. A v1-magic destination is rejected; a valid v2 destination uses the
+existing backup/activation policy.
+
+Shared extension fingerprints only shortlist records. Canonical identity is
+complete remapped payload equality, and v2 variants hold exact section-byte
+offsets. Identity fields are derived from pack/tagged source data and emitted
+v2 records, never from a required v1 image or machine/process provenance.
+Production candidate verification uses bounded even-offset state, then the
+independent host oracle establishes byte and source equivalence.
+
 ## Catalogue v2 Stage 3B.2 exact reference contract
 
 The initial v2 approval candidate is one 192-byte header/directory followed by

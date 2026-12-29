@@ -43,7 +43,7 @@ typedef struct Builder {
     WHDF_Definitions *definitions;
     WHDF_Parser *parser;
     FILE *dat, *titles, *variants, *archives, *extensions, *prefix, *aliases;
-    char scratch[9][512];
+    char scratch[20][512];
     Range range;
     VersionEntry *versions;
     unsigned int version_count, pack, pack_id;
@@ -51,10 +51,12 @@ typedef struct Builder {
     unsigned long extension_count;
     unsigned long expected_archives;
     unsigned long source_crc;
+    unsigned long source_v2_crc;
     unsigned long write_source_crc;
     unsigned long source_length;
     unsigned long dat_revision_id;
     WHDF_Job *job;
+    const WHDF_CatalogueControl *control;
 } Builder;
 
 static const char *suffixes[SUFFIX_CAP] = {
@@ -94,7 +96,9 @@ static unsigned int folded_prefix(const char *text)
 
 static int build_cancelled(Builder *builder)
 {
-    return builder->job && whdf_job_cancel_requested(builder->job);
+    return (builder->job && whdf_job_cancel_requested(builder->job)) ||
+           (builder->control && builder->control->cancelled &&
+            builder->control->cancelled(builder->control->context));
 }
 
 static void build_progress(Builder *builder, unsigned long phase,
@@ -369,6 +373,21 @@ static int write_archive(Builder *builder, const BuildItem *item,
     whdf_put_be16(variant + 10, extension);
     if (!write_exact(builder->variants, variant, sizeof(variant)))
         return 0;
+    {
+        unsigned char source[10];
+        whdf_put_be32(source, (unsigned long)name_length);
+        whdf_put_be32(source + 4, item->size);
+        source[8] = (unsigned char)item->crc_present;
+        source[9] = (unsigned char)item->crc_valid;
+        builder->source_v2_crc =
+            crc_update(builder->source_v2_crc, source, sizeof(source));
+        builder->source_v2_crc =
+            crc_update(builder->source_v2_crc,
+                       (const unsigned char *)item->name, name_length);
+        whdf_put_be32(source, item->crc32);
+        builder->source_v2_crc =
+            crc_update(builder->source_v2_crc, source, 4);
+    }
     ++builder->variant_count;
     ++builder->archive_count;
     return 1;
@@ -757,24 +776,28 @@ static int write_definitions(FILE *out, Builder *builder)
     return write_exact(out, count_bytes, sizeof(count_bytes));
 }
 
-static unsigned long stream_crc(FILE *file, int *ok)
+static unsigned long stream_crc_from(FILE *file, unsigned long crc, int *ok)
 {
     unsigned char buffer[4096];
-    unsigned long crc = 0xffffffffUL;
     size_t count;
     long position = ftell(file);
     if (position < 0 || fseek(file, 0, SEEK_SET) != 0) {
         *ok = 0;
         return 0;
     }
-
     while ((count = fread(buffer, 1, sizeof(buffer), file)) != 0)
         crc = crc_update(crc, buffer, count);
     if (ferror(file) || fseek(file, position, SEEK_SET) != 0) {
         *ok = 0;
         return 0;
     }
-    return crc ^ 0xffffffffUL;
+    return crc;
+}
+
+static unsigned long stream_crc(FILE *file, int *ok)
+{
+    unsigned long crc = stream_crc_from(file, 0xffffffffUL, ok);
+    return *ok ? crc ^ 0xffffffffUL : 0;
 }
 
 static unsigned long release_identity(const Builder *builder)
@@ -785,6 +808,821 @@ static unsigned long release_identity(const Builder *builder)
         crc_update(builder->dat_revision_id,
                    (const unsigned char *)pack, strlen(pack)),
         (const unsigned char *)"\0", 1);
+}
+
+typedef struct V2Definition {
+    unsigned int field, id, local;
+    unsigned long source_offset, length, output_offset;
+} V2Definition;
+
+typedef struct V2Extension {
+    unsigned long hash, offset;
+    unsigned int length;
+} V2Extension;
+
+static int v2_definition_compare(const void *left, const void *right)
+{
+    const V2Definition *a = (const V2Definition *)left;
+    const V2Definition *b = (const V2Definition *)right;
+    if (a->field != b->field)
+        return a->field < b->field ? -1 : 1;
+    if (a->id != b->id)
+        return a->id < b->id ? -1 : 1;
+    return 0;
+}
+
+static unsigned int v2_definition_local(
+    const V2Definition *rows, unsigned int count,
+    unsigned int field, unsigned int id)
+{
+    unsigned int low = 0, high = count;
+    if (!id)
+        return 0;
+    while (low < high) {
+        unsigned int middle = low + (high - low) / 2;
+        if (rows[middle].field < field ||
+            (rows[middle].field == field && rows[middle].id < id))
+            low = middle + 1;
+        else
+            high = middle;
+    }
+    if (low == count || rows[low].field != field || rows[low].id != id)
+        return 0;
+    return rows[low].local;
+}
+
+static int v2_copy_record(FILE *input, unsigned long source_offset,
+                          FILE *output, unsigned long length)
+{
+    unsigned char buffer[4096];
+    unsigned long copied = 0;
+    if (fseek(input, (long)source_offset, SEEK_SET) != 0)
+        return 0;
+    while (copied < length) {
+        size_t chunk = length - copied > sizeof(buffer) ?
+            sizeof(buffer) : (size_t)(length - copied);
+        if (fread(buffer, 1, chunk, input) != chunk ||
+            !write_exact(output, buffer, chunk))
+            return 0;
+        copied += (unsigned long)chunk;
+    }
+    return 1;
+}
+
+static int v2_build_definitions(
+    Builder *builder, V2Definition **rows_out, unsigned int *count_out,
+    FILE **definitions_out, FILE **offsets_out)
+{
+    FILE *source = NULL, *output = NULL, *offsets = NULL;
+    V2Definition *rows = NULL;
+    unsigned char header[8], count_bytes[2], word[4], zero = 0;
+    unsigned int count = 0, i;
+    unsigned long cursor = 2, size;
+    source = open_scratch(builder->scratch[9], sizeof(builder->scratch[9]),
+                          builder->scratch[0], "v2-def-source");
+    if (!source || !write_definitions(source, builder) ||
+        fflush(source) != 0 || fseek(source, 0, SEEK_SET) != 0 ||
+        fread(count_bytes, 1, 2, source) != 2)
+        goto fail;
+    count = whdf_be16(count_bytes);
+    if (count) {
+        rows = (V2Definition *)whdf_calloc(count, sizeof(*rows));
+        if (!rows)
+            goto fail;
+    }
+    for (i = 0; i < count; ++i) {
+        if (build_cancelled(builder))
+            goto fail;
+        if (fseek(source, (long)cursor, SEEK_SET) != 0 ||
+            fread(header, 1, sizeof(header), source) != sizeof(header))
+            goto fail;
+        size = 8UL + whdf_be16(header + 4) + whdf_be16(header + 6);
+        size += size & 1UL;
+        rows[i].field = header[0];
+        rows[i].id = whdf_be16(header + 2);
+        rows[i].source_offset = cursor;
+        rows[i].length = size;
+        cursor += size;
+    }
+    qsort(rows, count, sizeof(*rows), v2_definition_compare);
+    output = open_scratch(builder->scratch[10], sizeof(builder->scratch[10]),
+                          builder->scratch[0], "v2-definitions");
+    offsets = open_scratch(builder->scratch[11], sizeof(builder->scratch[11]),
+                           builder->scratch[0], "v2-definition-offsets");
+    if (!output || !offsets || !write_exact(output, count_bytes, 2))
+        goto fail;
+    for (i = 0; i < count; ++i) {
+        rows[i].local = i + 1;
+        rows[i].output_offset = file_position(output);
+        whdf_put_be32(word, rows[i].output_offset);
+        if (!write_exact(offsets, word, 4) ||
+            !v2_copy_record(source, rows[i].source_offset, output,
+                            rows[i].length))
+            goto fail;
+    }
+    while (file_position(output) & 3UL)
+        if (!write_exact(output, &zero, 1))
+            goto fail;
+    if (fflush(output) != 0 || fflush(offsets) != 0)
+        goto fail;
+    if (fclose(source) != 0) {
+        source = NULL;
+        goto fail;
+    }
+    *rows_out = rows;
+    *count_out = count;
+    *definitions_out = output;
+    *offsets_out = offsets;
+    return 1;
+fail:
+    if (source) fclose(source);
+    if (output) fclose(output);
+    if (offsets) fclose(offsets);
+    whdf_free(rows);
+    return 0;
+}
+
+static unsigned long v2_hash_payload(const unsigned char *data,
+                                     unsigned int length)
+{
+    unsigned long hash = 2166136261UL;
+    unsigned int i;
+    for (i = 0; i < length; ++i) {
+        hash ^= data[i];
+        hash *= 16777619UL;
+    }
+    return hash;
+}
+
+static int v2_payload_equal(FILE *file, unsigned long offset,
+                            const unsigned char *data, unsigned int length)
+{
+    unsigned char buffer[256];
+    unsigned int position = 0;
+    if (fseek(file, (long)offset, SEEK_SET) != 0)
+        return 0;
+    while (position < length) {
+        unsigned int chunk = length - position > sizeof(buffer) ?
+            (unsigned int)sizeof(buffer) : length - position;
+        if (fread(buffer, 1, chunk, file) != chunk ||
+            memcmp(buffer, data + position, chunk) != 0)
+            return 0;
+        position += chunk;
+    }
+    return 1;
+}
+
+static int v2_build_extensions(
+    Builder *builder, const V2Definition *definitions,
+    unsigned int definition_count, FILE **output_out,
+    unsigned long **mapping_out)
+{
+    FILE *output = NULL;
+    V2Extension *unique = NULL;
+    unsigned long *mapping = NULL;
+    unsigned char header[6], fact[13], count_bytes[4] = {0, 0, 0, 0};
+    unsigned char *payload = NULL, zero = 0;
+    unsigned int record, old_count = builder->extension_count, unique_count = 0;
+    unsigned int facts, fact_index, local, length;
+    unsigned long hash, existing, offset;
+    int found;
+    output = open_scratch(builder->scratch[12], sizeof(builder->scratch[12]),
+                          builder->scratch[0], "v2-extensions");
+    if (!output || !write_exact(output, count_bytes, 4) ||
+        fseek(builder->extensions, 0, SEEK_SET) != 0)
+        goto fail;
+    if (old_count) {
+        unique = (V2Extension *)whdf_calloc(old_count, sizeof(*unique));
+        mapping = (unsigned long *)whdf_calloc(old_count, sizeof(*mapping));
+        if (!unique || !mapping)
+            goto fail;
+    }
+    for (record = 0; record < old_count; ++record) {
+        if (build_cancelled(builder))
+            goto fail;
+        long append_position = ftell(output);
+        if (fread(header, 1, sizeof(header), builder->extensions) !=
+                sizeof(header))
+            goto fail;
+        facts = whdf_be16(header);
+        length = 6 + facts * 13U;
+        payload = (unsigned char *)whdf_malloc(length);
+        if (!payload)
+            goto fail;
+        memcpy(payload, header, 6);
+        local = v2_definition_local(definitions, definition_count,
+                                    WHDF_PLATFORM, whdf_be16(header + 2));
+        if (whdf_be16(header + 2) && !local)
+            goto fail;
+        whdf_put_be16(payload + 2, local);
+        local = v2_definition_local(definitions, definition_count,
+                                    WHDF_PLATFORM, whdf_be16(header + 4));
+        if (whdf_be16(header + 4) && !local)
+            goto fail;
+        whdf_put_be16(payload + 4, local);
+        for (fact_index = 0; fact_index < facts; ++fact_index) {
+            unsigned int field, external, qualifier;
+            if (fread(fact, 1, sizeof(fact), builder->extensions) !=
+                    sizeof(fact))
+                goto fail;
+            field = fact[0];
+            external = whdf_be16(fact + 1);
+            qualifier = whdf_be16(fact + 3);
+            local = v2_definition_local(definitions, definition_count,
+                                        field, external);
+            if (external && !local)
+                goto fail;
+            if (qualifier && field == WHDF_PERSON) {
+                qualifier = v2_definition_local(
+                    definitions, definition_count, WHDF_MODIFICATION, qualifier);
+                if (!qualifier)
+                    goto fail;
+            }
+            memcpy(payload + 6 + fact_index * 13U, fact, sizeof(fact));
+            whdf_put_be16(payload + 6 + fact_index * 13U + 1, local);
+            whdf_put_be16(payload + 6 + fact_index * 13U + 3, qualifier);
+        }
+        if ((length & 1U) && fread(fact, 1, 1, builder->extensions) != 1)
+            goto fail;
+        hash = v2_hash_payload(payload, length);
+        found = 0;
+        for (existing = 0; existing < unique_count; ++existing) {
+            if (unique[existing].hash == hash &&
+                unique[existing].length == length &&
+                v2_payload_equal(output, unique[existing].offset,
+                                 payload, length)) {
+                mapping[record] = unique[existing].offset;
+                found = 1;
+                break;
+            }
+        }
+        if (!found) {
+            if (append_position < 0 ||
+                fseek(output, append_position, SEEK_SET) != 0)
+                goto fail;
+            offset = (unsigned long)append_position;
+            unique[unique_count].hash = hash;
+            unique[unique_count].offset = offset;
+            unique[unique_count].length = length;
+            mapping[record] = offset;
+            ++unique_count;
+            if (!write_exact(output, payload, length) ||
+                ((length & 1U) && !write_exact(output, &zero, 1)))
+                goto fail;
+        } else if (append_position < 0 ||
+                   fseek(output, append_position, SEEK_SET) != 0) {
+            goto fail;
+        }
+        whdf_free(payload);
+        payload = NULL;
+    }
+    while (file_position(output) & 3UL)
+        if (!write_exact(output, &zero, 1))
+            goto fail;
+    if (fseek(output, 0, SEEK_SET) != 0)
+        goto fail;
+    whdf_put_be32(count_bytes, unique_count);
+    if (!write_exact(output, count_bytes, 4) || fflush(output) != 0)
+        goto fail;
+    whdf_free(unique);
+    *output_out = output;
+    *mapping_out = mapping;
+    return 1;
+fail:
+    whdf_free(payload);
+    whdf_free(unique);
+    whdf_free(mapping);
+    if (output) fclose(output);
+    return 0;
+}
+
+static int v2_fold_byte(unsigned char value)
+{
+    return value >= 'a' && value <= 'z' ? value - 32 : value;
+}
+
+static int v2_normalise_equal(const char *left, const char *right)
+{
+    while (*left || *right) {
+        while (*left == ' ' || *left == '-' || *left == '\'') ++left;
+        while (*right == ' ' || *right == '-' || *right == '\'') ++right;
+        if (v2_fold_byte((unsigned char)*left) !=
+            v2_fold_byte((unsigned char)*right))
+            return 0;
+        if (*left) ++left;
+        if (*right) ++right;
+    }
+    return 1;
+}
+
+static unsigned int v2_search_prefix(const char *text)
+{
+    unsigned int result = 0, count = 0;
+    for (; *text && count < 2; ++text) {
+        unsigned char value = (unsigned char)*text;
+        if (value == ' ' || value == '-' || value == '\'')
+            continue;
+        value = (unsigned char)v2_fold_byte(value);
+        result = count == 0 ? (unsigned int)value << 8 : result | value;
+        ++count;
+    }
+    return result;
+}
+
+static int v2_insertion_descriptor(const char *raw, const char *display,
+                                   unsigned char **positions_out,
+                                   unsigned int *count_out)
+{
+    unsigned int source = 0, output = 0, count = 0, i;
+    size_t raw_length = strlen(raw), display_length = strlen(display);
+    unsigned char *positions = NULL;
+    if (display_length < raw_length)
+        return 0;
+    if (display_length != raw_length) {
+        positions = (unsigned char *)whdf_malloc(
+            (display_length - raw_length) * sizeof(*positions));
+        if (!positions)
+            return -1;
+    }
+    for (i = 0; i < display_length; ++i) {
+        unsigned char byte = (unsigned char)display[i];
+        if (source < raw_length && byte == (unsigned char)raw[source])
+            ++source;
+        else if (byte == 0x20 && output <= 255)
+            positions[count++] = (unsigned char)output;
+        else {
+            whdf_free(positions);
+            return 0;
+        }
+        ++output;
+    }
+    if (source != raw_length) {
+        whdf_free(positions);
+        return 0;
+    }
+    *positions_out = positions;
+    *count_out = count;
+    return 1;
+}
+
+static int v2_build_titles(
+    Builder *builder, FILE **titles_out, FILE **offsets_out,
+    FILE **exceptions_out)
+{
+    FILE *titles = NULL, *offsets = NULL, *exceptions = NULL;
+    unsigned char title_header[12], alias_header[6], value[4], padding = 0;
+    unsigned char old_header[8], exception[8], *positions = NULL;
+    char raw[WHDF_NAME_CAP], display[WHDF_NAME_CAP], *alias = NULL;
+    unsigned long title_index = 0, exception_count = 0;
+    unsigned long alias_index = 0xffffffffUL, alias_position;
+    unsigned int alias_length = 0, kind, position_count;
+    long alias_next;
+    titles = open_scratch(builder->scratch[13], sizeof(builder->scratch[13]),
+                          builder->scratch[0], "v2-titles");
+    offsets = open_scratch(builder->scratch[14], sizeof(builder->scratch[14]),
+                           builder->scratch[0], "v2-title-offsets");
+    exceptions = open_scratch(builder->scratch[15],
+                              sizeof(builder->scratch[15]),
+                              builder->scratch[0], "v2-exceptions");
+    if (!titles || !offsets || !exceptions ||
+        !write_exact(exceptions, value, 4) ||
+        fseek(builder->titles, 0, SEEK_SET) != 0 ||
+        fseek(builder->aliases, 0, SEEK_SET) != 0)
+        goto fail;
+    alias_next = ftell(builder->aliases);
+    for (;;) {
+        if (build_cancelled(builder))
+            goto fail;
+        unsigned int raw_length, display_length;
+        size_t got = fread(old_header, 1, sizeof(old_header), builder->titles);
+        if (got == 0 && feof(builder->titles))
+            break;
+        if (got != sizeof(old_header))
+            goto fail;
+        raw_length = whdf_be16(old_header + 4);
+        if (raw_length >= sizeof(raw) ||
+            fread(raw, 1, raw_length, builder->titles) != raw_length)
+            goto fail;
+        raw[raw_length] = 0;
+        if ((raw_length & 1U) &&
+            fread(&padding, 1, 1, builder->titles) != 1)
+            goto fail;
+        if (alias_next >= 0 && alias_index == 0xffffffffUL) {
+            alias_position = (unsigned long)alias_next;
+            if (fseek(builder->aliases, (long)alias_position, SEEK_SET) == 0 &&
+                fread(alias_header, 1, sizeof(alias_header), builder->aliases) ==
+                    sizeof(alias_header)) {
+                alias_index = whdf_be32(alias_header);
+                alias_length = whdf_be16(alias_header + 4);
+                if (alias_length >= sizeof(display))
+                    goto fail;
+                alias = (char *)whdf_malloc(alias_length + 1);
+                if (!alias ||
+                    fread(alias, 1, alias_length, builder->aliases) != alias_length)
+                    goto fail;
+                alias[alias_length] = 0;
+                {
+                    unsigned long consumed = 6UL + alias_length;
+                    while (consumed & 3UL) {
+                        if (fread(&padding, 1, 1, builder->aliases) != 1)
+                            goto fail;
+                        ++consumed;
+                    }
+                }
+                alias_next = ftell(builder->aliases);
+            } else if (!feof(builder->aliases))
+                goto fail;
+        }
+        if (alias_index == title_index) {
+            strcpy(display, alias);
+            alias_index = 0xffffffffUL;
+            whdf_free(alias);
+            alias = NULL;
+        } else
+            strcpy(display, raw);
+        positions = NULL;
+        position_count = 0;
+        if (strcmp(raw, display) == 0) {
+            kind = 0;
+            display_length = 0;
+        } else {
+            int insert = v2_insertion_descriptor(raw, display, &positions,
+                                                  &position_count);
+            if (insert < 0)
+                goto fail;
+            if (insert) {
+                kind = 1;
+                display_length = position_count;
+            } else {
+                kind = v2_normalise_equal(raw, display) ? 2 : 3;
+                display_length = (unsigned int)strlen(display);
+            }
+        }
+        whdf_put_be32(value, (unsigned long)ftell(titles));
+        if (!write_exact(offsets, value, 4))
+            goto fail;
+        memcpy(title_header, old_header, 4);
+        memcpy(title_header + 4, old_header + 4, 4);
+        title_header[8] = (unsigned char)kind;
+        title_header[9] = 0;
+        whdf_put_be16(title_header + 10, display_length);
+        if (!write_exact(titles, title_header, 12) ||
+            !write_exact(titles, raw, raw_length) ||
+            !write_exact(titles, kind == 1 ? (const void *)positions :
+                                  (const void *)(kind ? display : ""),
+                         display_length) ||
+            (((12UL + raw_length + display_length) & 1UL) &&
+             !write_exact(titles, &padding, 1)))
+            goto fail;
+        whdf_free(positions);
+        positions = NULL;
+        {
+            unsigned int raw_prefix = v2_search_prefix(raw);
+            unsigned int folded_raw =
+                (unsigned int)v2_fold_byte((unsigned char)raw[0]) << 8;
+            if (raw[1])
+                folded_raw |=
+                    (unsigned int)v2_fold_byte((unsigned char)raw[1]);
+            if (folded_raw != raw_prefix) {
+                exception[0] = 1;
+                exception[1] = 0;
+                whdf_put_be16(exception + 2, raw_prefix);
+                whdf_put_be32(exception + 4, title_index);
+                if (!write_exact(exceptions, exception, 8))
+                    goto fail;
+                ++exception_count;
+            }
+            if (kind == 3) {
+                exception[0] = 2;
+                exception[1] = 0;
+                whdf_put_be16(exception + 2, v2_search_prefix(display));
+                whdf_put_be32(exception + 4, title_index);
+                if (!write_exact(exceptions, exception, 8))
+                    goto fail;
+                ++exception_count;
+            }
+        }
+        ++title_index;
+    }
+    while (file_position(titles) & 3UL)
+        if (!write_exact(titles, &padding, 1))
+            goto fail;
+    while ((4UL + exception_count * 8UL) & 3UL)
+        if (!write_exact(exceptions, &padding, 1))
+            goto fail;
+    whdf_put_be32(value, exception_count);
+    if (fseek(exceptions, 0, SEEK_SET) != 0 ||
+        !write_exact(exceptions, value, 4) ||
+        fflush(titles) != 0 || fflush(offsets) != 0 ||
+        fflush(exceptions) != 0)
+        goto fail;
+    if (alias_index != 0xffffffffUL)
+        goto fail;
+    *titles_out = titles;
+    *offsets_out = offsets;
+    *exceptions_out = exceptions;
+    return 1;
+fail:
+    whdf_free(positions);
+    whdf_free(alias);
+    if (titles) fclose(titles);
+    if (offsets) fclose(offsets);
+    if (exceptions) fclose(exceptions);
+    return 0;
+}
+
+static int v2_append(FILE *out, FILE *input,
+                     unsigned long *offset, unsigned long *length)
+{
+    unsigned char buffer[4096], zero = 0;
+    size_t count;
+    long position = ftell(out);
+    unsigned long file_length;
+    if (position < 0 || fseek(input, 0, SEEK_SET) != 0)
+        return 0;
+    *offset = (unsigned long)position;
+    while ((count = fread(buffer, 1, sizeof(buffer), input)) != 0)
+        if (!write_exact(out, buffer, count))
+            return 0;
+    if (ferror(input))
+        return 0;
+    position = ftell(out);
+    if (position < 0 || (unsigned long)position < *offset)
+        return 0;
+    file_length = (unsigned long)position;
+    *length = file_length - *offset;
+    while (file_length & 3UL) {
+        if (!write_exact(out, &zero, 1))
+            return 0;
+        ++file_length;
+    }
+    return 1;
+}
+
+static int v2_build_prefix(Builder *builder, FILE *titles,
+                           FILE *title_offsets, FILE **output_out)
+{
+    FILE *output = NULL;
+    unsigned char row[6], value[4], zero = 0;
+    unsigned long i, title, *old_offsets = NULL, *new_offsets = NULL;
+    unsigned long cursor = 0, record_length, key_length;
+    unsigned char title_header[8], one[4];
+    output = open_scratch(builder->scratch[16], sizeof(builder->scratch[16]),
+                          builder->scratch[0], "v2-prefix");
+    if (!output || fseek(builder->prefix, 0, SEEK_SET) != 0)
+        goto fail;
+    for (i = 0; i < builder->prefix_count; ++i) {
+        if (fread(row, 1, sizeof(row), builder->prefix) != sizeof(row) ||
+            !write_exact(output, row, 2))
+            goto fail;
+    }
+    while (file_position(output) & 3UL)
+        if (!write_exact(output, &zero, 1))
+            goto fail;
+    if (fseek(builder->prefix, 0, SEEK_SET) != 0)
+        goto fail;
+    old_offsets = (unsigned long *)whdf_calloc(builder->title_count + 1,
+                                                sizeof(*old_offsets));
+    new_offsets = (unsigned long *)whdf_calloc(builder->title_count + 1,
+                                                sizeof(*new_offsets));
+    if (!old_offsets || !new_offsets)
+        goto fail;
+    if (fseek(builder->titles, 0, SEEK_SET) != 0 ||
+        fseek(title_offsets, 0, SEEK_SET) != 0)
+        goto fail;
+    for (title = 0; title < builder->title_count; ++title) {
+        if (fread(title_header, 1, sizeof(title_header), builder->titles) !=
+                sizeof(title_header) ||
+            fread(one, 1, 4, title_offsets) != 4)
+            goto fail;
+        key_length = whdf_be16(title_header + 4);
+        old_offsets[title] = cursor;
+        new_offsets[title] = whdf_be32(one);
+        record_length = (8UL + key_length + 1UL) & ~1UL;
+        if (fseek(builder->titles, (long)key_length + (record_length - 8UL -
+                                                      key_length),
+                 SEEK_CUR) != 0)
+            goto fail;
+        cursor += record_length;
+    }
+    old_offsets[builder->title_count] =
+        (file_position(builder->titles) + 3UL) & ~3UL;
+    new_offsets[builder->title_count] = (file_position(titles) + 3UL) & ~3UL;
+    for (i = 0; i < builder->prefix_count; ++i) {
+        unsigned long boundary;
+        if (fread(row, 1, sizeof(row), builder->prefix) != sizeof(row))
+            goto fail;
+        boundary = whdf_be32(row + 2);
+        for (title = 0; title <= builder->title_count; ++title)
+            if (old_offsets[title] == boundary)
+                break;
+        if (title > builder->title_count)
+            goto fail;
+        whdf_put_be32(value, new_offsets[title]);
+        if (!write_exact(output, value, 4))
+            goto fail;
+    }
+    whdf_put_be32(value, new_offsets[builder->title_count]);
+    if (!write_exact(output, value, 4) || fflush(output) != 0)
+        goto fail;
+    whdf_free(old_offsets);
+    whdf_free(new_offsets);
+    *output_out = output;
+    return 1;
+fail:
+    whdf_free(old_offsets);
+    whdf_free(new_offsets);
+    if (output) fclose(output);
+    return 0;
+}
+
+static int v2_build_variants(Builder *builder, const unsigned long *extensions,
+                             FILE **output_out)
+{
+    FILE *output = NULL;
+    unsigned char row[12], encoded[12];
+    unsigned int old_extension;
+    output = open_scratch(builder->scratch[17], sizeof(builder->scratch[17]),
+                          builder->scratch[0], "v2-variants");
+    if (!output || fseek(builder->variants, 0, SEEK_SET) != 0)
+        goto fail;
+    while (fread(row, 1, sizeof(row), builder->variants) == sizeof(row)) {
+        old_extension = whdf_be16(row + 10);
+        memcpy(encoded, row, 6);
+        memcpy(encoded + 6, row + 8, 2);
+        if (old_extension == WHDF_CAT_MISSING16)
+            whdf_put_be32(encoded + 8, 0xffffffffUL);
+        else {
+            if (old_extension >= builder->extension_count)
+                goto fail;
+            whdf_put_be32(encoded + 8, extensions[old_extension]);
+        }
+        if (!write_exact(output, encoded, 12))
+            goto fail;
+    }
+    if (!feof(builder->variants) || fflush(output) != 0)
+        goto fail;
+    *output_out = output;
+    return 1;
+fail:
+    if (output) fclose(output);
+    return 0;
+}
+
+static WHDF_CatalogueCode compose_v2(Builder *builder, const char *candidate)
+{
+    static const unsigned char magic[8] =
+        {'W','H','D','F','V','2',0,0};
+    FILE *out = NULL, *prefix = NULL, *titles = NULL, *title_offsets = NULL;
+    FILE *variants = NULL, *definitions = NULL, *definition_offsets = NULL;
+    FILE *dictionary = NULL, *extensions = NULL, *exceptions = NULL;
+    V2Definition *definition_rows = NULL;
+    unsigned long *extension_mapping = NULL;
+    unsigned int definition_count = 0, i;
+    unsigned long offsets[10], lengths[10], total, definition_state;
+    unsigned long state = 0xffffffffUL, integrity;
+    unsigned char header[192] = {0}, buffer[4096];
+    size_t count, index;
+    int ok = 1;
+    WHDF_CatalogueCode code = WHDF_CAT_OK;
+    if (fflush(builder->titles) != 0 || fflush(builder->variants) != 0 ||
+        fflush(builder->archives) != 0 || fflush(builder->extensions) != 0 ||
+        fflush(builder->prefix) != 0 || fflush(builder->aliases) != 0)
+        goto io_error;
+    if (!v2_build_definitions(builder, &definition_rows, &definition_count,
+                              &definitions, &definition_offsets) ||
+        !v2_build_extensions(builder, definition_rows, definition_count,
+                             &extensions, &extension_mapping) ||
+        !v2_build_variants(builder, extension_mapping, &variants) ||
+        !v2_build_titles(builder, &titles, &title_offsets, &exceptions) ||
+        !v2_build_prefix(builder, titles, title_offsets, &prefix))
+        goto io_error;
+    dictionary = open_scratch(builder->scratch[18],
+                              sizeof(builder->scratch[18]),
+                              builder->scratch[0], "v2-dictionary");
+    if (!dictionary || !write_dictionaries(dictionary, builder) ||
+        fflush(dictionary) != 0)
+        goto io_error;
+    out = fopen(candidate, "wb+");
+    if (!out || !write_exact(out, header, sizeof(header)))
+        goto io_error;
+    {
+        FILE *ordered[10] = {
+            prefix, titles, title_offsets, variants, builder->archives,
+            definitions, definition_offsets, dictionary, extensions, exceptions
+        };
+        for (i = 0; i < 10; ++i)
+            if (!v2_append(out, ordered[i], offsets + i, lengths + i))
+                goto io_error;
+    }
+    total = file_position(out);
+    if (total == 0xffffffffUL)
+        goto io_error;
+    memcpy(header, magic, 8);
+    whdf_put_be16(header + 8, 2);
+    whdf_put_be16(header + 10, 1);
+    whdf_put_be16(header + 12, sizeof(header));
+    whdf_put_be16(header + 14, 10);
+    whdf_put_be32(header + 16, total);
+    {
+        unsigned long pack_state = 0xffffffffUL;
+        const char *pack =
+            whdf_defs_pack_name(builder->definitions, builder->pack);
+        static const unsigned char pack_tag[] = "WHDFPACK-v2";
+        pack_state = crc_update(pack_state, pack_tag, sizeof(pack_tag));
+        pack_state = crc_update(pack_state, (const unsigned char *)pack,
+                                strlen(pack));
+        whdf_put_be32(header + 20, pack_state ^ 0xffffffffUL);
+    }
+    whdf_put_be32(header + 24, builder->dat_revision_id);
+    whdf_put_be32(header + 28, builder->source_v2_crc ^ 0xffffffffUL);
+    definition_state = stream_crc_from(definitions, 0xffffffffUL, &ok);
+    if (!ok)
+        goto io_error;
+    definition_state = stream_crc_from(definition_offsets,
+                                       definition_state, &ok);
+    if (!ok)
+        goto io_error;
+    whdf_put_be32(header + 32, definition_state ^ 0xffffffffUL);
+    whdf_put_be32(header + 36, text_crc("WHDFCAT-v2"));
+    whdf_put_be32(header + 40, builder->title_count);
+    whdf_put_be32(header + 44, builder->variant_count);
+    whdf_put_be32(header + 48, builder->archive_count);
+    whdf_put_be32(header + 52, builder->prefix_count);
+    whdf_put_be32(header + 56, 1);
+    whdf_put_be32(header + 60, 0);
+    for (i = 0; i < 10; ++i) {
+        unsigned long base = 72UL + i * 12UL;
+        whdf_put_be16(header + base, i + 1);
+        whdf_put_be16(header + base + 2, 1);
+        whdf_put_be32(header + base + 4, offsets[i]);
+        whdf_put_be32(header + base + 8, lengths[i]);
+    }
+    if (fseek(out, 0, SEEK_SET) != 0 ||
+        !write_exact(out, header, sizeof(header)) ||
+        fflush(out) != 0 || fseek(out, 0, SEEK_SET) != 0)
+        goto io_error;
+    while ((count = fread(buffer, 1, sizeof(buffer), out)) != 0) {
+        for (index = 0; index < count; ++index) {
+            state ^= buffer[index];
+            for (i = 0; i < 8; ++i)
+                state = (state >> 1) ^
+                    ((0UL - (state & 1UL)) & 0xedb88320UL);
+        }
+    }
+    if (ferror(out) || (unsigned long)ftell(out) != total)
+        goto io_error;
+    integrity = state ^ 0xffffffffUL;
+    whdf_put_be32(header + 64, integrity);
+    if (fseek(out, 0, SEEK_SET) != 0 ||
+        !write_exact(out, header, sizeof(header)) || fflush(out) != 0)
+        goto io_error;
+    if (fclose(out) != 0) {
+        out = NULL;
+        goto io_error;
+    }
+    out = NULL;
+    if (fclose(prefix) != 0) prefix = NULL, code = WHDF_CAT_IO;
+    else prefix = NULL;
+    if (fclose(titles) != 0) titles = NULL, code = WHDF_CAT_IO;
+    else titles = NULL;
+    if (fclose(title_offsets) != 0) title_offsets = NULL, code = WHDF_CAT_IO;
+    else title_offsets = NULL;
+    if (fclose(variants) != 0) variants = NULL, code = WHDF_CAT_IO;
+    else variants = NULL;
+    if (fclose(definitions) != 0) definitions = NULL, code = WHDF_CAT_IO;
+    else definitions = NULL;
+    if (fclose(definition_offsets) != 0)
+        definition_offsets = NULL, code = WHDF_CAT_IO;
+    else definition_offsets = NULL;
+    if (fclose(dictionary) != 0) dictionary = NULL, code = WHDF_CAT_IO;
+    else dictionary = NULL;
+    if (fclose(extensions) != 0) extensions = NULL, code = WHDF_CAT_IO;
+    else extensions = NULL;
+    if (fclose(exceptions) != 0) exceptions = NULL, code = WHDF_CAT_IO;
+    else exceptions = NULL;
+    whdf_free(definition_rows);
+    whdf_free(extension_mapping);
+    if (code != WHDF_CAT_OK) {
+        erase_file(candidate);
+        return code;
+    }
+    return WHDF_CAT_OK;
+io_error:
+    if (out) fclose(out);
+    if (prefix) fclose(prefix);
+    if (titles) fclose(titles);
+    if (title_offsets) fclose(title_offsets);
+    if (variants) fclose(variants);
+    if (definitions) fclose(definitions);
+    if (definition_offsets) fclose(definition_offsets);
+    if (dictionary) fclose(dictionary);
+    if (extensions) fclose(extensions);
+    if (exceptions) fclose(exceptions);
+    whdf_free(definition_rows);
+    whdf_free(extension_mapping);
+    erase_file(candidate);
+    return WHDF_CAT_IO;
 }
 
 static WHDF_CatalogueCode compose(Builder *builder, const char *candidate)
@@ -949,7 +1787,7 @@ static void builder_cleanup(Builder *builder)
     if (builder->aliases) fclose(builder->aliases);
     whdf_free(builder->range.items);
     whdf_free(builder->versions);
-    for (i = 0; i < 9; ++i)
+    for (i = 0; i < 20; ++i)
         if (builder->scratch[i][0])
             erase_file(builder->scratch[i]);
     builder->range.items = NULL;
@@ -961,7 +1799,7 @@ typedef struct PromotePlan {
 
 static WHDF_CatalogueCode inspect_promotion_file(
     const char *path, const WHDF_CatalogueControl *control,
-    int *exists, int *valid)
+    int version, int *exists, int *valid)
 {
     FILE *probe = fopen(path, "rb");
     WHDF_CatalogueCode code;
@@ -975,7 +1813,8 @@ static WHDF_CatalogueCode inspect_promotion_file(
         if (fclose(closing) != 0)
             return WHDF_CAT_IO;
     }
-    code = whdf_catalogue_verify_controlled(path, control);
+    code = version == 2 ? whdf_catalogue_v2_verify(path) :
+                          whdf_catalogue_verify_controlled(path, control);
     if (code == WHDF_CAT_OK)
         *valid = 1;
     else if (code != WHDF_CAT_FORMAT && code != WHDF_CAT_INTEGRITY &&
@@ -986,7 +1825,7 @@ static WHDF_CatalogueCode inspect_promotion_file(
 
 static WHDF_CatalogueCode prepare_promotion(
     const char *output, const WHDF_CatalogueControl *control,
-    PromotePlan *plan)
+    int version, PromotePlan *plan)
 {
     char backup[600];
     if (snprintf(backup, sizeof(backup), "%s.backup", output) >=
@@ -996,12 +1835,13 @@ static WHDF_CatalogueCode prepare_promotion(
     plan->backup_exists = plan->backup_valid = 0;
     {
         WHDF_CatalogueCode code = inspect_promotion_file(
-            output, control, &plan->active_exists, &plan->active_valid);
+            output, control, version, &plan->active_exists,
+            &plan->active_valid);
         if (code != WHDF_CAT_OK)
             return code;
     }
-    return inspect_promotion_file(backup, control, &plan->backup_exists,
-                                  &plan->backup_valid);
+    return inspect_promotion_file(backup, control, version,
+                                  &plan->backup_exists, &plan->backup_valid);
 }
 
 static int discard_existing(const char *path)
@@ -1071,8 +1911,9 @@ static long activate_candidate(void *opaque)
                            &context->plan) == WHDF_CAT_OK ? 0 : -1;
 }
 
-static WHDF_CatalogueCode build_internal(const WHDF_CatalogueBuildOptions *options,
-                                         WHDF_Job *job)
+static WHDF_CatalogueCode build_internal(
+    const WHDF_CatalogueBuildOptions *options, WHDF_Job *job,
+    const WHDF_CatalogueControl *control, int version)
 {
     Builder builder;
     WHDF_ParseError error;
@@ -1083,7 +1924,9 @@ static WHDF_CatalogueCode build_internal(const WHDF_CatalogueBuildOptions *optio
         !options->pack || !options->output_path)
         return WHDF_CAT_ARGUMENT;
     builder.job = job;
+    builder.control = control;
     builder.source_crc = 0xffffffffUL;
+    builder.source_v2_crc = 0xffffffffUL;
     if (snprintf(candidate, sizeof(candidate), "%s.candidate",
                  options->output_path) >= (int)sizeof(candidate))
         return WHDF_CAT_ARGUMENT;
@@ -1128,14 +1971,35 @@ static WHDF_CatalogueCode build_internal(const WHDF_CatalogueBuildOptions *optio
     if (code == WHDF_CAT_OK)
         code = collect_pass(&builder, options->dat_path, 1);
     if (code == WHDF_CAT_OK)
-        code = compose(&builder, candidate);
+        code = version == 2 ? compose_v2(&builder, candidate) :
+                              compose(&builder, candidate);
+    if (code != WHDF_CAT_OK && build_cancelled(&builder))
+        code = WHDF_CAT_CANCELLED;
     if (code == WHDF_CAT_OK)
-        code = whdf_catalogue_verify(candidate);
+        code = version == 2 ? whdf_catalogue_v2_verify(candidate) :
+                              whdf_catalogue_verify(candidate);
     if (code == WHDF_CAT_OK && build_cancelled(&builder))
         code = WHDF_CAT_CANCELLED;
     if (code == WHDF_CAT_OK) {
         PromotePlan plan;
-        code = prepare_promotion(options->output_path, NULL, &plan);
+        if (version == 2) {
+            unsigned char magic[8];
+            FILE *existing = fopen(options->output_path, "rb");
+            if (existing) {
+                size_t got = fread(magic, 1, sizeof(magic), existing);
+                if (fclose(existing) != 0 || got != sizeof(magic)) {
+                    erase_file(candidate);
+                    builder_cleanup(&builder);
+                    return WHDF_CAT_IO;
+                }
+                if (memcmp(magic, "WHDFCAT\0", 8) == 0) {
+                    erase_file(candidate);
+                    builder_cleanup(&builder);
+                    return WHDF_CAT_UNSUPPORTED;
+                }
+            }
+        }
+        code = prepare_promotion(options->output_path, NULL, version, &plan);
         if (code != WHDF_CAT_OK) {
             erase_file(candidate);
             builder_cleanup(&builder);
@@ -1159,7 +2023,20 @@ static WHDF_CatalogueCode build_internal(const WHDF_CatalogueBuildOptions *optio
 
 WHDF_CatalogueCode whdf_catalogue_build(const WHDF_CatalogueBuildOptions *options)
 {
-    return build_internal(options, NULL);
+    return build_internal(options, NULL, NULL, 1);
+}
+
+WHDF_CatalogueCode whdf_catalogue_build_v2(
+    const WHDF_CatalogueBuildOptions *options)
+{
+    return build_internal(options, NULL, NULL, 2);
+}
+
+WHDF_CatalogueCode whdf_catalogue_build_v2_controlled(
+    const WHDF_CatalogueBuildOptions *options,
+    const WHDF_CatalogueControl *control)
+{
+    return build_internal(options, NULL, control, 2);
 }
 
 typedef struct JobCompose {
@@ -1956,7 +2833,7 @@ static WHDF_Result build_job_work(void *opaque, WHDF_Job *job)
             exists = &context->promotion.backup_exists;
             valid = &context->promotion.backup_valid;
         }
-        code = inspect_promotion_file(path, &control, exists, valid);
+        code = inspect_promotion_file(path, &control, 1, exists, valid);
         if (code == WHDF_CAT_CANCELLED)
             return WHDF_MORE;
         if (code != WHDF_CAT_OK)
