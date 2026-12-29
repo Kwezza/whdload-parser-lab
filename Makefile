@@ -143,11 +143,13 @@ ifeq ($(TARGET),host)
 parser-test: $(PARSER_TEST) $(PARSER_AUDIT) source-check
 	$(PYTHON) tools/parser_verify.py $(PARSER_TEST) $(PARSER_AUDIT) $(MODE)
 
-test: $(TEST) $(JOB_TEST) $(APP) $(PARSER_TEST) $(PARSER_AUDIT) $(CATALOGUE_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_READ) $(SEARCH_TEST) $(ALIAS_TEST) $(CATALOGUE_SEARCH) $(SEARCH_BENCH) source-check
+test: $(TEST) $(JOB_TEST) $(APP) $(PARSER_TEST) $(PARSER_AUDIT) $(CATALOGUE_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_READ) $(CATALOGUE_V2_TEST) $(CATALOGUE_BUILD_V2) $(SEARCH_TEST) $(ALIAS_TEST) $(CATALOGUE_SEARCH) $(SEARCH_BENCH) source-check
 	$(PYTHON) tools/verify.py run-tests $(TEST) $(MODE)
 	$(PYTHON) tools/verify.py run-jobs $(JOB_TEST) $(APP)
 	$(PYTHON) tools/parser_verify.py $(PARSER_TEST) $(PARSER_AUDIT) $(MODE)
 	$(PYTHON) tools/catalogue_verify.py $(MODE)
+	$(subst /,\,$(CATALOGUE_V2_TEST))
+	$(PYTHON) tools/catalogue_v2_acceptance.py --writer $(CATALOGUE_BUILD_V2)
 	$(PYTHON) tools/search_verify.py $(SEARCH_TEST) $(CATALOGUE_SEARCH) $(CATALOGUE_BUILD) $(ALIAS_TEST) $(MODE)
 catalogue-test: $(CATALOGUE_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_READ) $(PARSER_AUDIT)
 	$(PYTHON) tools/catalogue_verify.py $(MODE)
@@ -163,7 +165,7 @@ parser-test: $(PARSER_TEST) $(PARSER_AUDIT) source-check
 	@echo Parser tests cross-compiled in $(BUILD); run on Amiga separately.
 
 test: amiga-test
-amiga-test: $(TEST) $(JOB_TEST) $(APP) $(PARSER_TEST) $(PARSER_AUDIT) $(CATALOGUE_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_READ) $(SEARCH_TEST) $(ALIAS_TEST) $(CATALOGUE_SEARCH) $(SEARCH_BENCH) $(BENCH) $(DIRECT) source-check
+amiga-test: $(TEST) $(JOB_TEST) $(APP) $(PARSER_TEST) $(PARSER_AUDIT) $(CATALOGUE_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_READ) $(CATALOGUE_BUILD_V2) $(CATALOGUE_V2_TEST) $(SEARCH_TEST) $(ALIAS_TEST) $(CATALOGUE_SEARCH) $(SEARCH_BENCH) $(BENCH) $(DIRECT) source-check
 	@echo Cross-compiled 68000 binaries in $(BUILD). Hardware execution is a separate check.
 amiga-catalogue-v2: $(CATALOGUE_BUILD_V2)
 	@echo Cross-compiled 68000 binaries in $(BUILD). Hardware execution is a separate check.

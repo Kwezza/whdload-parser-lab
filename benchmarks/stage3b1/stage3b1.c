@@ -7,6 +7,7 @@
  */
 
 #include "stage3b1.h"
+#include "memory.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -198,7 +199,7 @@ static int load_fixture(const char *path, Stage3B1Fixture *fixture,
         fclose(file);
         return 0;
     }
-    fixture->storage = (unsigned char *)malloc((size_t)length);
+    fixture->storage = (unsigned char *)whdf_malloc((size_t)length);
     if (!fixture->storage) {
         fclose(file);
         return 0;
@@ -206,7 +207,7 @@ static int load_fixture(const char *path, Stage3B1Fixture *fixture,
     ++counters->allocations;
     if (fread(fixture->storage, 1, (size_t)length, file) != (size_t)length) {
         fclose(file);
-        free(fixture->storage);
+        whdf_free(fixture->storage);
         return 0;
     }
     fclose(file);
@@ -214,19 +215,20 @@ static int load_fixture(const char *path, Stage3B1Fixture *fixture,
     cursor = fixture->storage;
     if (memcmp(cursor, STAGE3B1_MAGIC, 4) != 0 ||
             get32(cursor + 4) != STAGE3B1_VERSION) {
-        free(fixture->storage);
+        whdf_free(fixture->storage);
         return 0;
     }
     fixture->title_count = get32(cursor + 8);
     fixture->exception_count = get32(cursor + 12);
     cursor += 16;
-    fixture->titles = (Stage3B1Title *)calloc(
+    fixture->titles = (Stage3B1Title *)whdf_calloc(
         fixture->title_count, sizeof(*fixture->titles));
     fixture->exceptions = fixture->exception_count
-        ? (Stage3B1Exception *)calloc(
+        ? (Stage3B1Exception *)whdf_calloc(
             fixture->exception_count, sizeof(*fixture->exceptions))
         : NULL;
-    fixture->masks = (uint32_t *)calloc(fixture->title_count, sizeof(uint32_t));
+    fixture->masks = (uint32_t *)whdf_calloc(
+        fixture->title_count, sizeof(uint32_t));
     if (!fixture->titles || !fixture->masks ||
             (fixture->exception_count && !fixture->exceptions))
         return 0;
@@ -273,10 +275,10 @@ static int load_fixture(const char *path, Stage3B1Fixture *fixture,
 
 static void free_fixture(Stage3B1Fixture *fixture)
 {
-    free(fixture->masks);
-    free(fixture->exceptions);
-    free(fixture->titles);
-    free(fixture->storage);
+    whdf_free(fixture->masks);
+    whdf_free(fixture->exceptions);
+    whdf_free(fixture->titles);
+    whdf_free(fixture->storage);
     memset(fixture, 0, sizeof(*fixture));
 }
 
@@ -766,10 +768,10 @@ static int run_dedup(const char *input_path, const char *output_path,
     if (!input || fread(buffer, 1, 4, input) != 4)
         goto cleanup;
     count = get32(buffer);
-    records = (DedupRecord *)malloc(
+    records = (DedupRecord *)whdf_malloc(
         (size_t)batch_limit * sizeof(*records));
-    groups = (GroupRecord *)malloc((size_t)count * sizeof(*groups));
-    mapping = (uint32_t *)malloc((size_t)count * sizeof(*mapping));
+    groups = (GroupRecord *)whdf_malloc((size_t)count * sizeof(*groups));
+    mapping = (uint32_t *)whdf_malloc((size_t)count * sizeof(*mapping));
     if (!records || !groups || !mapping || fault_point == 1)
         goto cleanup;
     for (index = 0; index < count;) {
@@ -875,7 +877,7 @@ static int run_dedup(const char *input_path, const char *output_path,
         }
     }
     qsort(groups, unique_count, sizeof(*groups), group_compare);
-    group_order = (uint32_t *)malloc(
+    group_order = (uint32_t *)whdf_malloc(
         (size_t)unique_count * sizeof(*group_order));
     if (!group_order)
         goto cleanup;
@@ -920,10 +922,10 @@ cleanup:
     if (final_run) fclose(final_run);
     if (output) fclose(output);
     if (input) fclose(input);
-    free(group_order);
-    free(mapping);
-    free(groups);
-    free(records);
+    whdf_free(group_order);
+    whdf_free(mapping);
+    whdf_free(groups);
+    whdf_free(records);
     if (!ok) {
         remove(output_path);
         sprintf(map_name, "%s.map", output_path);

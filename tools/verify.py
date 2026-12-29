@@ -185,6 +185,8 @@ def verify():
                     f"build/host/{mode}/catalogue_test.exe",
                     f"build/host/{mode}/catalogue_build.exe",
                     f"build/host/{mode}/catalogue_read.exe",
+                    f"build/host/{mode}/catalogue_build_v2.exe",
+                    f"build/host/{mode}/catalogue_v2_test.exe",
                     f"build/host/{mode}/catalogue_search.exe",
                     f"build/host/{mode}/search_test.exe",
                     f"build/host/{mode}/search_bench.exe",
@@ -201,6 +203,8 @@ def verify():
         evidence["parser_tests"][mode] = run_parser(f"build/host/{mode}/parser_test.exe",
                                                      f"build/host/{mode}/parser_audit.exe",mode)
         evidence["catalogue_tests"][mode] = run_catalogues(mode)
+        evidence["catalogue_tests"][mode]["v2"] = run(
+            [Path(f"build/host/{mode}/catalogue_v2_test.exe").resolve()])
         from search_verify import main as run_search
         evidence["search_tests"][mode] = run_search(
             Path(f"build/host/{mode}/search_test.exe"),
@@ -223,6 +227,7 @@ def verify():
         (logs / f"amiga-{mode}.log").write_text(text, encoding="utf-8")
         for name in ("catalogue", "memory_test", "job_test", "parser_test", "parser_audit",
                      "catalogue_test", "catalogue_build", "catalogue_read",
+                     "catalogue_build_v2", "catalogue_v2_test",
                      "catalogue_search", "search_test", "search_bench",
                      "memory_bench", "memory_direct"):
             path = Path(f"build/amiga/{mode}/{name}")
@@ -243,6 +248,9 @@ def verify():
     if invalid.returncode == 0 or "mutually exclusive" not in invalid.stderr:
         raise RuntimeError("header accepted mixed memory modes")
     source_check()
+    evidence["catalogue_v2_acceptance"] = run([
+        sys.executable, "tools/catalogue_v2_acceptance.py",
+    ])
     for item in json.loads(Path("docs/REFERENCE_FIXTURES.json").read_text())["fixtures"]:
         if hashlib.sha256(Path(item["path"]).read_bytes()).hexdigest() != item["sha256"]:
             raise RuntimeError(f"reference DAT changed: {item['path']}")

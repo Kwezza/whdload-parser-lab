@@ -246,13 +246,15 @@ def build_host(campaign_dir: Path) -> Path:
     compiler = os.environ.get("CC", "cc")
     run([
         compiler, "-O2", "-Wall", "-Wextra", "-pedantic", "-std=c99",
-        str(SOURCE), "-o", str(executable),
+        "-Iinclude", "-DWHDF_PLATFORM_AMIGA=0", str(SOURCE),
+        "src/core/memory.c", "-o", str(executable),
     ])
     (executable.parent / "build.json").write_text(
         json.dumps({
             "command": [
                 compiler, "-O2", "-Wall", "-Wextra", "-pedantic", "-std=c99",
-                str(SOURCE), "-o", str(executable),
+                "-Iinclude", "-DWHDF_PLATFORM_AMIGA=0", str(SOURCE),
+                "src/core/memory.c", "-o", str(executable),
             ],
             "source_sha256": sha256(SOURCE),
             "header_sha256": sha256(HEADER),
@@ -267,7 +269,8 @@ def build_amiga(campaign_dir: Path) -> tuple[Path, dict]:
     executable.parent.mkdir(parents=True, exist_ok=True)
     command = [
         "vc", "+aos68k", "-c99", "-O2", "-cpu=68000", "-DAMIGA",
-        str(SOURCE), "-o", str(executable), "-lamiga", "-lauto",
+        "-Iinclude", "-DWHDF_PLATFORM_AMIGA=1", str(SOURCE),
+        "src/core/memory.c", "-o", str(executable), "-lamiga", "-lauto",
     ]
     output = run(command)
     (executable.parent / "compiler.txt").write_text(output, encoding="utf-8")
