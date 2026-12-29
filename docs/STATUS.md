@@ -5,6 +5,21 @@ Milestone 6 title search/browsing are implemented on the memory/logging/job
 foundation. Profiles, ranking and selection have not started.
 The active development branch is `rewrite/whdfetch`.
 
+## Catalogue v2 Stage 2 host model — 29 December 2026
+
+The host-only v2 modeller generates and independently decodes Compact,
+Balanced and Performance research images for all five reference packs. The
+shared model verifies exact v1 semantics, 5,121 archive round trips, sparse
+search metadata, direct extension references, bounded definitions and
+deterministic output. No production format or C implementation changed.
+
+Balanced is recommended for Stage 3: Games is 343,684 bytes, 11.7% below v1,
+with a 343,682-byte calculated required resident payload and a 94,242-byte
+largest required section. Compact is smaller but has sequential display
+lookup; Performance adds 68,292 Games bytes without measured 68000 benefit.
+See [CATALOGUE_V2_STAGE2.md](CATALOGUE_V2_STAGE2.md). Native timing, 2 MiB
+qualification and production-format freezing remain outside this checkpoint.
+
 ## Catalogue v2 Stage 1 evidence — 29 December 2026
 
 The host-only v1 analyser and focused tests now reproduce the all-pack
