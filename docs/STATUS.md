@@ -5,6 +5,15 @@ Milestone 6 title search/browsing are implemented on the memory/logging/job
 foundation. Profiles, ranking and selection have not started.
 The active development branch is `rewrite/whdfetch`.
 
+## Catalogue v2 Stage 1 evidence — 29 December 2026
+
+The host-only v1 analyser and focused tests now reproduce the all-pack
+catalogue counts, section sizes, CRCs, 5,121 DAT round trips and prior Games
+observations. Deterministic JSON/CSV evidence is generated under
+`build/catalogue-analysis/stage1/`. See
+[CATALOGUE_V2_STAGE1.md](CATALOGUE_V2_STAGE1.md). Production format, writer and
+reader code are unchanged. Stage 2 is not started.
+
 ## Single-pass alias preparation experiment — 28 December 2026
 
 The optional alias-exception setup now examines each display record once. The

@@ -119,6 +119,22 @@ archive: 00 00 00 07 12 34 56 78  00 07 00 01 00 05  80 00
 The actual reference images are decoded byte-for-byte by
 `tools/catalogue_verify.py`; it does not call the C decoder.
 
+## Version 2 evidence tooling
+
+The host-only v1 analyser is not part of either the native writer or reader:
+
+```bat
+python tools\analyse_catalogue_v1.py
+python tools\analyse_catalogue_v1.py --pack Games
+```
+
+It builds fresh release images, verifies them, independently decodes all
+sections and writes deterministic per-pack JSON plus summary CSV/JSON below
+ignored `build/catalogue-analysis/stage1/`. See
+[CATALOGUE_V2_STAGE1.md](CATALOGUE_V2_STAGE1.md) for the Stage 1 findings and
+decision boundary. Generated output and desktop Python are not runtime
+dependencies.
+
 ## Reader contract and trust
 
 `whdf_catalogue_open` validates the fixed header, section bounds, counts,
