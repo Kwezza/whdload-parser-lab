@@ -3,6 +3,22 @@
 The preparation decisions below are historical. The memory-foundation decision
 and jobs-foundation decisions at the end record the newly authorised scope.
 
+## Catalogue v2 Stage 3A architecture direction
+
+Stage 3A is an evidence checkpoint, not a format freeze. Adopt inline title
+display descriptors, direct title offsets and checked catalogue-local
+definition references for the Stage 3B prototype. Keep the canonical external
+definition directory, one-pass exception validation and exact resident fallback.
+Reserve character masks as independently loadable optional data and reject the
+normalised key stream from the default core.
+
+The host evidence is 336,684 Games bytes with masks, 325,074 required resident
+bytes, a 94,242-byte largest section and complete results on all five packs.
+Do not convert these operation counts into native time. The next specification
+must use a separate 68000-sized creation/open prototype to measure executable,
+stack, fragmentation, external-sort batches and mask cost before claiming
+2 MiB qualification.
+
 ## Preserve history, keep the rewrite tree minimal
 
 The user approved removing legacy source, headers, tests, tools, build scripts,

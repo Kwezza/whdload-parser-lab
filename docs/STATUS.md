@@ -5,6 +5,25 @@ Milestone 6 title search/browsing are implemented on the memory/logging/job
 foundation. Profiles, ranking and selection have not started.
 The active development branch is `rewrite/whdfetch`.
 
+## Catalogue v2 Stage 3A host architecture research — 29 December 2026
+
+The host-only Stage 3A campaign corrects the Stage 2 search comparison by
+separating an independent v1 oracle from an image-only candidate reader. It
+generates 20 inline/local-reference research images, verifies all five packs,
+5,121 archives and 22,243 Games raw prefixes, and byte-compares two complete
+campaigns. No production format or C implementation changed.
+
+The recommended combined Games design is 336,684 bytes with optional character
+masks: inline display descriptors, direct title offsets and catalogue-local
+definition references. The core requires 325,074 modelled resident bytes and
+the largest section remains 94,242 bytes. Masks stay optional pending native
+benchmarks; the normalised stream is rejected from the core. See
+[CATALOGUE_V2_STAGE3A.md](CATALOGUE_V2_STAGE3A.md).
+
+Stage 3B is not yet ready to freeze a production format: the smallest remaining
+experiment is a bounded 68000-sized creation/open prototype that measures
+executable, stack, fragmentation and mask cost. No 2 MiB claim is made.
+
 ## Catalogue v2 Stage 2 host model — 29 December 2026
 
 The host-only v2 modeller generates and independently decodes Compact,
