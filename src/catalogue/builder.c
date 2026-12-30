@@ -18,7 +18,7 @@
 #define VERSION_CAP 1024
 #define SUFFIX_CAP 10
 #define V2_DEFAULT_WORKSPACE (1024UL * 1024UL)
-#define V2_MINIMUM_WORKSPACE (768UL * 1024UL)
+#define V2_MINIMUM_WORKSPACE (280UL * 1024UL)
 
 static int catalogue_io_error, catalogue_memory_error;
 
@@ -52,19 +52,28 @@ static int builder_workspace(size_t limit, size_t bytes)
 }
 
 typedef struct BuildItem {
-    char name[WHDF_NAME_CAP], key[WHDF_NAME_CAP];
-    char version[64];
+    unsigned long name_offset, key_offset, version_offset, facts_offset;
+    unsigned int name_length, key_length, version_length;
     unsigned long size, crc32;
     unsigned int language_mask;
     unsigned int platform_source, platform_resolved;
-    int crc_present, crc_valid;
-    WHDF_Fact facts[WHDF_FACT_CAP];
+    unsigned int crc_present, crc_valid;
     unsigned int fact_count;
 } BuildItem;
 
+typedef struct BuildInput {
+    const char *name, *key, *version;
+    const WHDF_Fact *facts;
+    unsigned long size, crc32;
+    unsigned int language_mask;
+    unsigned int platform_source, platform_resolved;
+    unsigned int crc_present, crc_valid, fact_count;
+} BuildInput;
+
 typedef struct Range {
     BuildItem *items;
-    size_t count, capacity;
+    unsigned char *payload;
+    size_t count, capacity, payload_count, payload_capacity;
     unsigned int prefix;
 } Range;
 
@@ -91,6 +100,7 @@ typedef struct Builder {
     WHDF_Job *job;
     const WHDF_CatalogueControl *control;
     size_t workspace_limit, workspace_peak;
+    char owned_directory[512];
 } Builder;
 
 static const char *suffixes[SUFFIX_CAP] = {
@@ -103,31 +113,85 @@ static void erase_file(const char *path)
     whdf_catalogue_io_erase(path);
 }
 
-static FILE *open_scratch(char *path, size_t capacity,
-                          const char *base, const char *suffix)
+static int formatted_path(int result, size_t capacity)
 {
-    const char *slash = strrchr(base, '/');
-    const char *backslash = strrchr(base, '\\');
-    const char *colon = strrchr(base, ':');
+    return result >= 0 && (size_t)result < capacity;
+}
+
+static size_t path_directory(const char *path)
+{
+    const char *slash = strrchr(path, '/');
+    const char *backslash = strrchr(path, '\\');
+    const char *colon = strrchr(path, ':');
     const char *leaf = slash;
-    size_t directory = 0;
-    unsigned long base_hash = whdf_catalogue_crc32(
-        (const unsigned char *)base, strlen(base));
-    unsigned long suffix_hash = whdf_catalogue_crc32(
-        (const unsigned char *)suffix, strlen(suffix));
     if (backslash && (!leaf || backslash > leaf))
         leaf = backslash;
     if (colon && (!leaf || colon > leaf))
         leaf = colon;
-    if (leaf)
-        directory = (size_t)(leaf - base) + 1;
-    if ((directory ?
-         snprintf(path, capacity, "%.*swhdf%08lx-%08lx",
-                  (int)directory, base, base_hash, suffix_hash) :
-         snprintf(path, capacity, "whdf%08lx-%08lx",
-                  base_hash, suffix_hash)) >= (int)capacity)
+    return leaf ? (size_t)(leaf - path) + 1 : 0;
+}
+
+static int owned_path(char *path, size_t capacity, const char *directory,
+                      const char *leaf)
+{
+    size_t length = strlen(directory);
+    int result;
+    result = snprintf(path, capacity, "%s%s%s",
+                      directory,
+                      length && directory[length - 1] != '/' &&
+                      directory[length - 1] != '\\' ? "/" : "",
+                      leaf);
+    return formatted_path(result, capacity);
+}
+
+static int reserve_owned_directory(const char *base, const char *purpose,
+                                   char *path, size_t capacity)
+{
+    size_t directory = path_directory(base);
+    unsigned long hash = whdf_catalogue_crc32(
+        (const unsigned char *)base, strlen(base));
+    unsigned long purpose_hash = whdf_catalogue_crc32(
+        (const unsigned char *)purpose, strlen(purpose));
+    unsigned int attempt;
+    hash ^= purpose_hash;
+    for (attempt = 0; attempt < 4096; ++attempt) {
+        char component[20];
+        int made;
+        if (!formatted_path(
+                snprintf(component, sizeof(component), "whdf%08lx-%04x",
+                         hash, attempt),
+                sizeof(component)))
+            return 0;
+        if (!formatted_path(
+                snprintf(path, capacity, "%.*s%s", (int)directory, base,
+                         component),
+                capacity))
+            return 0;
+        made = whdf_catalogue_io_mkdir(path);
+        if (made == 0)
+            return 1;
+        if (made != 1)
+            return 0;
+    }
+    return 0;
+}
+
+static FILE *open_scratch(char *path, size_t capacity,
+                          const char *base, const char *suffix)
+{
+    size_t directory = path_directory(base);
+    unsigned long base_hash = whdf_catalogue_crc32(
+        (const unsigned char *)base, strlen(base));
+    unsigned long suffix_hash = whdf_catalogue_crc32(
+        (const unsigned char *)suffix, strlen(suffix));
+    if (!formatted_path(
+            directory ?
+            snprintf(path, capacity, "%.*swhdf%08lx-%08lx",
+                     (int)directory, base, base_hash, suffix_hash) :
+            snprintf(path, capacity, "whdf%08lx-%08lx",
+                     base_hash, suffix_hash),
+            capacity))
         return NULL;
-    erase_file(path);
     return fopen(path, "w+b");
 }
 
@@ -212,19 +276,19 @@ static int compatible_header(const char *label, const char *name)
 }
 
 static int build_item(Builder *builder, const WHDF_DatArchive *archive,
-                      const WHDF_ParseResult *parsed, BuildItem *item)
+                      const WHDF_ParseResult *parsed, BuildInput *item)
 {
     size_t name_length = strlen(archive->name);
     size_t key_length = strlen(parsed->key);
-    if (name_length >= sizeof(item->name) || key_length == 0 ||
-        key_length >= sizeof(item->key) || parsed->fact_count > WHDF_FACT_CAP)
+    if (name_length >= WHDF_NAME_CAP || key_length == 0 ||
+        key_length >= WHDF_NAME_CAP || parsed->fact_count > WHDF_FACT_CAP)
         return 0;
-    memcpy(item->name, archive->name, name_length + 1);
-    memcpy(item->key, parsed->key, key_length + 1);
-    if (strlen(parsed->version) >= sizeof(item->version))
+    item->name = archive->name;
+    item->key = parsed->key;
+    item->version = parsed->version;
+    item->facts = parsed->facts;
+    if (strlen(parsed->version) >= 64)
         return 0;
-    strcpy(item->version, parsed->version);
-    memcpy(item->facts, parsed->facts, parsed->fact_count * sizeof(parsed->facts[0]));
     item->fact_count = parsed->fact_count;
     item->language_mask = parsed->language_mask;
     item->platform_source = parsed->platform_source;
@@ -237,11 +301,57 @@ static int build_item(Builder *builder, const WHDF_DatArchive *archive,
     return 1;
 }
 
-static int range_append(Builder *builder, const BuildItem *item)
+static int range_payload_grow(Builder *builder, size_t needed)
 {
     Range *range = &builder->range;
+    size_t capacity = range->payload_capacity;
+    unsigned char *next;
+    if (needed <= capacity)
+        return 1;
+    if (capacity == 0)
+        capacity = 4096;
+    while (capacity < needed) {
+        if (!builder->workspace_limit ||
+            capacity > builder->workspace_limit / 2)
+            capacity = needed;
+        else
+            capacity *= 2;
+        if (capacity < range->payload_capacity || capacity < needed)
+            return -1;
+    }
+    if (builder->workspace_limit &&
+        (capacity > builder->workspace_limit ||
+         capacity > builder->workspace_limit - range->capacity *
+                                                   sizeof(range->items[0])))
+        return -1;
+    next = (unsigned char *)builder_realloc(range->payload, capacity);
+    if (!next)
+        return -1;
+    range->payload = next;
+    range->payload_capacity = capacity;
+    return 1;
+}
+
+static int range_append(Builder *builder, const BuildInput *item)
+{
+    Range *range = &builder->range;
+    BuildItem stored;
     BuildItem *next;
-    size_t capacity;
+    size_t capacity, payload, added;
+    size_t name_length = strlen(item->name) + 1;
+    size_t key_length = strlen(item->key) + 1;
+    size_t version_length = strlen(item->version) + 1;
+    size_t facts_length = item->fact_count * sizeof(item->facts[0]);
+    if (name_length > 0xffffffffUL || key_length > 0xffffffffUL ||
+        version_length > 0xffffffffUL || facts_length > 0xffffffffUL)
+        return -1;
+    if (name_length + key_length + version_length + facts_length >
+        (size_t)-1 - range->payload_count)
+        return -1;
+    payload = range->payload_count;
+    added = name_length + key_length + version_length + facts_length;
+    if (range_payload_grow(builder, payload + added) != 1)
+        return -1;
     if (range->count == range->capacity) {
         size_t maximum = builder->workspace_limit ?
             builder->workspace_limit / sizeof(*next) : 1024;
@@ -253,7 +363,8 @@ static int range_append(Builder *builder, const BuildItem *item)
         if (capacity > 1024 || capacity <= range->count ||
             capacity * sizeof(*next) / sizeof(*next) != capacity ||
             (builder->workspace_limit &&
-             capacity * sizeof(*next) > builder->workspace_limit))
+             capacity * sizeof(*next) >
+                 builder->workspace_limit - range->payload_capacity))
             return -1;
         next = (BuildItem *)builder_realloc(
             range->items, capacity * sizeof(*next));
@@ -262,15 +373,43 @@ static int range_append(Builder *builder, const BuildItem *item)
         range->items = next;
         range->capacity = capacity;
     }
-    range->items[range->count++] = *item;
+    stored.name_offset = (unsigned long)payload;
+    stored.name_length = (unsigned int)(name_length - 1);
+    memcpy(range->payload + payload, item->name, name_length);
+    payload += name_length;
+    stored.key_offset = (unsigned long)payload;
+    stored.key_length = (unsigned int)(key_length - 1);
+    memcpy(range->payload + payload, item->key, key_length);
+    payload += key_length;
+    stored.version_offset = (unsigned long)payload;
+    stored.version_length = (unsigned int)(version_length - 1);
+    memcpy(range->payload + payload, item->version, version_length);
+    payload += version_length;
+    stored.facts_offset = (unsigned long)payload;
+    memcpy(range->payload + payload, item->facts, facts_length);
+    payload += facts_length;
+    stored.size = item->size;
+    stored.crc32 = item->crc32;
+    stored.language_mask = item->language_mask;
+    stored.platform_source = item->platform_source;
+    stored.platform_resolved = item->platform_resolved;
+    stored.crc_present = item->crc_present;
+    stored.crc_valid = item->crc_valid;
+    stored.fact_count = item->fact_count;
+    range->items[range->count++] = stored;
+    range->payload_count = payload;
     return 1;
 }
+
+static Range *sorting_range;
 
 static int item_compare(const void *left, const void *right)
 {
     const BuildItem *a = (const BuildItem *)left, *b = (const BuildItem *)right;
-    const unsigned char *ak = (const unsigned char *)a->key;
-    const unsigned char *bk = (const unsigned char *)b->key;
+    const unsigned char *ak =
+        sorting_range->payload + a->key_offset;
+    const unsigned char *bk =
+        sorting_range->payload + b->key_offset;
     int order = 0;
     while (*ak && *bk) {
         unsigned int av = *ak++, bv = *bk++;
@@ -284,9 +423,11 @@ static int item_compare(const void *left, const void *right)
     if (!order && *ak != *bk)
         order = *ak < *bk ? -1 : 1;
     if (order == 0)
-        order = strcmp(a->key, b->key);
+        order = strcmp((const char *)sorting_range->payload + a->key_offset,
+                       (const char *)sorting_range->payload + b->key_offset);
     if (order == 0)
-        order = strcmp(a->name, b->name);
+        order = strcmp((const char *)sorting_range->payload + a->name_offset,
+                       (const char *)sorting_range->payload + b->name_offset);
     return order;
 }
 
@@ -358,6 +499,8 @@ static int write_extension(Builder *builder, const BuildItem *item,
                            unsigned int *extension_index)
 {
     unsigned char header[6], fact[13], padding = 0;
+    const unsigned char *facts =
+        builder->range.payload + item->facts_offset;
     unsigned int i;
     if (item->fact_count == 0 && item->platform_source == 0 &&
         item->platform_resolved == 0) {
@@ -373,14 +516,15 @@ static int write_extension(Builder *builder, const BuildItem *item,
     if (!write_exact(builder->extensions, header, sizeof(header)))
         return 0;
     for (i = 0; i < item->fact_count; ++i) {
-        const WHDF_Fact *value = item->facts + i;
-        fact[0] = (unsigned char)value->field;
-        whdf_put_be16(fact + 1, value->id);
-        whdf_put_be16(fact + 3, value->qualifier);
-        whdf_put_be32(fact + 5, value->number);
-        fact[9] = (unsigned char)value->strength;
-        fact[10] = (unsigned char)value->conflict;
-        whdf_put_be16(fact + 11, value->occurrences);
+        WHDF_Fact value;
+        memcpy(&value, facts + i * sizeof(value), sizeof(value));
+        fact[0] = (unsigned char)value.field;
+        whdf_put_be16(fact + 1, value.id);
+        whdf_put_be16(fact + 3, value.qualifier);
+        whdf_put_be32(fact + 5, value.number);
+        fact[9] = (unsigned char)value.strength;
+        fact[10] = (unsigned char)value.conflict;
+        whdf_put_be16(fact + 11, value.occurrences);
         if (!write_exact(builder->extensions, fact, sizeof(fact)))
             return 0;
     }
@@ -394,12 +538,16 @@ static int write_archive(Builder *builder, const BuildItem *item,
                          const char *group_key)
 {
     unsigned char header[WHDF_CAT_ARCHIVE_HEADER], encoded[2048];
-    size_t key_length = strlen(group_key), name_length = strlen(item->name);
+    const char *name =
+        (const char *)builder->range.payload + item->name_offset;
+    const char *version =
+        (const char *)builder->range.payload + item->version_offset;
+    size_t key_length = strlen(group_key), name_length = strlen(name);
     size_t encoded_length;
-    const char *suffix = item->name;
+    const char *suffix = name;
     unsigned int flags = 0;
     unsigned long position = file_position(builder->archives);
-    unsigned int version = version_index(builder, item->version);
+    unsigned int version_id = version_index(builder, version);
     unsigned int extension, language = item->language_mask;
     unsigned int hardware = 0;
     unsigned char variant[WHDF_CAT_VARIANT_STRIDE];
@@ -409,7 +557,7 @@ static int write_archive(Builder *builder, const BuildItem *item,
     if (item->crc_valid)
         flags |= 2;
     if (name_length >= key_length &&
-        memcmp(item->name, group_key, key_length) == 0) {
+        memcmp(name, group_key, key_length) == 0) {
         suffix += key_length;
         flags |= 4;
     }
@@ -436,7 +584,7 @@ static int write_archive(Builder *builder, const BuildItem *item,
     whdf_put_be32(variant, position);
     whdf_put_be16(variant + 4, language);
     whdf_put_be16(variant + 6, hardware);
-    whdf_put_be16(variant + 8, version);
+    whdf_put_be16(variant + 8, version_id);
     whdf_put_be16(variant + 10, extension);
     if (!write_exact(builder->variants, variant, sizeof(variant)))
         return 0;
@@ -450,7 +598,7 @@ static int write_archive(Builder *builder, const BuildItem *item,
             crc_update(builder->source_v2_crc, source, sizeof(source));
         builder->source_v2_crc =
             crc_update(builder->source_v2_crc,
-                       (const unsigned char *)item->name, name_length);
+                       (const unsigned char *)name, name_length);
         whdf_put_be32(source, item->crc32);
         builder->source_v2_crc =
             crc_update(builder->source_v2_crc, source, 4);
@@ -466,8 +614,10 @@ static int flush_range(Builder *builder)
     unsigned char prefix[10];
     if (builder->range.count == 0)
         return 1;
-    qsort(builder->range.items, builder->range.count, sizeof(builder->range.items[0]),
-          item_compare);
+    sorting_range = &builder->range;
+    qsort(builder->range.items, builder->range.count,
+          sizeof(builder->range.items[0]), item_compare);
+    sorting_range = NULL;
     whdf_put_be16(prefix, builder->range.prefix);
     whdf_put_be32(prefix + 2, file_position(builder->titles));
     if (!write_exact(builder->prefix, prefix, 6))
@@ -478,9 +628,12 @@ static int flush_range(Builder *builder)
         unsigned char title[8], padding = 0;
         unsigned int count;
         unsigned long first_variant = builder->variant_count;
-        const char *key = builder->range.items[i].key;
+        const char *key = (const char *)builder->range.payload +
+                          builder->range.items[i].key_offset;
         while (group_end < builder->range.count &&
-               strcmp(builder->range.items[group_end].key, key) == 0)
+               strcmp((const char *)builder->range.payload +
+                          builder->range.items[group_end].key_offset,
+                      key) == 0)
             ++group_end;
         key_length = strlen(key);
         count = (unsigned int)(group_end - i);
@@ -529,6 +682,7 @@ static int flush_range(Builder *builder)
         ++builder->title_count;
     }
     builder->range.count = 0;
+    builder->range.payload_count = 0;
     return 1;
 }
 
@@ -541,7 +695,7 @@ static WHDF_CatalogueCode collect_pass(Builder *builder, const char *dat_path,
     const WHDF_ParseResult *parsed = NULL;
     FILE *input = fopen(dat_path, "rb");
     unsigned int previous = 0;
-    BuildItem item;
+    BuildInput item;
     int result, checked = 0;
     unsigned char encoded[10];
 
@@ -1925,23 +2079,29 @@ static void builder_cleanup(Builder *builder)
     if (builder->prefix) fclose(builder->prefix);
     if (builder->aliases) fclose(builder->aliases);
     whdf_free(builder->range.items);
+    whdf_free(builder->range.payload);
     whdf_free(builder->versions);
     for (i = 0; i < 20; ++i)
         if (builder->scratch[i][0])
             erase_file(builder->scratch[i]);
     builder->range.items = NULL;
+    builder->range.payload = NULL;
 }
 
 static void builder_release_range(Builder *builder)
 {
     whdf_free(builder->range.items);
+    whdf_free(builder->range.payload);
     builder->range.items = NULL;
+    builder->range.payload = NULL;
     builder->range.count = 0;
     builder->range.capacity = 0;
+    builder->range.payload_count = 0;
+    builder->range.payload_capacity = 0;
 }
 
 typedef struct PromotePlan {
-    int active_exists, active_valid, backup_exists, backup_valid;
+    int active_exists, active_valid, backup_exists, backup_valid, version;
 } PromotePlan;
 
 static WHDF_CatalogueCode inspect_promotion_file(
@@ -1976,11 +2136,9 @@ static WHDF_CatalogueCode prepare_promotion(
     int version, size_t workspace_limit, PromotePlan *plan)
 {
     char backup[600];
-    if (snprintf(backup, sizeof(backup), "%s.backup", output) >=
-            (int)sizeof(backup))
-        return WHDF_CAT_ARGUMENT;
     plan->active_exists = plan->active_valid = 0;
     plan->backup_exists = plan->backup_valid = 0;
+    plan->version = version;
     {
         WHDF_CatalogueCode code = inspect_promotion_file(
             output, control, version, workspace_limit, &plan->active_exists,
@@ -1988,6 +2146,14 @@ static WHDF_CatalogueCode prepare_promotion(
         if (code != WHDF_CAT_OK)
             return code;
     }
+    if (!formatted_path(
+            snprintf(backup, sizeof(backup), "%s.backup", output),
+            sizeof(backup)))
+        return version == 2 ? WHDF_CAT_OK : WHDF_CAT_ARGUMENT;
+#if WHDF_PLATFORM_AMIGA
+    if (strlen(output + path_directory(output)) + strlen(".backup") > 30)
+        return version == 2 ? WHDF_CAT_OK : WHDF_CAT_ARGUMENT;
+#endif
     return inspect_promotion_file(backup, control, version, workspace_limit,
                                   &plan->backup_exists, &plan->backup_valid);
 }
@@ -2006,15 +2172,71 @@ static int discard_existing(const char *path)
     return whdf_catalogue_io_erase(path) == 0;
 }
 
+static int reserve_activation_lock(const char *output, char *path,
+                                   size_t capacity)
+{
+    size_t directory = path_directory(output);
+    unsigned long hash = whdf_catalogue_crc32(
+        (const unsigned char *)output, strlen(output));
+    int made;
+    if (!formatted_path(
+            snprintf(path, capacity, "%.*swhdf%08lx-lock",
+                     (int)directory, output, hash),
+            capacity))
+        return 0;
+    made = whdf_catalogue_io_mkdir(path);
+    return made == 0;
+}
+
 static WHDF_CatalogueCode promote_planned(const char *candidate,
                                           const char *output,
                                           const PromotePlan *plan)
 {
-    char backup[600], previous[600];
+    char backup[600], previous[600], archive_directory[512], lock[512];
     int moved_active = 0, moved_previous = 0;
-    if (snprintf(backup, sizeof(backup), "%s.backup", output) >= (int)sizeof(backup) ||
-        snprintf(previous, sizeof(previous), "%s.previous", output) >=
-            (int)sizeof(previous))
+    int keep_archive = 0, archive_reserved = 0;
+    WHDF_CatalogueCode result = WHDF_CAT_OK;
+    if (plan->version == 2) {
+        if (!reserve_activation_lock(output, lock, sizeof(lock)))
+            return WHDF_CAT_IO;
+        if (plan->active_exists) {
+            if (!reserve_owned_directory(
+                    output, plan->active_valid ? "backup" : "previous",
+                    archive_directory, sizeof(archive_directory)) ||
+                !owned_path(backup, sizeof(backup), archive_directory,
+                            plan->active_valid ? "previous.cat" :
+                                                 "corrupt.cat")) {
+                whdf_catalogue_io_rmdir(lock);
+                return WHDF_CAT_IO;
+            }
+            if (rename(output, backup) != 0) {
+                whdf_catalogue_io_rmdir(archive_directory);
+                whdf_catalogue_io_rmdir(lock);
+                return WHDF_CAT_IO;
+            }
+            archive_reserved = 1;
+            moved_active = plan->active_valid;
+            moved_previous = !plan->active_valid;
+            keep_archive = 1;
+        }
+        if (rename(candidate, output) != 0) {
+            result = WHDF_CAT_IO;
+            if (keep_archive && rename(backup, output) != 0)
+                keep_archive = 1;
+            else if (keep_archive)
+                keep_archive = 0;
+        }
+        if (archive_reserved && !keep_archive)
+            whdf_catalogue_io_rmdir(archive_directory);
+        whdf_catalogue_io_rmdir(lock);
+        return result;
+    }
+    if (!formatted_path(
+            snprintf(backup, sizeof(backup), "%s.backup", output),
+            sizeof(backup)) ||
+        !formatted_path(
+            snprintf(previous, sizeof(previous), "%s.previous", output),
+            sizeof(previous)))
         return WHDF_CAT_ARGUMENT;
     /*
      * A valid active image is moved intact to the backup slot. A corrupt active
@@ -2084,24 +2306,35 @@ static WHDF_CatalogueCode build_internal(
     }
     if (version == 2 && builder.workspace_limit < V2_MINIMUM_WORKSPACE)
         return WHDF_CAT_MEMORY;
+#if WHDF_PLATFORM_AMIGA
+    if (strlen(options->output_path + path_directory(options->output_path)) >
+            30)
+        return WHDF_CAT_ARGUMENT;
+#endif
     builder.source_crc = 0xffffffffUL;
     builder.source_v2_crc = 0xffffffffUL;
-    if (snprintf(candidate, sizeof(candidate), "%s.candidate",
-                 options->output_path) >= (int)sizeof(candidate))
-        return WHDF_CAT_ARGUMENT;
-    erase_file(candidate);
+    if (!reserve_owned_directory(options->output_path, "candidate",
+                                 builder.owned_directory,
+                                 sizeof(builder.owned_directory)) ||
+        !owned_path(candidate, sizeof(candidate), builder.owned_directory,
+                    "candidate.cat"))
+        return WHDF_CAT_IO;
     builder.versions = (VersionEntry *)builder_calloc(
         VERSION_CAP, sizeof(*builder.versions));
-    if (!builder.versions)
+    if (!builder.versions) {
+        whdf_catalogue_io_rmdir(builder.owned_directory);
         return WHDF_CAT_MEMORY;
+    }
     if (!whdf_defs_load(options->definitions_directory, &builder.definitions,
                         &error)) {
         builder_cleanup(&builder);
+        whdf_catalogue_io_rmdir(builder.owned_directory);
         return error.code == WHDF_PARSE_MEMORY ? WHDF_CAT_MEMORY : WHDF_CAT_FORMAT;
     }
     builder.pack_id = whdf_defs_pack_id(builder.definitions, options->pack);
     if (!builder.pack_id) {
         builder_cleanup(&builder);
+        whdf_catalogue_io_rmdir(builder.owned_directory);
         return WHDF_CAT_ARGUMENT;
     }
     builder.pack = builder.pack_id;
@@ -2120,12 +2353,14 @@ static WHDF_CatalogueCode build_internal(
                                    candidate, "aliases");
     if (!builder.parser) {
         builder_cleanup(&builder);
+        whdf_catalogue_io_rmdir(builder.owned_directory);
         return WHDF_CAT_MEMORY;
     }
     if (!builder.titles || !builder.variants ||
         !builder.archives || !builder.extensions || !builder.prefix ||
         !builder.aliases) {
         builder_cleanup(&builder);
+        whdf_catalogue_io_rmdir(builder.owned_directory);
         return WHDF_CAT_IO;
     }
     code = collect_pass(&builder, options->dat_path, 0);
@@ -2155,11 +2390,13 @@ static WHDF_CatalogueCode build_internal(
                 if (fclose(existing) != 0 || got != sizeof(magic)) {
                     erase_file(candidate);
                     builder_cleanup(&builder);
+                    whdf_catalogue_io_rmdir(builder.owned_directory);
                     return WHDF_CAT_IO;
                 }
                 if (memcmp(magic, "WHDFCAT\0", 8) == 0) {
                     erase_file(candidate);
                     builder_cleanup(&builder);
+                    whdf_catalogue_io_rmdir(builder.owned_directory);
                     return WHDF_CAT_UNSUPPORTED;
                 }
             }
@@ -2169,6 +2406,7 @@ static WHDF_CatalogueCode build_internal(
         if (code != WHDF_CAT_OK) {
             erase_file(candidate);
             builder_cleanup(&builder);
+            whdf_catalogue_io_rmdir(builder.owned_directory);
             return code;
         }
         if (job) {
@@ -2184,6 +2422,8 @@ static WHDF_CatalogueCode build_internal(
     if (code != WHDF_CAT_OK)
         erase_file(candidate);
     builder_cleanup(&builder);
+    if (whdf_catalogue_io_rmdir(builder.owned_directory) != 0)
+        code = code == WHDF_CAT_OK ? WHDF_CAT_IO : code;
     return code;
 }
 
@@ -2634,8 +2874,10 @@ static void build_job_cleanup(void *opaque)
     job_compose_cleanup(context);
     whdf_catalogue_close(&context->verification);
     builder_cleanup(&context->builder);
-    if (context->candidate[0])
+    if (context->candidate[0]) {
         erase_file(context->candidate);
+        whdf_catalogue_io_rmdir(context->builder.owned_directory);
+    }
     whdf_free(context->definitions);
     whdf_free(context->dat);
     whdf_free(context->pack);
@@ -2660,11 +2902,12 @@ static int prepare_job_builder(BuildJobContext *context, WHDF_Job *job)
     control.cancelled = job_cancel_hook;
     control.advance = NULL;
     builder->source_crc = 0xffffffffUL;
-    if (snprintf(context->candidate, sizeof(context->candidate), "%s.candidate",
-                 context->options.output_path) >=
-            (int)sizeof(context->candidate))
+    if (!reserve_owned_directory(context->options.output_path, "candidate-job",
+                                 builder->owned_directory,
+                                 sizeof(builder->owned_directory)) ||
+        !owned_path(context->candidate, sizeof(context->candidate),
+                    builder->owned_directory, "candidate.cat"))
         return 0;
-    erase_file(context->candidate);
     builder->versions =
         (VersionEntry *)whdf_calloc(VERSION_CAP, sizeof(*builder->versions));
     if (!builder->versions ||
@@ -2744,7 +2987,7 @@ static WHDF_Result build_job_work(void *opaque, WHDF_Job *job)
     WHDF_DatArchive archive;
     WHDF_ParseError error;
     const WHDF_ParseResult *parsed;
-    BuildItem item;
+    BuildInput item;
     int dat_result;
     WHDF_CatalogueCode code;
     context->builder.job = job;

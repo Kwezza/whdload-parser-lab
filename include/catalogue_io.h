@@ -18,6 +18,8 @@ typedef struct WHDF_CatalogueIO {
     int (*flush)(void *, FILE *);
     int (*rename)(void *, const char *, const char *);
     int (*erase)(void *, const char *);
+    int (*mkdir)(void *, const char *);
+    int (*rmdir)(void *, const char *);
 } WHDF_CatalogueIO;
 
 void whdf_catalogue_io_set(const WHDF_CatalogueIO *io);
@@ -31,6 +33,8 @@ long whdf_catalogue_io_tell(FILE *file);
 int whdf_catalogue_io_flush(FILE *file);
 int whdf_catalogue_io_rename(const char *old_path, const char *new_path);
 int whdf_catalogue_io_erase(const char *path);
+int whdf_catalogue_io_mkdir(const char *path);
+int whdf_catalogue_io_rmdir(const char *path);
 
 #ifdef WHDF_CATALOGUE_IO_SCOPE
 #define fopen whdf_catalogue_io_open

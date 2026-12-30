@@ -7,6 +7,9 @@
 #if WHDF_PLATFORM_AMIGA
 #include <dos/dos.h>
 #include <proto/dos.h>
+#else
+#include <direct.h>
+#include <errno.h>
 #endif
 
 static WHDF_CatalogueIO active;
@@ -78,5 +81,36 @@ int whdf_catalogue_io_erase(const char *path)
     return DeleteFile((CONST_STRPTR)path) ? 0 : -1;
 #else
     return remove(path);
+#endif
+}
+
+int whdf_catalogue_io_mkdir(const char *path)
+{
+    if (active.mkdir)
+        return active.mkdir(active.context, path);
+#if WHDF_PLATFORM_AMIGA
+    {
+        BPTR lock = CreateDir((CONST_STRPTR)path);
+        if (lock) {
+            UnLock(lock);
+            return 0;
+        }
+        return IoErr() == ERROR_OBJECT_EXISTS ? 1 : -1;
+    }
+#else
+    if (_mkdir(path) == 0)
+        return 0;
+    return errno == EEXIST ? 1 : -1;
+#endif
+}
+
+int whdf_catalogue_io_rmdir(const char *path)
+{
+    if (active.rmdir)
+        return active.rmdir(active.context, path);
+#if WHDF_PLATFORM_AMIGA
+    return DeleteFile((CONST_STRPTR)path) ? 0 : -1;
+#else
+    return _rmdir(path);
 #endif
 }

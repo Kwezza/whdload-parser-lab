@@ -80,6 +80,20 @@ static int same_file(const char *left, const char *right)
     return same;
 }
 
+static int file_is(const char *path, const char *text)
+{
+    FILE *file = fopen(path, "rb");
+    size_t length = strlen(text), index;
+    int same = file != NULL;
+    for (index = 0; same && index < length; ++index)
+        same = fgetc(file) == (unsigned char)text[index];
+    if (file && same)
+        same = fgetc(file) == EOF && !ferror(file);
+    if (file && fclose(file) != 0)
+        same = 0;
+    return same;
+}
+
 static unsigned long section_offset(const unsigned char *bytes,
                                     unsigned int wanted)
 {
@@ -182,20 +196,13 @@ static int cancel_every_poll(void *context)
 }
 
 typedef struct LateCancel {
-    const char *candidate;
     unsigned long calls;
 } LateCancel;
 
 static int cancel_after_candidate(void *context)
 {
     LateCancel *late = (LateCancel *)context;
-    FILE *file;
-    ++late->calls;
-    file = fopen(late->candidate, "rb");
-    if (!file)
-        return 0;
-    fclose(file);
-    return 1;
+    return ++late->calls >= 64;
 }
 
 #if !WHDF_MEMDEBUG
@@ -210,8 +217,13 @@ static FILE *select_open(void *context, const char *path, const char *mode)
 {
     SelectFault *fault = (SelectFault *)context;
     FILE *file = fopen(path, mode);
+    size_t path_length = strlen(path), selected_length = strlen(fault->path);
     if (file && strcmp(path, fault->path) == 0 &&
         strcmp(mode, fault->mode) == 0)
+        fault->target = file;
+    else if (file && path_length >= selected_length &&
+             strcmp(path + path_length - selected_length, fault->path) == 0 &&
+             strcmp(mode, fault->mode) == 0)
         fault->target = file;
     return file;
 }
@@ -268,6 +280,7 @@ static int fail_rename(void *context, const char *old_path,
 
 typedef struct RollbackFault {
     unsigned int calls;
+    char previous[512];
 } RollbackFault;
 
 static int fail_promotion_and_rollback(void *context,
@@ -276,6 +289,8 @@ static int fail_promotion_and_rollback(void *context,
 {
     RollbackFault *fault = (RollbackFault *)context;
     ++fault->calls;
+    if (fault->calls == 1 && strlen(new_path) < sizeof(fault->previous))
+        strcpy(fault->previous, new_path);
     if (fault->calls >= 2)
         return -1;
     return rename(old_path, new_path);
@@ -297,6 +312,9 @@ int main(int argc, char **argv)
                           "build/catalogue-v2-baseline-release.cat";
     char candidate[160];
     char alias_path[128];
+    char legacy_backup[160];
+    const char *long_output =
+        "build/cv2-1234567890123456789012.cat";
 #if !WHDF_MEMDEBUG
     const char *sentinel = "build/catalogue-v2-sentinel";
 #endif
@@ -304,6 +322,8 @@ int main(int argc, char **argv)
         {'W','H','D','F','C','A','T',0,'!'} ;
     unsigned char check_magic[sizeof(old_v1)];
     snprintf(candidate, sizeof(candidate), "%s.candidate", output);
+    snprintf(legacy_backup, sizeof(legacy_backup), "%s.backup", output);
+    CHECK(write_file(candidate, (const unsigned char *)"foreign", 7));
     snprintf(alias_path, sizeof(alias_path), "build/catalogue-v2-alias-%s.cat",
              WHDF_MEMDEBUG ? "debug" :
              WHDF_MEMPROFILE ? "profile" : "release");
@@ -331,7 +351,7 @@ int main(int argc, char **argv)
     CHECK(calls != 0);
     CHECK((file = fopen(output, "rb")) != NULL);
     CHECK(fgetc(file) == 'k' && fclose(file) == 0);
-    CHECK((file = fopen(candidate, "rb")) == NULL);
+    CHECK(file_is(candidate, "foreign"));
     file = fopen(output, "wb");
     CHECK(file != NULL);
     CHECK(fwrite(old_v1, 1, sizeof(old_v1), file) == sizeof(old_v1));
@@ -357,14 +377,14 @@ int main(int argc, char **argv)
         whdf_free(bytes);
     }
     {
-        LateCancel late = {candidate, 0};
+        LateCancel late = {0};
         control.context = &late;
         control.cancelled = cancel_after_candidate;
         CHECK(whdf_catalogue_build_v2_controlled(&options, &control) ==
               WHDF_CAT_CANCELLED);
         CHECK(late.calls != 0);
         CHECK(same_file(output, baseline));
-        CHECK((file = fopen(candidate, "rb")) == NULL);
+        CHECK(file_is(candidate, "foreign"));
     }
     CHECK(whdf_catalogue_v2_verify_controlled(output, NULL, 1) ==
           WHDF_CAT_MEMORY);
@@ -396,6 +416,27 @@ int main(int argc, char **argv)
     CHECK(mutate(games.output_path, alias_path, 2));
     CHECK(whdf_catalogue_v2_verify(alias_path) ==
           WHDF_CAT_FORMAT);
+    CHECK(write_file(legacy_backup, (const unsigned char *)"legacy", 6));
+    CHECK(whdf_catalogue_build_v2(&options) == WHDF_CAT_OK);
+    CHECK(file_is(legacy_backup, "legacy"));
+    {
+        char lock[256], marker[320];
+        unsigned long hash = whdf_catalogue_crc32(
+            (const unsigned char *)output, strlen(output));
+        snprintf(lock, sizeof(lock), "build/whdf%08lx-lock", hash);
+        snprintf(marker, sizeof(marker), "%s/owner", lock);
+        CHECK(whdf_catalogue_io_mkdir(lock) == 0);
+        CHECK(write_file(marker, (const unsigned char *)"owned", 5));
+        CHECK(whdf_catalogue_build_v2(&options) == WHDF_CAT_IO);
+        CHECK(file_is(marker, "owned"));
+        CHECK(same_file(output, baseline));
+        CHECK(remove(marker) == 0);
+        CHECK(whdf_catalogue_io_rmdir(lock) == 0);
+    }
+    options.output_path = long_output;
+    CHECK(whdf_catalogue_build_v2(&options) == WHDF_CAT_OK);
+    CHECK(whdf_catalogue_v2_verify(long_output) == WHDF_CAT_OK);
+    options.output_path = output;
 #if WHDF_MEMDEBUG
     whdf_catalogue_v2_force_writer_hash_collision(1);
     whdf_catalogue_v2_force_verifier_hash_collision(1);
@@ -435,7 +476,7 @@ int main(int argc, char **argv)
         SelectFault selected;
         memset(&fault, 0, sizeof(fault));
         memset(&selected, 0, sizeof(selected));
-        selected.path = candidate;
+        selected.path = "candidate.cat";
         selected.mode = "rb";
         fault.context = &selected;
         fault.open = select_open;
@@ -445,10 +486,10 @@ int main(int argc, char **argv)
         whdf_catalogue_io_reset();
         CHECK(selected.reads != 0);
         CHECK(same_file(output, baseline));
-        CHECK((file = fopen(candidate, "rb")) == NULL);
+        CHECK(file_is(candidate, "foreign"));
         memset(&fault, 0, sizeof(fault));
         memset(&selected, 0, sizeof(selected));
-        selected.path = candidate;
+        selected.path = "candidate.cat";
         selected.mode = "rb";
         fault.context = &selected;
         fault.open = select_open;
@@ -490,12 +531,10 @@ int main(int argc, char **argv)
         CHECK(whdf_catalogue_build_v2(&options) == WHDF_CAT_IO);
         whdf_catalogue_io_reset();
         CHECK(same_file(output, baseline));
-        CHECK((file = fopen(candidate, "rb")) == NULL);
+        CHECK(file_is(candidate, "foreign"));
         {
-            char backup[128];
             RollbackFault rollback;
             memset(&rollback, 0, sizeof(rollback));
-            snprintf(backup, sizeof(backup), "%s.backup", output);
             memset(&fault, 0, sizeof(fault));
             fault.context = &rollback;
             fault.rename = fail_promotion_and_rollback;
@@ -504,9 +543,9 @@ int main(int argc, char **argv)
             whdf_catalogue_io_reset();
             CHECK(rollback.calls == 3);
             CHECK((file = fopen(output, "rb")) == NULL);
-            CHECK((file = fopen(candidate, "rb")) == NULL);
-            CHECK(same_file(backup, baseline));
-            CHECK(rename(backup, output) == 0);
+            CHECK(file_is(candidate, "foreign"));
+            CHECK(same_file(rollback.previous, baseline));
+            CHECK(rename(rollback.previous, output) == 0);
         }
         CHECK((file = fopen(sentinel, "wb")) != NULL);
         CHECK(fwrite("sentinel", 1, 8, file) == 8 && fclose(file) == 0);
@@ -519,6 +558,8 @@ int main(int argc, char **argv)
     remove(games.output_path);
     remove(alias_path);
     remove(baseline);
+    remove(long_output);
+    remove(legacy_backup);
     remove(output);
     remove(candidate);
     return 0;

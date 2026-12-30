@@ -192,11 +192,18 @@ typedef struct CloseFault {
     int closed;
 } CloseFault;
 
+static int path_ends_with(const char *path, const char *suffix)
+{
+    size_t path_length = strlen(path), suffix_length = strlen(suffix);
+    return path_length >= suffix_length &&
+           strcmp(path + path_length - suffix_length, suffix) == 0;
+}
+
 static FILE *tracked_open(void *opaque, const char *path, const char *mode)
 {
     CloseFault *fault = (CloseFault *)opaque;
     FILE *file = fopen(path, mode);
-    if (file && strcmp(path, fault->path) == 0 &&
+    if (file && path_ends_with(path, fault->path) &&
         strcmp(mode, fault->mode) == 0 &&
         ++fault->matches == fault->fail_match)
         fault->target = file;
@@ -227,7 +234,7 @@ static FILE *cancel_open(void *opaque, const char *path, const char *mode)
 {
     CancelOpen *cancel = (CancelOpen *)opaque;
     FILE *file = fopen(path, mode);
-    if (file && strcmp(path, cancel->path) == 0 &&
+    if (file && path_ends_with(path, cancel->path) &&
         strcmp(mode, cancel->mode) == 0 && !cancel->calls++) {
         whdf_job_cancel(cancel->job);
     }
@@ -407,8 +414,7 @@ int main(int argc, char **argv)
                 WHDF_Result result = WHDF_MORE;
                 snprintf(close_output, sizeof(close_output), "%s.close%u",
                          argv[4], mode);
-                snprintf(candidate, sizeof(candidate), "%s.candidate",
-                         close_output);
+                snprintf(candidate, sizeof(candidate), "candidate.cat");
                 memset(&fault, 0, sizeof(fault));
                 memset(&close_fault, 0, sizeof(close_fault));
                 close_fault.path = candidate;
@@ -436,8 +442,7 @@ int main(int argc, char **argv)
                 WHDF_Result result = WHDF_MORE;
                 snprintf(cancel_output, sizeof(cancel_output), "%s.cancel%u",
                          argv[4], mode);
-                snprintf(candidate, sizeof(candidate), "%s.candidate",
-                         cancel_output);
+                snprintf(candidate, sizeof(candidate), "candidate.cat");
                 memset(&fault, 0, sizeof(fault));
                 memset(&cancel_open_fault, 0, sizeof(cancel_open_fault));
                 cancel_open_fault.path = candidate;
