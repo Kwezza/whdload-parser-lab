@@ -207,3 +207,36 @@ On 29 December, `WinUAE6804` resolved to `127.0.0.4`, but `amiga_status` failed
 with “device (or volume) is not mounted”. No deployment, reset, assignment
 change, fallback machine or physical-machine operation occurred. The exact
 resume point is the explicit status/assignment preflight above.
+
+## 30 December 2026 native compatibility checkpoint
+
+The local target was restored at `192.168.56.1` and identified itself as
+AmigaOS 3.1 on 68020/no FPU, so native evidence is labelled compatibility
+rather than original-68000 timing. A campaign-owned child of `SYS:WHDBench/`
+was created after refusing an existing directory. Its ownership token,
+executable, ten definition files and DAT transfers were read back and
+byte-checked. Release DemosBeta, Magazines, GamesBeta and Demos completed with
+return code zero at 1 MiB and matched the independent reference byte-for-byte.
+
+The Games run caused WinUAE to become unavailable before producing an output.
+The explicitly authorised physical A600 was then used only as a separate
+expanded-machine compatibility target (AmigaOS 3.2, 68040 with FPU and 64 MiB
+Fast RAM). This exposed a native-only filename defect: chained temporary names
+could exceed the 30-character Amiga component limit, and vbcc's zero-precision
+string formatting did not behave like the host's runtime for a relative path.
+The writer now derives 21-character hashed sibling scratch names. Release Games
+subsequently completed on the A600 at both 1 MiB and 768 KiB, and both native
+outputs matched the pinned 325,072-byte image.
+
+| Pack | Native target | Workspace | Bytes | CRC32 | SHA-256 result |
+|---|---|---:|---:|---|---|
+| DemosBeta | WinUAE6804 68020/no FPU | 1 MiB | 1,580 | `e51b768b` | pinned match |
+| Magazines | WinUAE6804 68020/no FPU | 1 MiB | 8,424 | `2f26c1e0` | pinned match |
+| GamesBeta | WinUAE6804 68020/no FPU | 1 MiB | 10,396 | `eaae0e09` | pinned match |
+| Demos | WinUAE6804 68020/no FPU | 1 MiB | 80,144 | `500a9442` | pinned match |
+| Games | physical A600 68040/FPU | 1 MiB and 768 KiB | 325,072 | `22e6b6ed` | pinned match in both runs |
+
+This adds native creation/correctness evidence but not original-68000 timing,
+minimum-memory qualification or fragmentation evidence. The fixed release
+executable is still built for `+aos68k -cpu=68000`; expanded CPU results must
+not be converted into 68000 performance claims.

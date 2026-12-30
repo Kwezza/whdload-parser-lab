@@ -31,6 +31,13 @@ required assign is absent, preserve host evidence and resume at status and
 assignment preflight rather than scanning, changing emulator settings or
 falling back to another machine.
 
+Native scratch component names must not depend on the caller's output name or
+zero-precision C-runtime formatting. Generate short hashed siblings so FFS
+and long-name host volumes follow the same 30-character-compatible path. The
+30 December physical A600 run proved this requirement: setup otherwise looked
+like memory exhaustion even though the first six scratch handles and all
+allocations succeeded.
+
 ## Catalogue v2 Stage 3B.2 exact reference contract
 
 The initial v2 approval candidate is one 192-byte header/directory followed by

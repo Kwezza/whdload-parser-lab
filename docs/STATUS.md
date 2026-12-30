@@ -30,6 +30,13 @@ explicitly, but the status call failed because a required device/volume assign
 was not mounted. No native file was staged and no reset or physical-machine
 operation occurred. Verdict: **host complete, native evidence pending**.
 
+The restored target completed four packs on WinUAE6804, identified as
+68020/no FPU, and the explicitly authorised physical A600 (68040/FPU) completed
+Games at 1 MiB and 768 KiB after a native FFS short-name bug was fixed. All five
+native images match the pinned hashes. The original-68000 timing/minimum-memory
+and fragmentation gates remain pending; the CPU-compatible results are not a
+68000 performance claim.
+
 ## Catalogue v2 Stage 3B.2 reference contract — 29 December 2026
 
 The host-only Stage 3B.2 checkpoint selects one coherent v2 byte layout and

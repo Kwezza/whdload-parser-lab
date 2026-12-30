@@ -106,7 +106,26 @@ static void erase_file(const char *path)
 static FILE *open_scratch(char *path, size_t capacity,
                           const char *base, const char *suffix)
 {
-    if (snprintf(path, capacity, "%s.%s", base, suffix) >= (int)capacity)
+    const char *slash = strrchr(base, '/');
+    const char *backslash = strrchr(base, '\\');
+    const char *colon = strrchr(base, ':');
+    const char *leaf = slash;
+    size_t directory = 0;
+    unsigned long base_hash = whdf_catalogue_crc32(
+        (const unsigned char *)base, strlen(base));
+    unsigned long suffix_hash = whdf_catalogue_crc32(
+        (const unsigned char *)suffix, strlen(suffix));
+    if (backslash && (!leaf || backslash > leaf))
+        leaf = backslash;
+    if (colon && (!leaf || colon > leaf))
+        leaf = colon;
+    if (leaf)
+        directory = (size_t)(leaf - base) + 1;
+    if ((directory ?
+         snprintf(path, capacity, "%.*swhdf%08lx-%08lx",
+                  (int)directory, base, base_hash, suffix_hash) :
+         snprintf(path, capacity, "whdf%08lx-%08lx",
+                  base_hash, suffix_hash)) >= (int)capacity)
         return NULL;
     erase_file(path);
     return fopen(path, "w+b");
@@ -2099,11 +2118,15 @@ static WHDF_CatalogueCode build_internal(
                                   candidate, "prefix-input");
     builder.aliases = open_scratch(builder.scratch[5], sizeof(builder.scratch[5]),
                                    candidate, "aliases");
-    if (!builder.parser || !builder.titles || !builder.variants ||
+    if (!builder.parser) {
+        builder_cleanup(&builder);
+        return WHDF_CAT_MEMORY;
+    }
+    if (!builder.titles || !builder.variants ||
         !builder.archives || !builder.extensions || !builder.prefix ||
         !builder.aliases) {
         builder_cleanup(&builder);
-        return WHDF_CAT_MEMORY;
+        return WHDF_CAT_IO;
     }
     code = collect_pass(&builder, options->dat_path, 0);
     builder.expected_archives = builder.archive_count;
