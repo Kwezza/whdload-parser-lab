@@ -122,5 +122,7 @@ void whdf_mem_fail_after(size_t n, int persistent);
 void whdf_mem_clear_failure(void);
 void whdf_mem_set_budget(size_t bytes);
 void whdf_mem_clear_budget(void);
+void whdf_mem_set_max_block(size_t bytes);
+void whdf_mem_clear_max_block(void);
 #endif
 #endif

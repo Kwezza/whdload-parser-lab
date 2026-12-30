@@ -101,6 +101,46 @@ typedef struct WHDF_CatalogueV2Info {
     unsigned int integrity_checked;
 } WHDF_CatalogueV2Info;
 
+typedef struct WHDF_CatalogueV2TitleView {
+    const unsigned char *raw, *display_payload;
+    unsigned long title_index, first_variant, variant_count, byte_offset;
+    unsigned int raw_length, display_kind, display_payload_length;
+    unsigned int display_length;
+} WHDF_CatalogueV2TitleView;
+
+typedef struct WHDF_CatalogueV2VariantView {
+    unsigned long archive_offset, extension_offset;
+    unsigned int language_mask, version_index, crc_present, crc_valid;
+    unsigned int title_stripped, flags, expanded_name_length;
+    unsigned long size, crc32;
+} WHDF_CatalogueV2VariantView;
+
+typedef struct WHDF_CatalogueV2DefinitionView {
+    const unsigned char *description, *base;
+    unsigned int local_reference, external_id, field, arcade;
+    unsigned int description_length, base_length;
+} WHDF_CatalogueV2DefinitionView;
+
+typedef struct WHDF_CatalogueV2FactView {
+    unsigned int field, local_definition, qualifier, strength, conflict;
+    unsigned int occurrences;
+    unsigned long number;
+} WHDF_CatalogueV2FactView;
+
+typedef struct WHDF_CatalogueV2ExtensionView {
+    unsigned long byte_offset;
+    unsigned int source_platform, resolved_platform, fact_count;
+} WHDF_CatalogueV2ExtensionView;
+
+typedef struct WHDF_CatalogueV2ExceptionView {
+    unsigned long title_index;
+    unsigned int kind, prefix;
+} WHDF_CatalogueV2ExceptionView;
+
+typedef struct WHDF_CatalogueV2Cursor {
+    unsigned long title_index, byte_offset;
+} WHDF_CatalogueV2Cursor;
+
 typedef struct WHDF_CatalogueBuildOptions {
     const char *definitions_directory;
     const char *dat_path;
@@ -161,6 +201,53 @@ WHDF_CatalogueCode whdf_catalogue_v2_open_controlled(
 void whdf_catalogue_v2_close(WHDF_CatalogueV2 **catalogue);
 WHDF_CatalogueCode whdf_catalogue_v2_info(
     const WHDF_CatalogueV2 *catalogue, WHDF_CatalogueV2Info *out);
+
+unsigned long whdf_catalogue_v2_title_count(
+    const WHDF_CatalogueV2 *catalogue);
+WHDF_CatalogueCode whdf_catalogue_v2_title(
+    const WHDF_CatalogueV2 *catalogue, unsigned long index,
+    WHDF_CatalogueV2TitleView *out);
+WHDF_CatalogueCode whdf_catalogue_v2_title_next(
+    const WHDF_CatalogueV2 *catalogue, WHDF_CatalogueV2Cursor *cursor,
+    WHDF_CatalogueV2TitleView *out);
+WHDF_CatalogueCode whdf_catalogue_v2_display(
+    const WHDF_CatalogueV2 *catalogue, unsigned long index,
+    unsigned char *output, size_t capacity, size_t *written);
+WHDF_CatalogueCode whdf_catalogue_v2_variant(
+    const WHDF_CatalogueV2 *catalogue, unsigned long index,
+    WHDF_CatalogueV2VariantView *out);
+WHDF_CatalogueCode whdf_catalogue_v2_archive_name(
+    const WHDF_CatalogueV2 *catalogue, unsigned long title_index,
+    unsigned long variant_index, unsigned char *output,
+    size_t capacity, size_t *written);
+unsigned long whdf_catalogue_v2_definition_count(
+    const WHDF_CatalogueV2 *catalogue);
+WHDF_CatalogueCode whdf_catalogue_v2_definition(
+    const WHDF_CatalogueV2 *catalogue, unsigned int local_reference,
+    WHDF_CatalogueV2DefinitionView *out);
+WHDF_CatalogueCode whdf_catalogue_v2_find_definition(
+    const WHDF_CatalogueV2 *catalogue, unsigned int field,
+    unsigned int external_id, WHDF_CatalogueV2DefinitionView *out);
+WHDF_CatalogueCode whdf_catalogue_v2_extension(
+    const WHDF_CatalogueV2 *catalogue, unsigned long byte_offset,
+    WHDF_CatalogueV2ExtensionView *out);
+WHDF_CatalogueCode whdf_catalogue_v2_fact(
+    const WHDF_CatalogueV2 *catalogue, unsigned long byte_offset,
+    unsigned int fact_index, WHDF_CatalogueV2FactView *out);
+unsigned long whdf_catalogue_v2_dictionary_count(
+    const WHDF_CatalogueV2 *catalogue, int versions);
+WHDF_CatalogueCode whdf_catalogue_v2_dictionary(
+    const WHDF_CatalogueV2 *catalogue, int versions, unsigned int index,
+    const unsigned char **bytes, unsigned int *length);
+WHDF_CatalogueCode whdf_catalogue_v2_prefix(
+    const WHDF_CatalogueV2 *catalogue, unsigned long index,
+    unsigned int *key, unsigned long *first_byte,
+    unsigned long *past_byte);
+unsigned long whdf_catalogue_v2_exception_count(
+    const WHDF_CatalogueV2 *catalogue);
+WHDF_CatalogueCode whdf_catalogue_v2_exception(
+    const WHDF_CatalogueV2 *catalogue, unsigned long index,
+    WHDF_CatalogueV2ExceptionView *out);
 
 /* All iteration is bounded, resident-only and allocation-free. */
 unsigned long whdf_catalogue_prefix_count(const WHDF_Catalogue *catalogue);

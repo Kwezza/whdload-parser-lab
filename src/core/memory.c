@@ -55,6 +55,8 @@ static int fail_persistent;
 static size_t fail_countdown;
 static int budget_enabled;
 static size_t budget;
+static int max_block_enabled;
+static size_t max_block;
 #else
 #define FRONT_BYTES ((size_t)0)
 #define BACK_BYTES ((size_t)0)
@@ -157,7 +159,8 @@ static int permitted(size_t size, size_t previous)
 {
     if (!valid_size(size, previous))
         return 0;
-    if (budget_enabled && stats.live_bytes - previous + size > budget) {
+    if ((budget_enabled && stats.live_bytes - previous + size > budget) ||
+        (max_block_enabled && size > max_block)) {
         failed(size);
         return 0;
     }
@@ -383,6 +386,12 @@ void whdf_mem_fail_after(size_t n, int persistent)
 void whdf_mem_clear_failure(void) { fail_enabled = 0; }
 void whdf_mem_set_budget(size_t bytes) { budget_enabled = 1; budget = bytes; }
 void whdf_mem_clear_budget(void) { budget_enabled = 0; }
+void whdf_mem_set_max_block(size_t bytes)
+{
+    max_block_enabled = 1;
+    max_block = bytes;
+}
+void whdf_mem_clear_max_block(void) { max_block_enabled = 0; }
 
 #else /* profiling: only size metadata, never a live registry or guards */
 
@@ -487,6 +496,7 @@ int whdf_mem_reset(void)
 #if WHDF_MEMDEBUG
     whdf_mem_clear_failure();
     whdf_mem_clear_budget();
+    whdf_mem_clear_max_block();
 #endif
     return 1;
 }

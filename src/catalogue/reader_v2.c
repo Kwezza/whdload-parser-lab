@@ -1106,6 +1106,408 @@ WHDF_CatalogueCode whdf_catalogue_v2_info(
     return WHDF_CAT_OK;
 }
 
+static const unsigned char *v2_title_row(
+    const WHDF_CatalogueV2 *catalogue, unsigned long index,
+    unsigned long *offset)
+{
+    const unsigned char *titles;
+    if (!catalogue || index >= catalogue->info.title_count)
+        return NULL;
+    *offset = whdf_be32(catalogue->section[2] + index * 4UL);
+    titles = catalogue->section[1];
+    if (*offset > catalogue->length[1] ||
+        catalogue->length[1] - *offset < 12)
+        return NULL;
+    return titles + *offset;
+}
+
+unsigned long whdf_catalogue_v2_title_count(
+    const WHDF_CatalogueV2 *catalogue)
+{
+    return catalogue ? catalogue->info.title_count : 0;
+}
+
+WHDF_CatalogueCode whdf_catalogue_v2_title(
+    const WHDF_CatalogueV2 *catalogue, unsigned long index,
+    WHDF_CatalogueV2TitleView *out)
+{
+    const unsigned char *row;
+    unsigned long offset, display_length;
+    if (out)
+        memset(out, 0, sizeof(*out));
+    row = v2_title_row(catalogue, index, &offset);
+    if (!out || !row)
+        return WHDF_CAT_ARGUMENT;
+    out->title_index = index;
+    out->byte_offset = offset;
+    out->first_variant = whdf_be32(row);
+    out->raw_length = whdf_be16(row + 4);
+    out->variant_count = whdf_be16(row + 6);
+    out->display_kind = row[8];
+    out->display_payload_length = whdf_be16(row + 10);
+    out->raw = row + 12;
+    out->display_payload = out->raw + out->raw_length;
+    if (out->display_kind == 0)
+        display_length = out->raw_length;
+    else if (out->display_kind == 1)
+        display_length = (unsigned long)out->raw_length +
+                         out->display_payload_length;
+    else
+        display_length = out->display_payload_length;
+    if (display_length > 0xffffUL)
+        return WHDF_CAT_FORMAT;
+    out->display_length = (unsigned int)display_length;
+    return WHDF_CAT_OK;
+}
+
+WHDF_CatalogueCode whdf_catalogue_v2_title_next(
+    const WHDF_CatalogueV2 *catalogue, WHDF_CatalogueV2Cursor *cursor,
+    WHDF_CatalogueV2TitleView *out)
+{
+    WHDF_CatalogueCode code;
+    unsigned long advance;
+    if (!catalogue || !cursor || !out)
+        return WHDF_CAT_ARGUMENT;
+    if (cursor->title_index >= catalogue->info.title_count)
+        return WHDF_CAT_ARGUMENT;
+    if (cursor->byte_offset !=
+        whdf_be32(catalogue->section[2] + cursor->title_index * 4UL))
+        return WHDF_CAT_ARGUMENT;
+    code = whdf_catalogue_v2_title(
+        catalogue, cursor->title_index, out);
+    if (code != WHDF_CAT_OK)
+        return code;
+    if (!v2_add32(12UL, out->raw_length, &advance) ||
+        !v2_add32(advance, out->display_payload_length, &advance) ||
+        !v2_add32(advance, 1, &advance))
+        return WHDF_CAT_FORMAT;
+    cursor->byte_offset += advance & ~1UL;
+    ++cursor->title_index;
+    return WHDF_CAT_OK;
+}
+
+WHDF_CatalogueCode whdf_catalogue_v2_display(
+    const WHDF_CatalogueV2 *catalogue, unsigned long index,
+    unsigned char *output, size_t capacity, size_t *written)
+{
+    WHDF_CatalogueV2TitleView title;
+    unsigned long raw_index = 0, insert_index = 0, output_index;
+    WHDF_CatalogueCode code;
+    if (written)
+        *written = 0;
+    code = whdf_catalogue_v2_title(catalogue, index, &title);
+    if (code != WHDF_CAT_OK || !output)
+        return code != WHDF_CAT_OK ? code : WHDF_CAT_ARGUMENT;
+    if ((size_t)title.display_length + 1UL > capacity)
+        return WHDF_CAT_MEMORY;
+    if (title.display_kind == 0) {
+        if (title.raw_length)
+            memcpy(output, title.raw, title.raw_length);
+    } else if (title.display_kind == 1) {
+        for (output_index = 0; output_index < title.display_length;
+             ++output_index) {
+            if (insert_index < title.display_payload_length &&
+                title.display_payload[insert_index] == output_index) {
+                output[output_index] = ' ';
+                ++insert_index;
+            } else {
+                output[output_index] = title.raw[raw_index++];
+            }
+        }
+    } else if (title.display_payload_length) {
+        memcpy(output, title.display_payload, title.display_payload_length);
+    }
+    output[title.display_length] = 0;
+    if (written)
+        *written = title.display_length;
+    return WHDF_CAT_OK;
+}
+
+WHDF_CatalogueCode whdf_catalogue_v2_variant(
+    const WHDF_CatalogueV2 *catalogue, unsigned long index,
+    WHDF_CatalogueV2VariantView *out)
+{
+    const unsigned char *variant, *archive;
+    if (out)
+        memset(out, 0, sizeof(*out));
+    if (!catalogue || !out || index >= catalogue->info.variant_count)
+        return WHDF_CAT_ARGUMENT;
+    variant = catalogue->section[3] + index * 12UL;
+    out->archive_offset = whdf_be32(variant);
+    out->language_mask = whdf_be16(variant + 4);
+    out->version_index = whdf_be16(variant + 6);
+    out->extension_offset = whdf_be32(variant + 8);
+    archive = catalogue->section[4] + out->archive_offset;
+    out->size = whdf_be32(archive);
+    out->crc32 = whdf_be32(archive + 4);
+    out->flags = whdf_be16(archive + 8);
+    out->crc_present = (out->flags & 1U) != 0;
+    out->crc_valid = (out->flags & 2U) != 0;
+    out->title_stripped = (out->flags & 4U) != 0;
+    out->expanded_name_length = whdf_be16(archive + 12);
+    return WHDF_CAT_OK;
+}
+
+WHDF_CatalogueCode whdf_catalogue_v2_archive_name(
+    const WHDF_CatalogueV2 *catalogue, unsigned long title_index,
+    unsigned long variant_index, unsigned char *output,
+    size_t capacity, size_t *written)
+{
+    WHDF_CatalogueV2TitleView title;
+    WHDF_CatalogueV2VariantView variant;
+    const unsigned char *archive, *encoded, *dictionary;
+    unsigned int encoded_length, suffix_count, entries, token_index, copied = 0;
+    unsigned long table, suffix_length = 0;
+    WHDF_CatalogueCode code;
+    if (written)
+        *written = 0;
+    code = whdf_catalogue_v2_title(catalogue, title_index, &title);
+    if (code != WHDF_CAT_OK)
+        return code;
+    if (variant_index < title.first_variant ||
+        variant_index >= title.first_variant + title.variant_count)
+        return WHDF_CAT_ARGUMENT;
+    code = whdf_catalogue_v2_variant(catalogue, variant_index, &variant);
+    if (code != WHDF_CAT_OK)
+        return code;
+    if (!output ||
+        (size_t)variant.expanded_name_length + 1UL > capacity)
+        return WHDF_CAT_MEMORY;
+    archive = catalogue->section[4] + variant.archive_offset;
+    encoded_length = whdf_be16(archive + 10);
+    encoded = archive + 14;
+    dictionary = catalogue->section[7];
+    suffix_count = whdf_be16(dictionary);
+    entries = suffix_count + whdf_be16(dictionary + 2);
+    table = 4UL + (unsigned long)entries * 6UL;
+    if (variant.title_stripped) {
+        memcpy(output, title.raw, title.raw_length);
+        copied += title.raw_length;
+    }
+    for (token_index = 0; token_index < encoded_length; ++token_index) {
+        unsigned int token = encoded[token_index];
+        if (token >= 0x80 && token <= 0x9f) {
+            const unsigned char *entry = dictionary + table;
+            suffix_length =
+                whdf_be16(dictionary + 8UL + (token - 0x80) * 6UL);
+            entry += whdf_be32(dictionary + 4UL + (token - 0x80) * 6UL);
+            memcpy(output + copied, entry, suffix_length);
+            copied += (unsigned int)suffix_length;
+        } else if (token == 0xfe) {
+            output[copied++] = encoded[++token_index];
+        } else {
+            output[copied++] = (unsigned char)token;
+        }
+    }
+    if (copied != variant.expanded_name_length)
+        return WHDF_CAT_FORMAT;
+    output[copied] = 0;
+    if (written)
+        *written = copied;
+    return WHDF_CAT_OK;
+}
+
+unsigned long whdf_catalogue_v2_definition_count(
+    const WHDF_CatalogueV2 *catalogue)
+{
+    return catalogue ? (unsigned long)whdf_be16(catalogue->section[5]) : 0;
+}
+
+WHDF_CatalogueCode whdf_catalogue_v2_definition(
+    const WHDF_CatalogueV2 *catalogue, unsigned int local_reference,
+    WHDF_CatalogueV2DefinitionView *out)
+{
+    const unsigned char *row;
+    unsigned long offset;
+    if (out)
+        memset(out, 0, sizeof(*out));
+    if (!catalogue || !out || !local_reference ||
+        local_reference > whdf_be16(catalogue->section[5]))
+        return WHDF_CAT_ARGUMENT;
+    offset = whdf_be32(catalogue->section[6] +
+                       (local_reference - 1UL) * 4UL);
+    row = catalogue->section[5] + offset;
+    out->local_reference = local_reference;
+    out->field = row[0];
+    out->arcade = row[1];
+    out->external_id = whdf_be16(row + 2);
+    out->description_length = whdf_be16(row + 4);
+    out->base_length = whdf_be16(row + 6);
+    out->description = row + 8;
+    out->base = out->description + out->description_length;
+    return WHDF_CAT_OK;
+}
+
+WHDF_CatalogueCode whdf_catalogue_v2_find_definition(
+    const WHDF_CatalogueV2 *catalogue, unsigned int field,
+    unsigned int external_id, WHDF_CatalogueV2DefinitionView *out)
+{
+    unsigned int count, index;
+    if (out)
+        memset(out, 0, sizeof(*out));
+    if (!catalogue || !out || field >= 24 || !external_id)
+        return WHDF_CAT_ARGUMENT;
+    count = whdf_be16(catalogue->section[5]);
+    for (index = 1; index <= count; ++index) {
+        WHDF_CatalogueV2DefinitionView definition;
+        if (whdf_catalogue_v2_definition(catalogue, index, &definition) !=
+            WHDF_CAT_OK)
+            return WHDF_CAT_FORMAT;
+        if (definition.field == field &&
+            definition.external_id == external_id) {
+            *out = definition;
+            return WHDF_CAT_OK;
+        }
+    }
+    return WHDF_CAT_ARGUMENT;
+}
+
+WHDF_CatalogueCode whdf_catalogue_v2_extension(
+    const WHDF_CatalogueV2 *catalogue, unsigned long byte_offset,
+    WHDF_CatalogueV2ExtensionView *out)
+{
+    const unsigned char *row;
+    unsigned int facts;
+    unsigned long raw, cursor = 4, count, index = 0;
+    if (out)
+        memset(out, 0, sizeof(*out));
+    if (!catalogue || !out || byte_offset == V2_MISSING32 ||
+        byte_offset < 4 || (byte_offset & 1UL) ||
+        byte_offset > catalogue->length[8] ||
+        catalogue->length[8] - byte_offset < 6)
+        return WHDF_CAT_ARGUMENT;
+    count = whdf_be32(catalogue->section[8]);
+    while (cursor < byte_offset && index < count) {
+        facts = whdf_be16(catalogue->section[8] + cursor);
+        if (!v2_multiply32(facts, 13, &raw) ||
+            !v2_add32(6, raw, &raw) ||
+            !v2_add32(raw, 1, &raw))
+            return WHDF_CAT_FORMAT;
+        cursor += raw & ~1UL;
+        ++index;
+    }
+    if (cursor != byte_offset || index >= count)
+        return WHDF_CAT_ARGUMENT;
+    row = catalogue->section[8] + byte_offset;
+    facts = whdf_be16(row);
+    if (!v2_multiply32(facts, 13, &raw) ||
+        !v2_add32(6, raw, &raw) ||
+        raw > catalogue->length[8] - byte_offset)
+        return WHDF_CAT_FORMAT;
+    out->byte_offset = byte_offset;
+    out->fact_count = facts;
+    out->source_platform = whdf_be16(row + 2);
+    out->resolved_platform = whdf_be16(row + 4);
+    return WHDF_CAT_OK;
+}
+
+WHDF_CatalogueCode whdf_catalogue_v2_fact(
+    const WHDF_CatalogueV2 *catalogue, unsigned long byte_offset,
+    unsigned int fact_index, WHDF_CatalogueV2FactView *out)
+{
+    WHDF_CatalogueV2ExtensionView extension;
+    const unsigned char *fact;
+    WHDF_CatalogueCode code = whdf_catalogue_v2_extension(
+        catalogue, byte_offset, &extension);
+    if (out)
+        memset(out, 0, sizeof(*out));
+    if (code != WHDF_CAT_OK || !out ||
+        fact_index >= extension.fact_count)
+        return code != WHDF_CAT_OK ? code : WHDF_CAT_ARGUMENT;
+    fact = catalogue->section[8] + byte_offset + 6UL +
+           (unsigned long)fact_index * 13UL;
+    out->field = fact[0];
+    out->local_definition = whdf_be16(fact + 1);
+    out->qualifier = whdf_be16(fact + 3);
+    out->number = whdf_be32(fact + 5);
+    out->strength = fact[9];
+    out->conflict = fact[10];
+    out->occurrences = whdf_be16(fact + 11);
+    return WHDF_CAT_OK;
+}
+
+unsigned long whdf_catalogue_v2_dictionary_count(
+    const WHDF_CatalogueV2 *catalogue, int versions)
+{
+    if (!catalogue)
+        return 0;
+    return whdf_be16(catalogue->section[7] + (versions ? 2 : 0));
+}
+
+WHDF_CatalogueCode whdf_catalogue_v2_dictionary(
+    const WHDF_CatalogueV2 *catalogue, int versions, unsigned int index,
+    const unsigned char **bytes, unsigned int *length)
+{
+    const unsigned char *section;
+    unsigned int suffixes, versions_count, entries, actual;
+    unsigned long table;
+    if (bytes)
+        *bytes = NULL;
+    if (length)
+        *length = 0;
+    if (!catalogue || !bytes || !length)
+        return WHDF_CAT_ARGUMENT;
+    section = catalogue->section[7];
+    suffixes = whdf_be16(section);
+    versions_count = whdf_be16(section + 2);
+    if (index >= (versions ? versions_count : suffixes))
+        return WHDF_CAT_ARGUMENT;
+    entries = suffixes + versions_count;
+    actual = (versions ? suffixes : 0) + index;
+    table = 4UL + (unsigned long)entries * 6UL;
+    *length = whdf_be16(section + 8UL + actual * 6UL);
+    *bytes = section + table +
+             whdf_be32(section + 4UL + actual * 6UL);
+    return WHDF_CAT_OK;
+}
+
+WHDF_CatalogueCode whdf_catalogue_v2_prefix(
+    const WHDF_CatalogueV2 *catalogue, unsigned long index,
+    unsigned int *key, unsigned long *first_byte,
+    unsigned long *past_byte)
+{
+    unsigned long key_bytes, ranges;
+    if (key)
+        *key = 0;
+    if (first_byte)
+        *first_byte = 0;
+    if (past_byte)
+        *past_byte = 0;
+    if (!catalogue || !key || !first_byte || !past_byte ||
+        index >= catalogue->info.prefix_count)
+        return WHDF_CAT_ARGUMENT;
+    key_bytes = catalogue->info.prefix_count * 2UL;
+    ranges = (key_bytes + 3UL) & ~3UL;
+    *key = whdf_be16(catalogue->section[0] + index * 2UL);
+    *first_byte = whdf_be32(catalogue->section[0] + ranges + index * 4UL);
+    *past_byte = whdf_be32(
+        catalogue->section[0] + ranges + (index + 1UL) * 4UL);
+    return WHDF_CAT_OK;
+}
+
+unsigned long whdf_catalogue_v2_exception_count(
+    const WHDF_CatalogueV2 *catalogue)
+{
+    return catalogue ? whdf_be32(catalogue->section[9]) : 0;
+}
+
+WHDF_CatalogueCode whdf_catalogue_v2_exception(
+    const WHDF_CatalogueV2 *catalogue, unsigned long index,
+    WHDF_CatalogueV2ExceptionView *out)
+{
+    const unsigned char *row;
+    if (out)
+        memset(out, 0, sizeof(*out));
+    if (!catalogue || !out ||
+        index >= whdf_be32(catalogue->section[9]))
+        return WHDF_CAT_ARGUMENT;
+    row = catalogue->section[9] + 4UL + index * 8UL;
+    out->kind = row[0];
+    out->prefix = whdf_be16(row + 2);
+    out->title_index = whdf_be32(row + 4);
+    return WHDF_CAT_OK;
+}
+
 /*
  * Private test seam: compare resident bytes without returning writable data.
  * The reader test declares this function locally.

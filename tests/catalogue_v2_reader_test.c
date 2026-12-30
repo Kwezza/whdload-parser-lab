@@ -329,9 +329,14 @@ static int test_resident(const char *path)
     CHECK(one == two && first.total_size == second.total_size);
     CHECK(fault.opens == 0);
     whdf_catalogue_v2_close(&left);
+    CHECK(remove(path) == 0);
+    CHECK(whdf_catalogue_v2_info(right, &second) == WHDF_CAT_OK);
+    {
+        WHDF_CatalogueV2TitleView title;
+        CHECK(whdf_catalogue_v2_title(right, 0, &title) == WHDF_CAT_OK);
+    }
     CHECK(whdf_catalogue_v2_info(right, &second) == WHDF_CAT_OK);
     whdf_catalogue_v2_close(&right);
-    CHECK(remove(path) == 0);
     CHECK(whdf_catalogue_v2_open(path, &left) == WHDF_CAT_IO);
     return 0;
 }
@@ -349,6 +354,140 @@ static int test_control(const char *path)
     control.cancelled = fault_noop_cancel;
     CHECK(whdf_catalogue_v2_open_controlled(path, &control, &catalogue) ==
           WHDF_CAT_OK);
+    whdf_catalogue_v2_close(&catalogue);
+    return 0;
+}
+
+static int test_access(const char *path)
+{
+    WHDF_CatalogueV2 *catalogue = NULL;
+    WHDF_CatalogueV2Cursor cursor = {0, 0};
+    WHDF_CatalogueV2Info info;
+    unsigned long title_index, variant_index, prefix_index, exception_index;
+    unsigned int definition_index, dictionary_index;
+    unsigned char output[2050];
+    CHECK(whdf_catalogue_v2_open(path, &catalogue) == WHDF_CAT_OK);
+    CHECK(whdf_catalogue_v2_info(catalogue, &info) == WHDF_CAT_OK);
+    CHECK(whdf_catalogue_v2_title_count(catalogue) == info.title_count);
+    for (title_index = 0; title_index < info.title_count; ++title_index) {
+        WHDF_CatalogueV2TitleView title, sequential;
+        size_t written = 99;
+        CHECK(whdf_catalogue_v2_title(catalogue, title_index, &title) ==
+              WHDF_CAT_OK);
+        CHECK(whdf_catalogue_v2_title_next(catalogue, &cursor, &sequential) ==
+              WHDF_CAT_OK);
+        CHECK(title.title_index == sequential.title_index &&
+              title.byte_offset == sequential.byte_offset);
+        CHECK(title.display_length < sizeof(output));
+        output[0] = 0xa5;
+        output[title.display_length + 2] = 0x5a;
+        CHECK(whdf_catalogue_v2_display(
+                  catalogue, title_index, output + 1,
+                  title.display_length + 1, &written) == WHDF_CAT_OK);
+        CHECK(written == title.display_length);
+        CHECK(output[written + 1] == 0);
+        CHECK(output[0] == 0xa5 &&
+              output[title.display_length + 2] == 0x5a);
+        if (title.display_length) {
+            CHECK(whdf_catalogue_v2_display(
+                      catalogue, title_index, output + 1,
+                      title.display_length, &written) ==
+                  WHDF_CAT_MEMORY);
+            CHECK(written == 0);
+        }
+        for (variant_index = title.first_variant;
+             variant_index < title.first_variant + title.variant_count;
+             ++variant_index) {
+            WHDF_CatalogueV2VariantView variant;
+            CHECK(whdf_catalogue_v2_variant(
+                      catalogue, variant_index, &variant) == WHDF_CAT_OK);
+            CHECK(variant.expanded_name_length < sizeof(output) - 2);
+            output[0] = 0xa5;
+            output[variant.expanded_name_length + 2] = 0x5a;
+            CHECK(whdf_catalogue_v2_archive_name(
+                      catalogue, title_index, variant_index, output + 1,
+                      variant.expanded_name_length + 1, &written) ==
+                  WHDF_CAT_OK);
+            CHECK(written == variant.expanded_name_length &&
+                  output[written + 1] == 0);
+            CHECK(output[0] == 0xa5 &&
+                  output[variant.expanded_name_length + 2] == 0x5a);
+            if (variant.extension_offset != 0xffffffffUL) {
+                WHDF_CatalogueV2ExtensionView extension;
+                CHECK(whdf_catalogue_v2_extension(
+                          catalogue, variant.extension_offset,
+                          &extension) == WHDF_CAT_OK);
+                CHECK(whdf_catalogue_v2_extension(
+                          catalogue, variant.extension_offset + 2,
+                          &extension) == WHDF_CAT_ARGUMENT);
+                {
+                    unsigned int fact_index;
+                    for (fact_index = 0;
+                         fact_index < extension.fact_count; ++fact_index) {
+                        WHDF_CatalogueV2FactView fact;
+                        CHECK(whdf_catalogue_v2_fact(
+                                  catalogue, variant.extension_offset,
+                                  fact_index, &fact) == WHDF_CAT_OK);
+                    }
+                }
+            }
+        }
+    }
+    CHECK(cursor.title_index == info.title_count);
+    for (definition_index = 1;
+         definition_index <= whdf_catalogue_v2_definition_count(catalogue);
+         ++definition_index) {
+        WHDF_CatalogueV2DefinitionView definition, found;
+        CHECK(whdf_catalogue_v2_definition(
+                  catalogue, definition_index, &definition) ==
+              WHDF_CAT_OK);
+        CHECK(whdf_catalogue_v2_find_definition(
+                  catalogue, definition.field, definition.external_id,
+                  &found) == WHDF_CAT_OK);
+        CHECK(found.local_reference == definition.local_reference);
+    }
+    for (dictionary_index = 0;
+         dictionary_index < whdf_catalogue_v2_dictionary_count(catalogue, 0);
+         ++dictionary_index) {
+        const unsigned char *bytes;
+        unsigned int length;
+        CHECK(whdf_catalogue_v2_dictionary(
+                  catalogue, 0, dictionary_index, &bytes, &length) ==
+              WHDF_CAT_OK);
+        CHECK(bytes && length);
+    }
+    for (dictionary_index = 0;
+         dictionary_index < whdf_catalogue_v2_dictionary_count(catalogue, 1);
+         ++dictionary_index) {
+        const unsigned char *bytes;
+        unsigned int length;
+        CHECK(whdf_catalogue_v2_dictionary(
+                  catalogue, 1, dictionary_index, &bytes, &length) ==
+              WHDF_CAT_OK);
+        CHECK(bytes && length);
+    }
+    for (prefix_index = 0; prefix_index < info.prefix_count; ++prefix_index) {
+        unsigned int key;
+        unsigned long first, past;
+        CHECK(whdf_catalogue_v2_prefix(
+                  catalogue, prefix_index, &key, &first, &past) ==
+              WHDF_CAT_OK);
+        CHECK(first <= past);
+    }
+    for (exception_index = 0;
+         exception_index < whdf_catalogue_v2_exception_count(catalogue);
+         ++exception_index) {
+        WHDF_CatalogueV2ExceptionView exception;
+        CHECK(whdf_catalogue_v2_exception(
+                  catalogue, exception_index, &exception) == WHDF_CAT_OK);
+        CHECK(exception.title_index < info.title_count);
+    }
+    CHECK(whdf_catalogue_v2_title(catalogue, info.title_count, NULL) ==
+          WHDF_CAT_ARGUMENT);
+    CHECK(whdf_catalogue_v2_variant(catalogue, info.variant_count, NULL) ==
+          WHDF_CAT_ARGUMENT);
+    CHECK(whdf_catalogue_v2_definition(catalogue, 0, NULL) ==
+          WHDF_CAT_ARGUMENT);
     whdf_catalogue_v2_close(&catalogue);
     return 0;
 }
@@ -380,11 +519,37 @@ static int test_allocations(const char *path)
     CHECK(catalogue == NULL);
     return 0;
 }
+
+static int test_max_block(const char *path, size_t observed_largest)
+{
+    WHDF_CatalogueV2 *catalogue = NULL;
+    void *block = whdf_malloc(4096);
+    CHECK(block != NULL);
+    whdf_mem_set_max_block(observed_largest - 1);
+    CHECK(whdf_catalogue_v2_open(path, &catalogue) == WHDF_CAT_MEMORY);
+    CHECK(catalogue == NULL);
+    whdf_mem_clear_max_block();
+    whdf_mem_set_max_block(observed_largest);
+    CHECK(whdf_catalogue_v2_open(path, &catalogue) == WHDF_CAT_OK);
+    whdf_catalogue_v2_close(&catalogue);
+    whdf_mem_clear_max_block();
+    whdf_mem_set_max_block(observed_largest + 1);
+    CHECK(whdf_catalogue_v2_open(path, &catalogue) == WHDF_CAT_OK);
+    whdf_catalogue_v2_close(&catalogue);
+    whdf_mem_clear_max_block();
+    whdf_free(block);
+    CHECK(whdf_mem_stats().live_blocks == 0);
+    return 0;
+}
 #endif
 
 int main(int argc, char **argv)
 {
+#if WHDF_PLATFORM_AMIGA
+    const char *path = "RAM:catalogue-v2-reader-regression.cat";
+#else
     const char *path = "build/catalogue-v2-reader-regression.cat";
+#endif
     unsigned char image[272];
     unsigned char empty[212];
     unsigned int mutation, argument;
@@ -415,6 +580,7 @@ int main(int argc, char **argv)
     CHECK(write_image(path, image, sizeof(image)));
     CHECK(test_io(path) == 0);
     CHECK(test_control(path) == 0);
+    CHECK(test_access(path) == 0);
 #if WHDF_MEMDEBUG
     CHECK(test_allocations(path) == 0);
 #endif
@@ -427,6 +593,13 @@ int main(int argc, char **argv)
         CHECK(whdf_catalogue_v2_info(catalogue, &info) == WHDF_CAT_OK);
         CHECK(info.total_size > 0 && info.stored_integrity != 0);
         whdf_catalogue_v2_close(&catalogue);
+        CHECK(test_access(argv[argument]) == 0);
+#if WHDF_MEMDEBUG
+        if (strstr(argv[argument], "Games.v2.cat"))
+            CHECK(test_max_block(argv[argument], 94242) == 0);
+        else if (strstr(argv[argument], "Demos.v2.cat"))
+            CHECK(test_max_block(argv[argument], 24332) == 0);
+#endif
     }
 #if WHDF_MEMDEBUG || WHDF_MEMPROFILE
     CHECK(whdf_mem_stats().live_blocks == 0);

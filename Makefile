@@ -64,17 +64,21 @@ CATALOGUE_READ := $(BUILD)/catalogue_read$(EXT)
 CATALOGUE_READ_V2 := $(BUILD)/catalogue_read_v2$(EXT)
 CATALOGUE_V2_TEST := $(BUILD)/catalogue_v2_test$(EXT)
 CATALOGUE_V2_READER_TEST := $(BUILD)/catalogue_v2_reader_test$(EXT)
+CATALOGUE_V2_BENCH := $(BUILD)/catalogue_v2_bench$(EXT)
+CATALOGUE_COMPARE_BENCH := $(BUILD)/catalogue_compare_bench$(EXT)
 CATALOGUE_SEARCH := $(BUILD)/catalogue_search$(EXT)
 SEARCH_TEST := $(BUILD)/search_test$(EXT)
 ALIAS_TEST := $(BUILD)/alias_preparation_test$(EXT)
 SEARCH_BENCH := $(BUILD)/search_bench$(EXT)
 
-.PHONY: all test amiga-test benchmark verify regression source-check parser-test parser-audit catalogue-test catalogue-v2-test catalogue-v2-reader-test amiga-catalogue-v2 amiga-catalogue-v2-reader search-test search-benchmark alias-test
+.PHONY: all test amiga-test benchmark verify regression source-check parser-test parser-audit catalogue-test catalogue-v2-test catalogue-v2-reader-test catalogue-v2-benchmark catalogue-compare-benchmark amiga-catalogue-v2 amiga-catalogue-v2-reader search-test search-benchmark alias-test
 all: $(APP)
 
 help:
 	@echo catalogue v2: make TARGET=host catalogue-v2-test
 	@echo catalogue v2 reader: make TARGET=host catalogue-v2-reader-test
+	@echo catalogue v2 resident benchmark: make TARGET=host catalogue-v2-benchmark
+	@echo catalogue v1/v2 comparator: make TARGET=host catalogue-compare-benchmark
 	@echo 68000 writer: make TARGET=amiga amiga-catalogue-v2
 	@echo 68000 reader: make TARGET=amiga amiga-catalogue-v2-reader
 
@@ -116,6 +120,12 @@ $(CATALOGUE_READ_V2): $(CATALOGUE_READER_V2) $(BUILD)/src/cli/catalogue_read_v2.
 	$(CC) $(LDFLAGS) $^ -o $@
 
 $(CATALOGUE_V2_READER_TEST): $(CATALOGUE_READER_V2) $(BUILD)/src/catalogue/v2_verify.o $(BUILD)/tests/catalogue_v2_reader_test.o
+	$(CC) $(LDFLAGS) $^ -o $@
+
+$(CATALOGUE_V2_BENCH): $(CATALOGUE_READER_V2) $(BUILD)/benchmarks/catalogue_v2_bench.o
+	$(CC) $(LDFLAGS) $^ -o $@
+
+$(CATALOGUE_COMPARE_BENCH): $(CATALOGUE) $(CATALOGUE_READER_V2) $(BUILD)/benchmarks/catalogue_compare_bench.o
 	$(CC) $(LDFLAGS) $^ -o $@
 
 $(CATALOGUE_SEARCH): $(SEARCH) $(BUILD)/src/cli/catalogue_search.o
@@ -170,6 +180,8 @@ catalogue-v2-test: $(CATALOGUE_BUILD_V2) $(CATALOGUE_V2_TEST)
 	$(PYTHON) tools/catalogue_v2_acceptance.py
 catalogue-v2-reader-test: $(CATALOGUE_V2_READER_TEST) $(CATALOGUE_READ_V2)
 	$(subst /,\,$(CATALOGUE_V2_READER_TEST))
+catalogue-v2-benchmark: $(CATALOGUE_V2_BENCH)
+catalogue-compare-benchmark: $(CATALOGUE_COMPARE_BENCH)
 search-test: $(SEARCH_TEST) $(ALIAS_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_SEARCH)
 	$(PYTHON) tools/search_verify.py $(SEARCH_TEST) $(CATALOGUE_SEARCH) $(CATALOGUE_BUILD) $(ALIAS_TEST) $(MODE)
 benchmark: $(BENCH) $(DIRECT)
@@ -181,6 +193,10 @@ parser-test: $(PARSER_TEST) $(PARSER_AUDIT) source-check
 test: amiga-test
 catalogue-v2-reader-test: $(CATALOGUE_V2_READER_TEST) $(CATALOGUE_READ_V2)
 	@echo Cross-compiled 68000 reader test in $(BUILD); run on Amiga separately.
+catalogue-v2-benchmark: $(CATALOGUE_V2_BENCH)
+	@echo Cross-compiled 68000 reader benchmark in $(BUILD); run on Amiga separately.
+catalogue-compare-benchmark: $(CATALOGUE_COMPARE_BENCH)
+	@echo Cross-compiled 68000 comparator in $(BUILD); run on Amiga separately.
 amiga-test: $(TEST) $(JOB_TEST) $(APP) $(PARSER_TEST) $(PARSER_AUDIT) $(CATALOGUE_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_READ) $(CATALOGUE_READ_V2) $(CATALOGUE_BUILD_V2) $(CATALOGUE_V2_READER_TEST) $(CATALOGUE_V2_TEST) $(SEARCH_TEST) $(ALIAS_TEST) $(CATALOGUE_SEARCH) $(SEARCH_BENCH) $(BENCH) $(DIRECT) source-check
 	@echo Cross-compiled 68000 binaries in $(BUILD). Hardware execution is a separate check.
 amiga-catalogue-v2: $(CATALOGUE_BUILD_V2)
