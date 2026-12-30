@@ -241,6 +241,25 @@ minimum-memory qualification or fragmentation evidence. The fixed release
 executable is still built for `+aos68k -cpu=68000`; expanded CPU results must
 not be converted into 68000 performance claims.
 
+## 30 December 2026 Stage 4F A600 campaign
+
+A fresh physical A600 campaign used final release writer
+`0FB47E2C0AF5C66D7C70A78DD029112FA21B8A570316F838824B68DFCD6B2E97`,
+verified by readback. DemosBeta, Magazines, GamesBeta, Demos and Games all
+returned zero at 1 MiB workspace. Every complete output matched the pinned
+reference SHA-256. The campaign had no restart, and is bounded to the expanded
+68040/FPU AmigaOS 3.2 target.
+
+The earlier 32 KiB Demos failure followed by success in this campaign is
+consistent with a stack/headroom incident. The new launch used an explicit
+131,072-byte request; the writer implementation was not changed to mask the
+hypothesis. A600 reader instrumentation measured a 65,536-byte process stack
+and the unmodified 32 KiB reader path was adequate, so the measured evidence is
+not sufficient to prove the old writer crash was exclusively stack exhaustion.
+The conservative recommendation is 128 KiB for production writer launches and
+32 KiB for the final reader. Host and expanded-A600 correctness are complete;
+original 68000, 2 MiB and fragmentation qualification remain separate.
+
 ## 30 December 2026 final reliability and A600 follow-up
 
 The writer now reserves a short, exclusive campaign directory for its

@@ -5,6 +5,22 @@ Milestone 6 title search/browsing are implemented on the memory/logging/job
 foundation. Profiles, ranking and selection have not started.
 The active development branch is `rewrite/whdfetch`.
 
+## Catalogue v2 Stage 4F / 5A.1 / 5B — 30 December 2026
+
+The new physical A600 campaign passed all five final 68000 writer outputs at
+the explicit 1 MiB workspace with independently verified pinned bytes. No
+unexpected restart occurred. The earlier Demos restart remains historical and
+is not counted as an incident in this new campaign. The evidence is compatible
+expanded-68040/FPU qualification, not stock 68000 performance.
+
+The resident reader passed host release/profile/debug and the final A600
+regression on all five images. Games and Demos completed 25 open/info/close
+cycles with no live project allocations and no instability. This satisfies the
+Stage 5A.1 stability gate. Stage 5B typed title, display, variant, archive,
+definition, fact, extension, dictionary, prefix and exception access is now
+implemented with no open-time index or I/O. See
+[CATALOGUE_V2_STAGE5B.md](CATALOGUE_V2_STAGE5B.md).
+
 ## Catalogue v2 Stage 4 production writer — 29 December 2026
 
 The opt-in `catalogue_build_v2` path now writes every v2 section directly from

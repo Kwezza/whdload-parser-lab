@@ -104,3 +104,17 @@ Workbench:WHDBench/s4s5a-20261230-1540/catalogue_read_v2 --stats image.cat
 Stage 5A is **host implementation complete and 68000 cross-build complete;
 physical qualification pending**. Proceeding to Stage 5B requires a stable
 native rerun first, while no Stage 5B source or API is included here.
+
+## 30 December 2026 native gate
+
+The fresh physical A600 campaign passed the all-pack reader CLI, the full
+resident regression and five-image access tests. Games and Demos each completed
+25 ordinary open/info/close cycles without project allocation leaks or machine
+instability. Profile memory remained 330,879 peak requested bytes and 94,242
+largest request, with zero live blocks. The gate is therefore **PASS** for
+Stage 5B on host plus expanded A600 evidence. It does not qualify an original
+68000, 2 MiB memory or fragmented heap.
+
+Six ordinary opens, alternating v1/v2 order, measured median 1.444 s/0.345 s
+for Demos v1/v2 and 1.166 s/1.354 s for Games. EClock frequency was 709,379
+ticks/second; the A600 reader process exposed 65,536 bytes of stack bounds.

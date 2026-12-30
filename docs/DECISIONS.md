@@ -3,6 +3,25 @@
 The preparation decisions below are historical. The memory-foundation decision
 and jobs-foundation decisions at the end record the newly authorised scope.
 
+## Catalogue v2 Stage 5B resident boundary
+
+Expose only typed read-only views and caller-owned reconstruction buffers over
+the already validated resident sections. Preserve on-disk sentinels and local
+definition references explicitly: an offset is not converted into a public
+ordinal, and semantic definition identity remains field plus external ID.
+
+Use section 3 title offsets for direct title access and a caller-owned
+byte-offset cursor for sequential traversal. This costs no eager title-sized
+index and avoids rescanning. Reconstruct display and archive strings into
+caller storage, include the NUL in required capacity, and report short output
+as a memory/capacity failure without truncation. Borrowed views expire on
+close. No accessor performs file I/O or heap allocation.
+
+Do not move 5B semantic preparation into ordinary open. The A600 paired Games
+result showed the larger v2 structural open can be slower than v1; correctness,
+resident independence and reader-only footprint remain the primary gate, while
+open-speed trade-offs are recorded separately.
+
 ## Catalogue v2 Stage 4 production route
 
 Keep the v1 builder and default installed catalogue unchanged. The v2 writer is
