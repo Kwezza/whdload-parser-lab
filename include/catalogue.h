@@ -90,6 +90,17 @@ typedef struct WHDF_CatalogueInfo {
     unsigned long integrity;
 } WHDF_CatalogueInfo;
 
+typedef struct WHDF_CatalogueV2 WHDF_CatalogueV2;
+
+typedef struct WHDF_CatalogueV2Info {
+    unsigned int format_version, search_rules_version;
+    unsigned int header_size, directory_entries;
+    unsigned long pack_id, total_size, release_id, source_id;
+    unsigned long definition_id, build_id, title_count, variant_count;
+    unsigned long archive_count, prefix_count, stored_integrity;
+    unsigned int integrity_checked;
+} WHDF_CatalogueV2Info;
+
 typedef struct WHDF_CatalogueBuildOptions {
     const char *definitions_directory;
     const char *dat_path;
@@ -136,6 +147,20 @@ WHDF_CatalogueCode whdf_catalogue_verify_controlled(
 void whdf_catalogue_close(WHDF_Catalogue **catalogue);
 WHDF_CatalogueCode whdf_catalogue_info(const WHDF_Catalogue *catalogue,
                                        WHDF_CatalogueInfo *out);
+
+/*
+ * Open a resident, structurally validated v2 catalogue. The stored image
+ * integrity value is metadata; ordinary open deliberately does not check it.
+ * Section bytes remain owned by the opaque catalogue until close.
+ */
+WHDF_CatalogueCode whdf_catalogue_v2_open(
+    const char *path, WHDF_CatalogueV2 **out);
+WHDF_CatalogueCode whdf_catalogue_v2_open_controlled(
+    const char *path, const WHDF_CatalogueControl *control,
+    WHDF_CatalogueV2 **out);
+void whdf_catalogue_v2_close(WHDF_CatalogueV2 **catalogue);
+WHDF_CatalogueCode whdf_catalogue_v2_info(
+    const WHDF_CatalogueV2 *catalogue, WHDF_CatalogueV2Info *out);
 
 /* All iteration is bounded, resident-only and allocation-free. */
 unsigned long whdf_catalogue_prefix_count(const WHDF_Catalogue *catalogue);
