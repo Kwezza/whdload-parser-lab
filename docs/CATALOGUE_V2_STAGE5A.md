@@ -51,7 +51,7 @@ make TARGET=amiga amiga-catalogue-v2-reader
 `catalogue_read_v2 [--quiet|--stats] image.cat` links only the memory, I/O,
 format and v2 resident reader modules. It links no parser, writer, job, search,
 XML, CSV, GUI or network code. The 68000 release/profile/debug executable sizes
-are 23,228 / 23,736 / 25,732 bytes.
+are 23,292 / 23,960 / 25,956 bytes.
 
 Host profile opens retain 324,880 Games and 79,952 Demos section bytes. Measured
 process peak requested project memory is 330,919 / 81,272 bytes with
@@ -80,9 +80,9 @@ all five v2 images and original-68000 cross-builds.
 Final 68000 release/profile/debug reader hashes are:
 
 ```text
-E1D99E1B9FB1CD605363826177EA0E02515EDCD07E5C9613495D4EA8809B833B
-B2FA79D65D4D2831BE46540A02CB766C57B4AEE72FED09B1A975B24C3A17E683
-7C8AC9EF20373B5CA2F282E6928BF79596F6F2C190A2748CC43E3F03B514250C
+1E3422464D65C80B209F54C4875B6171C4983151DA218AC07872B83C7E54C98D
+861CD7C16BFEF56FB56460AF78C226EECF61F6B07102D92E7346BE2D98088DA9
+15A8F1941267703A4951CDADE6DC5DE68CA757EA7AEF4FAC6BFFFC259FE199AD
 ```
 
 ## Physical A600 handover
