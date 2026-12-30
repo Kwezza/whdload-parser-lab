@@ -240,3 +240,47 @@ This adds native creation/correctness evidence but not original-68000 timing,
 minimum-memory qualification or fragmentation evidence. The fixed release
 executable is still built for `+aos68k -cpu=68000`; expanded CPU results must
 not be converted into 68000 performance claims.
+
+## 30 December 2026 final reliability and A600 follow-up
+
+The writer now reserves a short, exclusive campaign directory for its
+candidate and scratch files. It never removes a pre-existing candidate-path
+name. A separate short activation lock serialises writers for one output, and
+valid or damaged active data is renamed into a new same-volume recovery
+directory rather than being used as a destructive fixed-name destination.
+Legacy `.backup` names are inspected but left untouched by the v2 route.
+Formatting failures, output component limits, nested/relative/root paths and
+collisions are checked before use. Focused tests preserve foreign sentinels,
+force an existing activation lock and exercise a 30-character output leaf.
+
+The fixed-capacity `BuildItem` was replaced by compact sortable offsets into
+packed, geometrically grown name/key/version/fact payload. Games' writer profile
+is now 510,864 requested bytes peak and 94,242 bytes largest request, down from
+1,018,408 and 786,240 bytes at 768 KiB. Games, Demos and the three small packs
+all complete twice with byte-identical pinned output at 286,720 bytes (280 KiB).
+The 270 KiB probe fails explicitly as a memory error. The 280 KiB value is
+the tested minimum; the 256 KiB engineering target is therefore unresolved.
+Games still performs 2,445 writer probes, 1,597 exact payload comparisons,
+278 verifier probes and retains 2,376 unique extension records.
+
+Physical A600 preflight identified 68040/FPU, AmigaOS 3.2, 64 MiB Fast RAM and
+Workbench storage. The final A600 attempt used release writer
+`A0D1B4EDD5FE25CBD9DA77E272DF9557399CF7927427C2A90028BF495FB38796`
+with a verified identical readback and 32,768-byte stack. DemosBeta, Magazines
+and GamesBeta completed at 1 MiB and independently matched the pinned SHA-256
+values. The subsequent Demos run caused an Amiga restart with no guru retained.
+Per the stop-on-instability guardrail, Demos/Games and further native stress
+were not retried. Two owned, empty abandoned candidate directories remain in:
+
+```text
+Workbench:WHDBench/s4s5a-20261230-1540
+```
+
+The A600 outputs and transfer round trips are preserved under
+`build/catalogue-v2/qualification/native-a600-s4s5a-20261230/`. The current
+source-level final 68000 release writer is
+`0FB47E2C0AF5C66D7C70A78DD029112FA21B8A570316F838824B68DFCD6B2E97`;
+it differs from the deployed `A0D1...` image because a post-campaign v1
+allocation-failure regression fix changed the linked binary. Therefore Stage 4
+is **host complete, partial A600 compatibility evidence, final-binary/native
+five-pack campaign pending**.

@@ -38,6 +38,32 @@ and long-name host volumes follow the same 30-character-compatible path. The
 like memory exhaustion even though the first six scratch handles and all
 allocations succeeded.
 
+Harden the v2 path further with atomic directory reservation, not hash naming
+alone. The candidate directory is untrusted until exclusive creation succeeds;
+all candidate and scratch names are then made inside that owned volume-local
+directory. A deterministic short activation lock serialises activation for one
+output. Existing active data is renamed into a newly reserved recovery
+directory, so a failed or interrupted activation never requires deleting a
+fixed foreign `.backup`. Legacy `.backup` names are verification inputs only
+and remain untouched by v2.
+
+## Catalogue v2 Stage 5A resident boundary
+
+Ordinary v2 open is a separate opaque reader, not a reinterpretation of the v1
+handle. It proves safe resident structure and references without external
+source dependencies, but it does not claim whole-image integrity. The stored
+CRC is exposed separately from `integrity_checked`, which ordinary open leaves
+false. Full CRC and source provenance stay in writer/installation/full
+verification.
+
+Required sections are independent allocations, sorted largest-first for
+fragmentation resistance and read in physical order. A bounded even-byte
+extension-start bitmap proves exact references and backward reuse; writer maps,
+title-sized candidate lists and full-image copies are prohibited. The file is
+closed before publication and metadata uses only resident bytes thereafter.
+The reader target deliberately excludes parser, writer, job, search, GUI and
+network modules. Stage 5B iteration/search APIs are a separate later change.
+
 ## Catalogue v2 Stage 3B.2 exact reference contract
 
 The initial v2 approval candidate is one 192-byte header/directory followed by

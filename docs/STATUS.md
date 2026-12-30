@@ -25,17 +25,37 @@ budgets and release/profile/debug 68000 binaries cross-compile. Host profile
 Games peaks at 1,030,888 bytes at 1 MiB and 1,018,408 bytes at 768 KiB; this is
 not a 2 MiB qualification.
 
-Native Stage 4E remains pending: `WinUAE6804` at `127.0.0.4` was identified
-explicitly, but the status call failed because a required device/volume assign
-was not mounted. No native file was staged and no reset or physical-machine
-operation occurred. Verdict: **host complete, native evidence pending**.
+Stage 4 writer reliability and memory work is host-complete. Candidate and
+scratch ownership now use exclusively reserved short directories and an
+activation lock; compact packed range payload reduces Games peak requested
+memory from 1,018,408 to 510,864 bytes and largest request from 786,240 to
+94,242 bytes. All packs pass twice at a tested 280 KiB workspace.
 
-The restored target completed four packs on WinUAE6804, identified as
-68020/no FPU, and the explicitly authorised physical A600 (68040/FPU) completed
-Games at 1 MiB and 768 KiB after a native FFS short-name bug was fixed. All five
-native images match the pinned hashes. The original-68000 timing/minimum-memory
-and fragmentation gates remain pending; the CPU-compatible results are not a
-68000 performance claim.
+The 30 December final campaign on the physical A600 completed DemosBeta,
+Magazines and GamesBeta with independently verified pinned bytes. A later Demos
+attempt restarted the machine without a retained guru, so Demos/Games and
+further native stress were not retried. The deployed compatibility writer was
+verified but is not the final linked hash after a later v1 failure-injection
+fix. Verdict: **host complete; partial A600 compatibility evidence; final
+five-pack native campaign pending**.
+
+## Catalogue v2 Stage 5A resident loader — 30 December 2026
+
+The new opt-in `WHDF_CatalogueV2` loader reads a bounded header/directory,
+allocates required sections independently, validates resident references and
+title/exception structure, closes the source file before publication and
+cleans every failure/cancellation path. Metadata explicitly distinguishes
+stored integrity from a checked CRC; ordinary open does not compute whole-file
+CRC. Existing v1 APIs/defaults remain unchanged and no Stage 5B/5C query API is
+included.
+
+The reader-only CLI and regression executable release/profile/debug builds
+cross-compile for original 68000. All five pinned images and synthetic
+mutation/fault cases pass on the host. Games host profile open peaks at 330,919
+requested bytes with a 94,242-byte largest request and retains 324,880 section
+bytes after open. See [CATALOGUE_V2_STAGE5A.md](CATALOGUE_V2_STAGE5A.md).
+Physical reader execution and native v1/v2 timing remain pending after the
+stop-on-instability guardrail.
 
 ## Catalogue v2 Stage 3B.2 reference contract — 29 December 2026
 
