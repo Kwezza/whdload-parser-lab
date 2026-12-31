@@ -32,7 +32,7 @@ struct WHDF_SearchV2Session {
     unsigned long resume_rank, resume_title;
     /* The saved key is always a prefix of this session's current query. */
     size_t parent_length;
-    unsigned long parent_count;
+    unsigned long parent_count, parent_start;
     WHDF_SearchMode mode;
     int query_valid, accelerated, candidate_type;
     WHDF_SearchV2StorageInfo storage;
@@ -83,35 +83,32 @@ static size_t normalise(const unsigned char *text, size_t length,
     return used;
 }
 
-static int text_starts(const unsigned char *text, size_t length,
-                       const unsigned char *query, size_t query_length)
+/* Prefix and exact verification share a bounded loop. A long run of
+ * ignored separators must not delay cancellation until the next title. */
+static int text_prefix(const WHDF_SearchV2Session *search,
+                       const unsigned char *text, size_t length)
 {
-    size_t i, used = 0;
-    for (i = 0; i < length; ++i) {
-        unsigned int value = text[i];
-        if (ignored_byte(value))
-            continue;
-        if (used >= query_length)
-            return 1;
-        if (folded_byte(value) != query[used++])
-            return 0;
+    size_t used = 0;
+    while (length) {
+        size_t i, chunk = length > 1024 ? 1024 : length;
+        for (i = 0; i < chunk; ++i) {
+            unsigned int value = text[i];
+            if (ignored_byte(value))
+                continue;
+            if (used == search->query_length)
+                return 0;
+            if (folded_byte(value) != search->query[used++])
+                return 0;
+            if (used == search->query_length &&
+                search->mode == WHDF_SEARCH_STARTS_WITH)
+                return 1;
+        }
+        text += chunk;
+        length -= chunk;
+        if (length && search_cancelled(search))
+            return -1;
     }
-    return used >= query_length;
-}
-
-static int text_exact(const unsigned char *text, size_t length,
-                      const unsigned char *query, size_t query_length)
-{
-    size_t i, used = 0;
-    for (i = 0; i < length; ++i) {
-        unsigned int value = text[i];
-        if (ignored_byte(value))
-            continue;
-        if (used >= query_length ||
-            folded_byte(value) != query[used++])
-            return 0;
-    }
-    return used == query_length;
+    return used == search->query_length;
 }
 
 /* Return -1 on cancellation within a large spelling. Keep KMP state
@@ -149,12 +146,10 @@ static int text_contains(const WHDF_SearchV2Session *search,
 static int text_matches(const WHDF_SearchV2Session *search,
                         const unsigned char *text, size_t length)
 {
-    if (search->mode == WHDF_SEARCH_STARTS_WITH)
-        return text_starts(text, length, search->query,
-                           search->query_length);
-    if (search->mode == WHDF_SEARCH_EXACT)
-        return text_exact(text, length, search->query,
-                          search->query_length);
+    if (!search->query_length)
+        return 1;
+    if (search->mode != WHDF_SEARCH_CONTAINS)
+        return text_prefix(search, text, length);
     return text_contains(search, text, length, search->query,
                          search->query_length, search->filter_prefix);
 }
@@ -314,6 +309,7 @@ static unsigned long next_raw(const WHDF_SearchV2Session *search,
         unsigned long index = source->raw_position++;
         const unsigned char *row = source->raw_row;
         unsigned long raw, payload;
+        int hit;
         if ((++source->steps & 63UL) == 0 &&
             search_cancelled(search)) {
             source->error = WHDF_CAT_CANCELLED;
@@ -324,7 +320,12 @@ static unsigned long next_raw(const WHDF_SearchV2Session *search,
         raw = ((unsigned long)row[4] << 8) | row[5];
         payload = ((unsigned long)row[10] << 8) | row[11];
         source->raw_row += (13UL + raw + payload) & ~1UL;
-        if (text_matches(search, row + 12, raw))
+        hit = text_matches(search, row + 12, raw);
+        if (hit < 0) {
+            source->error = WHDF_CAT_CANCELLED;
+            return ULONG_MAX;
+        }
+        if (hit)
             return index;
     }
     return ULONG_MAX;
@@ -367,12 +368,20 @@ static unsigned long next_exception(const WHDF_SearchV2Session *search,
             source->error = WHDF_CAT_FORMAT;
             return ULONG_MAX;
         }
-        if ((exception.kind == 1 &&
-             text_matches(search, title.raw, title.raw_length)) ||
-            (exception.kind == 2 && title.display_kind == 3 &&
-             text_matches(search, title.display_payload,
-                          title.display_payload_length)))
-            return exception.title_index;
+        {
+            int hit = 0;
+            if (exception.kind == 1)
+                hit = text_matches(search, title.raw, title.raw_length);
+            else if (exception.kind == 2 && title.display_kind == 3)
+                hit = text_matches(search, title.display_payload,
+                                   title.display_payload_length);
+            if (hit < 0) {
+                source->error = WHDF_CAT_CANCELLED;
+                return ULONG_MAX;
+            }
+            if (hit)
+                return exception.title_index;
+        }
     }
     return ULONG_MAX;
 }
@@ -415,6 +424,17 @@ static int checked_bitmap_bytes(unsigned long title_count, size_t *out)
     return 1;
 }
 
+/* List elements are either page ordinals or packed u16 values. */
+static void list_put(WHDF_SearchV2Session *search, unsigned long slot,
+                     unsigned long value)
+{
+    if (search->candidate_type == CANDIDATES_SHORTS)
+        ((unsigned short *)search->candidate_storage)[slot] =
+            (unsigned short)value;
+    else
+        ((unsigned long *)search->candidate_storage)[slot] = value;
+}
+
 static void store_candidate(WHDF_SearchV2Session *search,
                             unsigned long title_index)
 {
@@ -430,15 +450,7 @@ static void store_candidate(WHDF_SearchV2Session *search,
     }
     if (search->candidate_count >= search->candidate_capacity)
         return;
-    if (search->candidate_type == CANDIDATES_SHORTS) {
-        unsigned short *values =
-            (unsigned short *)search->candidate_storage;
-        values[search->candidate_count] = (unsigned short)title_index;
-    } else {
-        unsigned long *values =
-            (unsigned long *)search->candidate_storage;
-        values[search->candidate_count] = title_index;
-    }
+    list_put(search, search->candidate_count, title_index);
     ++search->candidate_count;
 }
 
@@ -970,24 +982,55 @@ static int can_narrow(const WHDF_SearchV2Session *search,
     return search->total <= whdf_catalogue_v2_title_count(search->catalogue) / 8;
 }
 
-/* Save the broadest eligible ancestor in the unused tail. All descendants
- * fit in the front half by construction. Neither a truncated page nor a
- * bitmap provides spare list entries. No additional allocation or key copy. */
+/* Grow history backwards into spare list slots. The active set remains
+ * at the front. Leave room to restore the entire new parent there. Older
+ * count and prefix length occupy two slots between adjacent snapshots.
+ * Packed capacity is at most 65536, so a saved half fits in a u16. */
 static void remember_parent(WHDF_SearchV2Session *search)
 {
-    size_t width, offset;
+    unsigned long end = search->candidate_capacity;
+    unsigned long count = search->candidate_count;
     unsigned char *storage = (unsigned char *)search->candidate_storage;
-    if (search->parent_length || !search->candidate_count ||
-        search->candidate_type == CANDIDATES_BITMAP ||
-        search->candidate_count > search->candidate_capacity / 2)
+    size_t width;
+    if (!count || search->candidate_type == CANDIDATES_BITMAP)
         return;
+    if (search->parent_length) {
+        /* Equal-size subsets contain exactly the same ordinals. */
+        if (count == search->parent_count || search->parent_start < 2)
+            return;
+        end = search->parent_start - 2;
+    }
+    if (count > end / 2)
+        return;
+    if (search->parent_length) {
+        list_put(search, end, search->parent_length);
+        list_put(search, end + 1, search->parent_count);
+    }
     width = search->candidate_type == CANDIDATES_SHORTS ?
             sizeof(unsigned short) : sizeof(unsigned long);
-    search->parent_count = search->candidate_count;
+    search->parent_start = end - count;
+    search->parent_count = count;
     search->parent_length = search->query_length;
-    offset = (size_t)(search->candidate_capacity - search->parent_count);
-    memcpy(storage + offset * width, storage,
-           (size_t)search->parent_count * width);
+    memcpy(storage + (size_t)search->parent_start * width, storage,
+           (size_t)count * width);
+}
+
+/* Every saved key is a prefix of the still-current query. Walk back to
+ * the nearest common ancestor before replacing those query bytes. */
+static int find_parent(WHDF_SearchV2Session *search, size_t length)
+{
+    while (search->parent_length) {
+        unsigned long end = search->parent_start + search->parent_count;
+        if (search->parent_length <= length &&
+            !memcmp(search->query, search->next_query, search->parent_length))
+            return 1;
+        if (end == search->candidate_capacity)
+            break;
+        search->parent_length = (size_t)candidate_at(search, end);
+        search->parent_count = candidate_at(search, end + 1);
+        search->parent_start = end + 2;
+    }
+    return 0;
 }
 
 /* Recheck both spellings at the original ordinal. Only the reader owns
@@ -1018,7 +1061,7 @@ static WHDF_CatalogueCode filter_candidates(WHDF_SearchV2Session *search,
     unsigned char *bits = NULL;
     if (from_parent) {
         count = search->parent_count;
-        start = search->candidate_capacity - count;
+        start = search->parent_start;
     } else if (search->candidate_type == CANDIDATES_BITMAP) {
         bits = (unsigned char *)search->candidate_storage;
         count = whdf_catalogue_v2_title_count(search->catalogue);
@@ -1088,9 +1131,7 @@ WHDF_CatalogueCode whdf_search_v2_query(
     }
     narrow = can_narrow(search, normalised, mode);
     from_parent = !narrow && search->query_valid && mode == search->mode &&
-                  search->parent_length && normalised >= search->parent_length &&
-                  !memcmp(search->query, search->next_query,
-                          search->parent_length);
+                  find_parent(search, normalised);
     if (narrow || from_parent) {
         if (narrow)
             remember_parent(search);

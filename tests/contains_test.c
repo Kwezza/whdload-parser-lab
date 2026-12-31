@@ -57,6 +57,27 @@ static int boundaries(void)
     cancel = 0;
     if (text_matches(&s, data, sizeof(data)) != 1)
         return 0;
+    /* Split a prefix over a polling boundary, including exact trailing
+     * separator handling. */
+    memset(data, '-', sizeof(data));
+    data[0] = 'a';
+    data[2048] = 'B';
+    s.query_length = 2;
+    s.mode = WHDF_SEARCH_STARTS_WITH;
+    cancel = 1;
+    if (text_matches(&s, data, sizeof(data)) != -1)
+        return 0;
+    cancel = 0;
+    if (text_matches(&s, data, sizeof(data)) != 1)
+        return 0;
+    s.mode = WHDF_SEARCH_EXACT;
+    if (text_matches(&s, data, sizeof(data)) != 1)
+        return 0;
+    data[2050] = '+';
+    if (text_matches(&s, data, sizeof(data)) != 0)
+        return 0;
+    s.mode = WHDF_SEARCH_CONTAINS;
+    memset(data, 'X', sizeof(data));
     memset(s.query, 'X', sizeof(s.query));
     s.query_length = sizeof(s.query);
     prepare_filter_prefix(&s);
