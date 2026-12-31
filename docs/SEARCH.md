@@ -97,7 +97,7 @@ Search setup derives two resident lists before the first query:
 
 Spaces in ordinary display formatting do not create duplicate search work.
 If either optional list cannot be allocated, `AUTO` falls back to a complete
-resident scan. Optional result storage is selected from the exact caller
+resident scan. In v2, optional result storage is selected from the exact caller
 budget: a partial 32-bit prefix window can retain the first page (80 bytes
 holds 20 indices), a complete bitmap uses one bit per title, and a
 representable complete list uses 16-bit indices (5,808 bytes for Games).
@@ -192,3 +192,54 @@ resident/post-close memory and raw EClock ticks.
 See [CATALOGUE_V2_STAGE5C.md](CATALOGUE_V2_STAGE5C.md) for the Stage 5C
 contract/results and [CATALOGUE_V2_STAGE5B1.md](CATALOGUE_V2_STAGE5B1.md)
 for A600 timing and diagnosis.
+
+## Stage 5D resident client
+
+Build with `make TARGET=host browse-test` or `make TARGET=amiga browse-test`.
+The existing one-shot commands are unchanged. Start a client from the directory
+containing the executable, using the appropriate path to the pack.
+
+```text
+catalogue_browse Games.v1.cat
+catalogue_browse --v2 --cache-policy page --cache 80 Games.v2.cat
+catalogue_browse --v2 Games.v2.cat < tests/fixtures/catalogue_browse_replay.txt
+```
+
+The first page is a blank browse. Use `--page-size 1..20` (default 20).
+Each input line is one command. For example, enter these lines in order.
+
+```text
+query Lotus
+mode contains
+mode exact
+inspect 1
+clear
+next
+restart
+pack Demos
+pack Games
+quit
+```
+
+Queries are literal bytes. The first space separates the command, so any
+additional spaces are part of the query. Use `mode starts` to return to
+Starts-with. Clear preserves the mode. Restart returns to the first page.
+Inspect takes a one-based row on the displayed page. ROW and VAR records
+include zero-based catalogue indices. Short pack names replace the current
+pack name in its filename. Explicit paths also work. Keep the same format
+throughout a session. An open failure during a switch leaves no pack loaded.
+Use pack again or quit. Errors in individual commands are reported on stdout.
+EOF and quit exit with 0, Ctrl-C normally exits with 10, fatal input/open
+errors with 20 and detected output failures with 20 or 22.
+
+V1 is the default. Both backends start with zero optional result bytes.
+In v2 `--cache` sets the ceiling and `--cache-policy` accepts auto (default),
+disabled, page, packed or bitmap. Choose page explicitly for a bounded
+window of up to 20 indices even when the whole pack could fit in a bitmap.
+Packed requires two bytes per title and at most 65,536 titles. If packed
+or bitmap cannot fit, try a page within budget. Optional allocation failure
+disables result storage. An incomplete window cannot narrow a query.
+The public whdf_search_v2_open_policy takes the ceiling from its policy,
+overriding options.cache_budget. Call whdf_search_v2_storage_info to inspect
+the selected strategy, capacity, payload and fallback. Use a fresh private
+path for `--timing-file`. See [Stage 5D](CATALOGUE_V2_STAGE5D.md).

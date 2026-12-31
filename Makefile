@@ -73,13 +73,14 @@ CATOLOGUE_OPEN_DIAG_V1 := $(BUILD)/src/catalogue/reader_open_diag.o
 CATOLOGUE_OPEN_DIAG_V2 := $(BUILD)/src/catalogue/reader_v2_open_diag.o
 CATALOGUE_SEARCH := $(BUILD)/catalogue_search$(EXT)
 CATALOGUE_SEARCH_V2 := $(BUILD)/catalogue_search_v2$(EXT)
+CATALOGUE_BROWSE := $(BUILD)/catalogue_browse$(EXT)
 SEARCH_TEST := $(BUILD)/search_test$(EXT)
 SEARCH_V2_TEST := $(BUILD)/search_v2_test$(EXT)
 ALIAS_TEST := $(BUILD)/alias_preparation_test$(EXT)
 SEARCH_BENCH := $(BUILD)/search_bench$(EXT)
 SEARCH_COMPARE_BENCH := $(BUILD)/search_compare_bench$(EXT)
 
-.PHONY: all test amiga-test benchmark verify regression source-check parser-test parser-audit catalogue-test catalogue-v2-test catalogue-v2-reader-test catalogue-v2-benchmark catalogue-compare-benchmark catalogue-open-phase-benchmark amiga-catalogue-open-phase-benchmark amiga-catalogue-v2 amiga-catalogue-v2-reader amiga-search-v2 search-test search-v2-test search-benchmark search-compare-benchmark search-benchmark-tools-test amiga-search-compare-benchmark alias-test
+.PHONY: all test amiga-test benchmark verify regression source-check parser-test parser-audit catalogue-test catalogue-v2-test catalogue-v2-reader-test catalogue-v2-benchmark catalogue-compare-benchmark catalogue-open-phase-benchmark amiga-catalogue-open-phase-benchmark amiga-catalogue-v2 amiga-catalogue-v2-reader amiga-search-v2 search-test search-v2-test browse-test search-benchmark search-compare-benchmark search-benchmark-tools-test amiga-search-compare-benchmark alias-test
 all: $(APP)
 
 help:
@@ -90,6 +91,7 @@ help:
 	@echo catalogue v1/v2 open phases: make TARGET=host catalogue-open-phase-benchmark
 	@echo catalogue v2 search: make TARGET=host search-v2-test
 	@echo paired v1/v2 search benchmark: make TARGET=host search-compare-benchmark
+	@echo resident browser: make TARGET=host browse-test
 	@echo 68000 writer: make TARGET=amiga amiga-catalogue-v2
 	@echo 68000 reader: make TARGET=amiga amiga-catalogue-v2-reader
 	@echo 68000 search: make TARGET=amiga amiga-search-v2
@@ -162,6 +164,9 @@ $(CATALOGUE_SEARCH): $(SEARCH) $(BUILD)/src/cli/catalogue_search.o
 $(CATALOGUE_SEARCH_V2): $(SEARCH_V2) $(BUILD)/src/cli/catalogue_search_v2.o
 	$(CC) $(LDFLAGS) $^ -o $@
 
+$(CATALOGUE_BROWSE): $(SEARCH_V2_TEST_ENGINE) $(CLIENT) $(BUILD)/src/cli/catalogue_browse.o
+	$(CC) $(LDFLAGS) $^ -o $@
+
 $(SEARCH_TEST): $(SEARCH) $(BUILD)/tests/search_test.o
 	$(CC) $(LDFLAGS) $^ -o $@
 
@@ -196,6 +201,7 @@ catalogue-v2-test: $(CATALOGUE_BUILD_V2) $(CATALOGUE_V2_TEST)
 
 search-test: $(SEARCH_TEST) $(ALIAS_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_SEARCH)
 search-v2-test: $(SEARCH_V2_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_BUILD_V2) $(CATALOGUE_SEARCH_V2)
+browse-test: $(CATALOGUE_BROWSE) $(CATALOGUE_BUILD) $(CATALOGUE_BUILD_V2)
 search-benchmark: $(SEARCH_BENCH) $(CATALOGUE_BUILD)
 search-compare-benchmark: $(SEARCH_COMPARE_BENCH)
 search-benchmark-tools-test:
@@ -205,7 +211,7 @@ ifeq ($(TARGET),host)
 parser-test: $(PARSER_TEST) $(PARSER_AUDIT) source-check
 	$(PYTHON) tools/parser_verify.py $(PARSER_TEST) $(PARSER_AUDIT) $(MODE)
 
-test: $(TEST) $(JOB_TEST) $(APP) $(PARSER_TEST) $(PARSER_AUDIT) $(CATALOGUE_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_READ) $(CATALOGUE_READ_V2) $(CATALOGUE_V2_READER_TEST) $(CATALOGUE_V2_TEST) $(CATALOGUE_BUILD_V2) $(SEARCH_TEST) $(ALIAS_TEST) $(CATALOGUE_SEARCH) $(SEARCH_V2_TEST) $(CATALOGUE_SEARCH_V2) $(SEARCH_BENCH) search-benchmark-tools-test source-check
+test: $(TEST) $(JOB_TEST) $(APP) $(PARSER_TEST) $(PARSER_AUDIT) $(CATALOGUE_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_READ) $(CATALOGUE_READ_V2) $(CATALOGUE_V2_READER_TEST) $(CATALOGUE_V2_TEST) $(CATALOGUE_BUILD_V2) $(SEARCH_TEST) $(ALIAS_TEST) $(CATALOGUE_SEARCH) $(SEARCH_V2_TEST) $(CATALOGUE_SEARCH_V2) $(CATALOGUE_BROWSE) $(SEARCH_BENCH) search-benchmark-tools-test source-check
 	$(PYTHON) tools/verify.py run-tests $(TEST) $(MODE)
 	$(PYTHON) tools/verify.py run-jobs $(JOB_TEST) $(APP)
 	$(PYTHON) tools/parser_verify.py $(PARSER_TEST) $(PARSER_AUDIT) $(MODE)
@@ -215,6 +221,7 @@ test: $(TEST) $(JOB_TEST) $(APP) $(PARSER_TEST) $(PARSER_AUDIT) $(CATALOGUE_TEST
 	$(PYTHON) tools/catalogue_v2_acceptance.py --writer $(CATALOGUE_BUILD_V2)
 	$(PYTHON) tools/search_verify.py $(SEARCH_TEST) $(CATALOGUE_SEARCH) $(CATALOGUE_BUILD) $(ALIAS_TEST) $(MODE)
 	$(PYTHON) tools/search_v2_verify.py $(SEARCH_V2_TEST) $(CATALOGUE_SEARCH_V2) $(CATALOGUE_BUILD_V2) $(CATALOGUE_BUILD) $(MODE)
+	$(PYTHON) tools/catalogue_browse_verify.py $(CATALOGUE_BROWSE) $(CATALOGUE_BUILD_V2) $(CATALOGUE_BUILD) $(MODE)
 catalogue-test: $(CATALOGUE_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_READ) $(PARSER_AUDIT)
 	$(PYTHON) tools/catalogue_verify.py $(MODE)
 catalogue-v2-test: $(CATALOGUE_BUILD_V2) $(CATALOGUE_V2_TEST)
@@ -229,6 +236,8 @@ search-test: $(SEARCH_TEST) $(ALIAS_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_SEARCH)
 	$(PYTHON) tools/search_verify.py $(SEARCH_TEST) $(CATALOGUE_SEARCH) $(CATALOGUE_BUILD) $(ALIAS_TEST) $(MODE)
 search-v2-test: $(SEARCH_V2_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_BUILD_V2) $(CATALOGUE_SEARCH_V2)
 	$(PYTHON) tools/search_v2_verify.py $(SEARCH_V2_TEST) $(CATALOGUE_SEARCH_V2) $(CATALOGUE_BUILD_V2) $(CATALOGUE_BUILD) $(MODE)
+browse-test: $(CATALOGUE_BROWSE) $(CATALOGUE_BUILD) $(CATALOGUE_BUILD_V2)
+	$(PYTHON) tools/catalogue_browse_verify.py $(CATALOGUE_BROWSE) $(CATALOGUE_BUILD_V2) $(CATALOGUE_BUILD) $(MODE)
 benchmark: $(BENCH) $(DIRECT)
 	$(PYTHON) tools/verify.py benchmark $(BENCH) $(DIRECT)
 else
@@ -245,7 +254,7 @@ catalogue-compare-benchmark: $(CATALOGUE_COMPARE_BENCH)
 catalogue-open-phase-benchmark: $(CATALOGUE_OPEN_PHASE_BENCH)
 amiga-catalogue-open-phase-benchmark: $(CATALOGUE_OPEN_PHASE_BENCH)
 	@echo Cross-compiled 68000 ordinary-open phase benchmark in $(BUILD); run on Amiga separately.
-amiga-test: $(TEST) $(JOB_TEST) $(APP) $(PARSER_TEST) $(PARSER_AUDIT) $(CATALOGUE_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_READ) $(CATALOGUE_READ_V2) $(CATALOGUE_BUILD_V2) $(CATALOGUE_V2_READER_TEST) $(CATALOGUE_V2_TEST) $(SEARCH_TEST) $(ALIAS_TEST) $(CATALOGUE_SEARCH) $(SEARCH_V2_TEST) $(CATALOGUE_SEARCH_V2) $(SEARCH_BENCH) $(BENCH) $(DIRECT) source-check
+amiga-test: $(TEST) $(JOB_TEST) $(APP) $(PARSER_TEST) $(PARSER_AUDIT) $(CATALOGUE_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_READ) $(CATALOGUE_READ_V2) $(CATALOGUE_BUILD_V2) $(CATALOGUE_V2_READER_TEST) $(CATALOGUE_V2_TEST) $(SEARCH_TEST) $(ALIAS_TEST) $(CATALOGUE_SEARCH) $(SEARCH_V2_TEST) $(CATALOGUE_SEARCH_V2) $(CATALOGUE_BROWSE) $(SEARCH_BENCH) $(BENCH) $(DIRECT) source-check
 	@echo Cross-compiled 68000 binaries in $(BUILD). Hardware execution is a separate check.
 amiga-catalogue-v2: $(CATALOGUE_BUILD_V2)
 	@echo Cross-compiled 68000 binaries in $(BUILD). Hardware execution is a separate check.

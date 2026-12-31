@@ -1,0 +1,17 @@
+query 1
+query 10
+query 1001
+query 1001 Stolen Idea
+query 1001 Stolen Ideas
+query 1001 Stolen Idea
+clear
+query 1001 Stolen Ideas
+mode contains
+mode exact
+inspect 1
+query unlikely-search-text
+clear
+restart
+pack Games
+pack Demos
+quit

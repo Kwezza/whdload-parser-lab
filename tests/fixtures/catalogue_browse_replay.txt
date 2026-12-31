@@ -1,0 +1,17 @@
+query L
+query Lo
+query Lot
+query Lotu
+query Lotus
+query Lotu
+clear
+query Lotus
+mode contains
+mode exact
+inspect 1
+query unlikely-search-text
+clear
+restart
+pack Demos
+pack Games
+quit
