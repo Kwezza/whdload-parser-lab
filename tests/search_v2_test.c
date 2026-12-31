@@ -608,9 +608,17 @@ static void bitmap_cancellation(const WHDF_SearchOptions *options,
         CHECK(count == 0 && continuation.next_index == 0 && control.calls == 2);
         control.calls = 0;
     }
+    /* The second significant byte now selects a fresh prefix group.
+     * Start inside a two-byte group to exercise bitmap narrowing. */
+    control.cancel_at = ULONG_MAX;
+    CHECK(whdf_search_v2_query(search, WHDF_SEARCH_STARTS_WITH,
+              (const unsigned char *)"LO", 2, &total) == WHDF_CAT_OK);
+    CHECK(whdf_search_v2_continue_first(search, &continuation) ==
+          WHDF_CAT_OK);
+    control.calls = 0;
     control.cancel_at = whdf_catalogue_v2_title_count(catalogue) > 64 ? 2 : 1;
     CHECK(whdf_search_v2_query(search, WHDF_SEARCH_STARTS_WITH,
-              (const unsigned char *)"Z-Z-Z-Z", 7, &total) ==
+              (const unsigned char *)"L-O-T-U", 7, &total) ==
           WHDF_CAT_CANCELLED);
     CHECK(control.calls == control.cancel_at);
     CHECK(whdf_search_v2_page(search, &continuation, &row, 1, &count) ==
@@ -754,6 +762,77 @@ static void cache_strategies(const WHDF_CatalogueV2 *catalogue,
     }
 }
 
+/* Compare one page including its position. The caller may use an old
+ * copy of a valid token while the session hint points much farther on. */
+static void compare_slice(WHDF_SearchV2Session *s, WHDF_SearchV2Session *ref,
+                          WHDF_SearchContinuation *a,
+                          WHDF_SearchContinuation *b, size_t capacity)
+{
+    WHDF_SearchRow rows[20], wanted[20];
+    size_t i, n = 0, m = 0;
+    CHECK(whdf_search_v2_page(s, a, rows, capacity, &n) == WHDF_CAT_OK);
+    CHECK(whdf_search_v2_page(ref, b, wanted, capacity, &m) == WHDF_CAT_OK);
+    CHECK(n == m && a->next_index == b->next_index);
+    for (i = 0; i < n && i < m; ++i)
+        CHECK(rows[i].title_index == wanted[i].title_index);
+}
+
+/* Exercise complete, partial and absent storage, including a page that
+ * straddles the cached prefix. Reject old tokens even on equivalent edits. */
+static void edit_history(const WHDF_CatalogueV2 *cat,
+                         WHDF_SearchV2Session *ref)
+{
+    static const char *edits[] = {
+        "L", "l- ", "LO", "LOT", "LOTU", "LOTUS", "lo-tus", "LOTU",
+        "LOT", "LOTZ", "LOT", "LO", "L", "IK+", "", "LOTUS"
+    };
+    static const WHDF_SearchV2StorageStrategy policies[] = {
+        WHDF_SEARCH_V2_STORAGE_DISABLED, WHDF_SEARCH_V2_STORAGE_PAGE,
+        WHDF_SEARCH_V2_STORAGE_BITMAP, WHDF_SEARCH_V2_STORAGE_PACKED
+    };
+    WHDF_SearchV2StoragePolicy policy;
+    size_t k, i, n;
+    for (k = 0; k < sizeof(policies) / sizeof(policies[0]); ++k) {
+        WHDF_SearchV2Session *s = NULL;
+        WHDF_SearchContinuation a, b, saved_a, saved_b;
+        WHDF_SearchRow row;
+        unsigned long total, expected;
+        WHDF_SearchMode mode;
+        policy.strategy = policies[k];
+        policy.optional_byte_ceiling = policy.strategy ==
+            WHDF_SEARCH_V2_STORAGE_PAGE ? 20 * sizeof(unsigned long) : 5808;
+        CHECK(whdf_search_v2_open_policy(cat, NULL, &policy, NULL, &s)
+              == WHDF_CAT_OK);
+        if (!s)
+            continue;
+        for (mode = WHDF_SEARCH_STARTS_WITH; mode <= WHDF_SEARCH_EXACT;
+             mode = (WHDF_SearchMode)(mode + 1)) {
+            for (i = 0; i < sizeof(edits) / sizeof(edits[0]); ++i) {
+                const unsigned char *q = (const unsigned char *)edits[i];
+                size_t len = strlen(edits[i]);
+                CHECK(whdf_search_v2_query(s, mode, q, len, &total)
+                      == WHDF_CAT_OK);
+                CHECK(whdf_search_v2_query(ref, mode, q, len, &expected)
+                      == WHDF_CAT_OK);
+                CHECK(total == expected);
+                if (i)
+                    CHECK(whdf_search_v2_page(s, &a, &row, 1, &n)
+                          == WHDF_CAT_ARGUMENT);
+                CHECK(whdf_search_v2_continue_first(s, &a) == WHDF_CAT_OK);
+                CHECK(whdf_search_v2_continue_first(ref, &b) == WHDF_CAT_OK);
+                compare_slice(s, ref, &a, &b, 10);
+                saved_a = a;
+                saved_b = b;
+                compare_slice(s, ref, &a, &b, 20);
+                compare_slice(s, ref, &a, &b, 20);
+                compare_slice(s, ref, &saved_a, &saved_b, 1);
+                compare_slice(s, ref, &a, &b, 10);
+            }
+        }
+        whdf_search_v2_close(&s);
+    }
+}
+
 static void fixture_safety(const char *source)
 {
     char collision[1024], target[1024], directory[1024], sentinel[1024];
@@ -883,8 +962,10 @@ int main(int argc, char **argv)
     if (automatic && reference && cached) {
         if (compact)
             compact_cases(catalogue, automatic, reference);
-        else
+        else {
             differential_cases(catalogue, automatic, reference);
+            edit_history(catalogue, reference);
+        }
         guards_and_sessions(automatic, reference);
         incremental_and_interleaved(automatic, reference, cached);
         cache_strategies(catalogue, reference);
