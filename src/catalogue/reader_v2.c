@@ -5,12 +5,44 @@
  */
 #include "catalogue.h"
 #include "memory.h"
+#if WHDF_CATALOGUE_OPEN_DIAG
+#include "catalogue_open_diag.h"
+#endif
 #define WHDF_CATALOGUE_IO_SCOPE
 #include "catalogue_io.h"
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#if WHDF_CATALOGUE_OPEN_DIAG
+static const WHDF_CatalogueOpenObserver *v2_open_observer;
+static void v2_diag_event(WHDF_CatalogueOpenPhase phase,
+                          WHDF_CatalogueOpenCounter counter,
+                          WHDF_CatalogueOpenEventKind kind,
+                          unsigned int section, unsigned long amount)
+{
+    WHDF_CatalogueOpenEvent event;
+    if (!v2_open_observer || !v2_open_observer->event)
+        return;
+    event.phase = phase;
+    event.counter = counter;
+    event.kind = kind;
+    event.section = section;
+    event.amount = amount;
+    v2_open_observer->event(v2_open_observer->context, &event);
+}
+#define V2_DIAG_BEGIN(p, s) \
+    v2_diag_event((p), WHDF_OPEN_ATTEMPTS, WHDF_OPEN_EVENT_BEGIN, (s), 0)
+#define V2_DIAG_END(p, s) \
+    v2_diag_event((p), WHDF_OPEN_ATTEMPTS, WHDF_OPEN_EVENT_END, (s), 0)
+#define V2_DIAG_COUNT(p, c, s, n) \
+    v2_diag_event((p), (c), WHDF_OPEN_EVENT_COUNT, (s), (n))
+#else
+#define V2_DIAG_BEGIN(p, s)
+#define V2_DIAG_END(p, s)
+#define V2_DIAG_COUNT(p, c, s, n)
+#endif
 
 #define V2_FIXED_HEADER 72UL
 #define V2_DIRECTORY_ENTRY 12UL
@@ -226,6 +258,7 @@ static WHDF_CatalogueCode v2_validate_prefixes(const WHDF_CatalogueV2 *cat,
     unsigned int previous = 0, current_key = 0;
     int have_key = 0;
     WHDF_CatalogueCode code;
+    V2_DIAG_BEGIN(WHDF_OPEN_PREFIXES, WHDF_OPEN_NO_SECTION);
     if (cat->info.prefix_count == 0xffffffffUL ||
         !v2_multiply32(cat->info.prefix_count, 2, &raw_keys) ||
         !v2_align4(raw_keys, &key_area) ||
@@ -279,6 +312,11 @@ static WHDF_CatalogueCode v2_validate_prefixes(const WHDF_CatalogueV2 *cat,
     if (group != cat->info.prefix_count ||
         whdf_be32(bytes + key_area + group * 4UL) != cat->length[1])
         return WHDF_CAT_FORMAT;
+    V2_DIAG_COUNT(WHDF_OPEN_PREFIXES, WHDF_OPEN_RECORDS, 0,
+                  cat->info.prefix_count);
+    V2_DIAG_COUNT(WHDF_OPEN_TITLES, WHDF_OPEN_RECORDS, 1,
+                  cat->info.title_count);
+    V2_DIAG_END(WHDF_OPEN_PREFIXES, WHDF_OPEN_NO_SECTION);
     return WHDF_CAT_OK;
 }
 
@@ -309,6 +347,8 @@ static WHDF_CatalogueCode v2_validate_titles(
     unsigned int previous_exception_kind = 0;
     int have_previous = 0;
     WHDF_CatalogueCode code;
+    V2_DIAG_BEGIN(WHDF_OPEN_TITLES, WHDF_OPEN_NO_SECTION);
+    V2_DIAG_BEGIN(WHDF_OPEN_EXCEPTIONS, 9);
     if (!v2_multiply32(cat->info.title_count, 4, &offsets_size) ||
         offsets_size != cat->length[2] || (cat->length[1] & 1UL) ||
         cat->length[9] < 4)
@@ -434,6 +474,12 @@ static WHDF_CatalogueCode v2_validate_titles(
              !v2_zero(titles + cursor, cat->length[1] - cursor)))
             return WHDF_CAT_FORMAT;
     }
+    V2_DIAG_COUNT(WHDF_OPEN_TITLES, WHDF_OPEN_RECORDS, 1,
+                  cat->info.title_count);
+    V2_DIAG_COUNT(WHDF_OPEN_EXCEPTIONS, WHDF_OPEN_RECORDS, 9,
+                  exception_count);
+    V2_DIAG_END(WHDF_OPEN_EXCEPTIONS, 9);
+    V2_DIAG_END(WHDF_OPEN_TITLES, WHDF_OPEN_NO_SECTION);
     return WHDF_CAT_OK;
 }
 
@@ -444,6 +490,7 @@ static WHDF_CatalogueCode v2_validate_dictionary(
     const unsigned char *bytes = cat->section[7];
     unsigned long entries, table, payload = 0, expected;
     unsigned int index, suffix_count, version_count;
+    V2_DIAG_BEGIN(WHDF_OPEN_DICTIONARY, WHDF_OPEN_NO_SECTION);
     if (cat->length[7] < 4)
         return WHDF_CAT_FORMAT;
     suffix_count = whdf_be16(bytes);
@@ -467,6 +514,8 @@ static WHDF_CatalogueCode v2_validate_dictionary(
         return WHDF_CAT_FORMAT;
     *suffix_out = suffix_count;
     *entries_out = (unsigned int)entries;
+    V2_DIAG_COUNT(WHDF_OPEN_DICTIONARY, WHDF_OPEN_RECORDS, 7, entries);
+    V2_DIAG_END(WHDF_OPEN_DICTIONARY, WHDF_OPEN_NO_SECTION);
     return WHDF_CAT_OK;
 }
 
@@ -478,6 +527,7 @@ static WHDF_CatalogueCode v2_validate_definitions(
     unsigned long cursor = 2, offsets_size, aligned;
     unsigned int count, index, previous_field = 0, previous_id = 0;
     WHDF_CatalogueCode code;
+    V2_DIAG_BEGIN(WHDF_OPEN_DEFINITIONS, WHDF_OPEN_NO_SECTION);
     if (cat->length[5] < 2)
         return WHDF_CAT_FORMAT;
     count = whdf_be16(bytes);
@@ -522,6 +572,8 @@ static WHDF_CatalogueCode v2_validate_definitions(
         !v2_zero(bytes + cursor, cat->length[5] - cursor))
         return WHDF_CAT_FORMAT;
     *count_out = count;
+    V2_DIAG_COUNT(WHDF_OPEN_DEFINITIONS, WHDF_OPEN_RECORDS, 5, count);
+    V2_DIAG_END(WHDF_OPEN_DEFINITIONS, WHDF_OPEN_NO_SECTION);
     return WHDF_CAT_OK;
 }
 
@@ -558,7 +610,12 @@ static WHDF_CatalogueCode v2_validate_extensions(
     const unsigned char *bytes = cat->section[8], *variants = cat->section[3];
     unsigned char *starts = NULL;
     unsigned long count, bitmap_bytes, cursor = 4, index, next_start = 4;
+#if WHDF_CATALOGUE_OPEN_DIAG
+    unsigned long fact_total = 0;
+#endif
     WHDF_CatalogueCode code = WHDF_CAT_OK;
+    V2_DIAG_BEGIN(WHDF_OPEN_EXTENSIONS, WHDF_OPEN_NO_SECTION);
+    V2_DIAG_BEGIN(WHDF_OPEN_FACTS, 8);
     if (cat->length[8] < 4 || (cat->length[8] & 3UL))
         return WHDF_CAT_FORMAT;
     count = whdf_be32(bytes);
@@ -614,6 +671,9 @@ static WHDF_CatalogueCode v2_validate_extensions(
                 code = WHDF_CAT_FORMAT;
                 goto done;
             }
+#if WHDF_CATALOGUE_OPEN_DIAG
+            ++fact_total;
+#endif
         }
         if (!v2_add32(raw, 1, &end)) {
             code = WHDF_CAT_FORMAT;
@@ -664,6 +724,10 @@ static WHDF_CatalogueCode v2_validate_extensions(
         code = WHDF_CAT_FORMAT;
 done:
     whdf_free(starts);
+    V2_DIAG_COUNT(WHDF_OPEN_FACTS, WHDF_OPEN_RECORDS, 8, fact_total);
+    V2_DIAG_END(WHDF_OPEN_FACTS, 8);
+    V2_DIAG_COUNT(WHDF_OPEN_EXTENSIONS, WHDF_OPEN_RECORDS, 8, count);
+    V2_DIAG_END(WHDF_OPEN_EXTENSIONS, WHDF_OPEN_NO_SECTION);
     return code;
 }
 
@@ -699,6 +763,8 @@ static WHDF_CatalogueCode v2_validate_variants_archives(
     code = v2_validate_extensions(cat, definition_count, control);
     if (code != WHDF_CAT_OK)
         return code;
+    V2_DIAG_BEGIN(WHDF_OPEN_VARIANTS, 3);
+    V2_DIAG_BEGIN(WHDF_OPEN_ARCHIVES, 4);
     for (index = 0; index < cat->info.variant_count; ++index) {
         const unsigned char *archive, *encoded, *variant;
         unsigned int flags, encoded_length, expanded, token;
@@ -777,6 +843,12 @@ static WHDF_CatalogueCode v2_validate_variants_archives(
             return WHDF_CAT_FORMAT;
         archive_cursor += record_length;
     }
+    V2_DIAG_COUNT(WHDF_OPEN_VARIANTS, WHDF_OPEN_RECORDS, 3,
+                  cat->info.variant_count);
+    V2_DIAG_COUNT(WHDF_OPEN_ARCHIVES, WHDF_OPEN_RECORDS, 4,
+                  cat->info.variant_count);
+    V2_DIAG_END(WHDF_OPEN_ARCHIVES, 4);
+    V2_DIAG_END(WHDF_OPEN_VARIANTS, 3);
     return archive_cursor == cat->length[4] &&
            owner_end == cat->info.variant_count &&
            title_index == cat->info.title_count ?
@@ -788,7 +860,9 @@ static WHDF_CatalogueCode v2_validate_resident(
     const WHDF_CatalogueControl *control)
 {
     unsigned int suffix_count, dictionary_entries, definition_count;
-    WHDF_CatalogueCode code = v2_validate_titles(cat, control);
+    WHDF_CatalogueCode code;
+    V2_DIAG_BEGIN(WHDF_OPEN_FINALISE, WHDF_OPEN_NO_SECTION);
+    code = v2_validate_titles(cat, control);
     if (code != WHDF_CAT_OK)
         return code;
     code = v2_validate_prefixes(cat, control);
@@ -800,8 +874,10 @@ static WHDF_CatalogueCode v2_validate_resident(
     code = v2_validate_definitions(cat, control, &definition_count);
     if (code != WHDF_CAT_OK)
         return code;
-    return v2_validate_variants_archives(
+    code = v2_validate_variants_archives(
         cat, suffix_count, dictionary_entries, definition_count, control);
+    V2_DIAG_END(WHDF_OPEN_FINALISE, WHDF_OPEN_NO_SECTION);
+    return code;
 }
 
 static WHDF_CatalogueCode v2_open_once(
@@ -819,14 +895,22 @@ static WHDF_CatalogueCode v2_open_once(
     unsigned int previous_id = 0, allocation_order_index;
     int close_result;
     WHDF_CatalogueCode code = v2_poll(control);
+#if WHDF_CATALOGUE_OPEN_DIAG
+    unsigned long directory_seeks = 0, directory_reads = 1;
+    unsigned long directory_bytes_read = 0, directory_chunks = 1;
+    unsigned long directory_allocations = 0, section_allocations = 0;
+#endif
     if (code != WHDF_CAT_OK)
         return code;
     if (!path || !out)
         return WHDF_CAT_ARGUMENT;
     *out = NULL;
+    V2_DIAG_BEGIN(WHDF_OPEN_FILE_OPEN, WHDF_OPEN_NO_SECTION);
     file = fopen(path, "rb");
+    V2_DIAG_END(WHDF_OPEN_FILE_OPEN, WHDF_OPEN_NO_SECTION);
     if (!file)
         return WHDF_CAT_IO;
+    V2_DIAG_BEGIN(WHDF_OPEN_HEADER, WHDF_OPEN_NO_SECTION);
     if (fseek(file, 0, SEEK_END) != 0 ||
         (position = ftell(file)) < 0) {
         code = WHDF_CAT_IO;
@@ -842,6 +926,14 @@ static WHDF_CatalogueCode v2_open_once(
         code = v2_read(file, fixed, sizeof(fixed));
     if (code != WHDF_CAT_OK)
         goto done;
+    V2_DIAG_COUNT(WHDF_OPEN_HEADER, WHDF_OPEN_READS,
+                  WHDF_OPEN_NO_SECTION, 1);
+    V2_DIAG_COUNT(WHDF_OPEN_HEADER, WHDF_OPEN_BYTES,
+                  WHDF_OPEN_NO_SECTION, V2_FIXED_HEADER);
+    V2_DIAG_COUNT(WHDF_OPEN_HEADER, WHDF_OPEN_SEEKS,
+                  WHDF_OPEN_NO_SECTION, 2);
+    V2_DIAG_END(WHDF_OPEN_HEADER, WHDF_OPEN_NO_SECTION);
+    V2_DIAG_BEGIN(WHDF_OPEN_DIRECTORY, WHDF_OPEN_NO_SECTION);
     if (memcmp(fixed, "WHDFV2\0\0", 8) != 0)
         code = WHDF_CAT_FORMAT;
     else if (whdf_be16(fixed + 8) != 2 ||
@@ -869,6 +961,10 @@ static WHDF_CatalogueCode v2_open_once(
     }
     directory = (unsigned char *)whdf_malloc((size_t)directory_bytes);
     entries = (V2Entry *)whdf_malloc((size_t)entry_storage);
+#if WHDF_CATALOGUE_OPEN_DIAG
+    directory_allocations +=
+        (directory ? 1UL : 0UL) + (entries ? 1UL : 0UL);
+#endif
     if (!directory || !entries) {
         code = WHDF_CAT_MEMORY;
         goto done;
@@ -876,11 +972,17 @@ static WHDF_CatalogueCode v2_open_once(
     code = v2_read(file, directory, (size_t)directory_bytes);
     if (code != WHDF_CAT_OK)
         goto done;
+#if WHDF_CATALOGUE_OPEN_DIAG
+    directory_bytes_read = directory_bytes;
+#endif
     cat = (WHDF_CatalogueV2 *)whdf_calloc(1, sizeof(*cat));
     if (!cat) {
         code = WHDF_CAT_MEMORY;
         goto done;
     }
+#if WHDF_CATALOGUE_OPEN_DIAG
+    ++directory_allocations;
+#endif
     cat->info.format_version = whdf_be16(fixed + 8);
     cat->info.search_rules_version = whdf_be16(fixed + 10);
     cat->info.header_size = (unsigned int)header_size;
@@ -974,6 +1076,12 @@ static WHDF_CatalogueCode v2_open_once(
                 code = v2_read(file, gap, (size_t)padding);
             if (code != WHDF_CAT_OK)
                 goto done;
+#if WHDF_CATALOGUE_OPEN_DIAG
+            ++directory_seeks;
+            ++directory_reads;
+            ++directory_chunks;
+            directory_bytes_read += padding;
+#endif
             if (!v2_zero(gap, padding)) {
                 code = WHDF_CAT_FORMAT;
                 goto done;
@@ -985,12 +1093,29 @@ static WHDF_CatalogueCode v2_open_once(
         code = WHDF_CAT_FORMAT;
         goto done;
     }
+    V2_DIAG_COUNT(WHDF_OPEN_DIRECTORY, WHDF_OPEN_SEEKS,
+                  WHDF_OPEN_NO_SECTION, directory_seeks);
+    V2_DIAG_COUNT(WHDF_OPEN_DIRECTORY, WHDF_OPEN_READS,
+                  WHDF_OPEN_NO_SECTION, directory_reads);
+    V2_DIAG_COUNT(WHDF_OPEN_DIRECTORY, WHDF_OPEN_CHUNKS,
+                  WHDF_OPEN_NO_SECTION, directory_chunks);
+    V2_DIAG_COUNT(WHDF_OPEN_DIRECTORY, WHDF_OPEN_BYTES,
+                  WHDF_OPEN_NO_SECTION, directory_bytes_read);
+    V2_DIAG_COUNT(WHDF_OPEN_DIRECTORY, WHDF_OPEN_RECORDS,
+                  WHDF_OPEN_NO_SECTION, count);
+    V2_DIAG_COUNT(WHDF_OPEN_DIRECTORY, WHDF_OPEN_ALLOCATIONS,
+                  WHDF_OPEN_NO_SECTION, directory_allocations);
+    V2_DIAG_END(WHDF_OPEN_DIRECTORY, WHDF_OPEN_NO_SECTION);
+    V2_DIAG_BEGIN(WHDF_OPEN_SECTION_ALLOC, WHDF_OPEN_NO_SECTION);
     allocation_order = (unsigned int *)whdf_malloc(
         V2_CORE_SECTION_COUNT * sizeof(*allocation_order));
     if (!allocation_order) {
         code = WHDF_CAT_MEMORY;
         goto done;
     }
+#if WHDF_CATALOGUE_OPEN_DIAG
+    ++section_allocations;
+#endif
     for (allocation_order_index = 0;
          allocation_order_index < V2_CORE_SECTION_COUNT;
          ++allocation_order_index)
@@ -1027,17 +1152,27 @@ static WHDF_CatalogueCode v2_open_once(
                 code = WHDF_CAT_MEMORY;
                 goto done;
             }
+#if WHDF_CATALOGUE_OPEN_DIAG
+            ++section_allocations;
+#endif
         }
         if ((code = v2_poll(control)) != WHDF_CAT_OK)
             goto done;
     }
+    V2_DIAG_COUNT(WHDF_OPEN_SECTION_ALLOC, WHDF_OPEN_ALLOCATIONS,
+                  WHDF_OPEN_NO_SECTION, section_allocations);
+    V2_DIAG_END(WHDF_OPEN_SECTION_ALLOC, WHDF_OPEN_NO_SECTION);
     for (index = 0; index < count; ++index) {
         V2Entry *entry = entries + index;
         unsigned long read_offset = 0;
+#if WHDF_CATALOGUE_OPEN_DIAG
+        unsigned long chunks = 0;
+#endif
         unsigned int section_index;
         if (entry->id > V2_CORE_SECTION_COUNT || !entry->length)
             continue;
         section_index = entry->id - 1;
+        V2_DIAG_BEGIN(WHDF_OPEN_SECTION_READ, section_index);
         code = v2_seek(file, entry->offset);
         if (code != WHDF_CAT_OK)
             goto done;
@@ -1048,14 +1183,28 @@ static WHDF_CatalogueCode v2_open_once(
                            chunk);
             if (code != WHDF_CAT_OK)
                 goto done;
+#if WHDF_CATALOGUE_OPEN_DIAG
+            ++chunks;
+#endif
             read_offset += (unsigned long)chunk;
             if ((code = v2_poll(control)) != WHDF_CAT_OK)
                 goto done;
         }
+        V2_DIAG_COUNT(WHDF_OPEN_SECTION_READ, WHDF_OPEN_SEEKS,
+                      section_index, 1);
+        V2_DIAG_COUNT(WHDF_OPEN_SECTION_READ, WHDF_OPEN_READS,
+                      section_index, chunks);
+        V2_DIAG_COUNT(WHDF_OPEN_SECTION_READ, WHDF_OPEN_CHUNKS,
+                      section_index, chunks);
+        V2_DIAG_COUNT(WHDF_OPEN_SECTION_READ, WHDF_OPEN_BYTES,
+                      section_index, entry->length);
+        V2_DIAG_END(WHDF_OPEN_SECTION_READ, section_index);
     }
     code = v2_validate_resident(cat, control);
 done:
+    V2_DIAG_BEGIN(WHDF_OPEN_FILE_CLOSE, WHDF_OPEN_NO_SECTION);
     close_result = file ? fclose(file) : 0;
+    V2_DIAG_END(WHDF_OPEN_FILE_CLOSE, WHDF_OPEN_NO_SECTION);
     if (close_result != 0 && code == WHDF_CAT_OK)
         code = WHDF_CAT_IO;
     whdf_free(allocation_order);
@@ -1069,17 +1218,58 @@ done:
     return WHDF_CAT_OK;
 }
 
+#if WHDF_CATALOGUE_OPEN_DIAG
+static WHDF_CatalogueCode v2_open_controlled_impl(
+    const char *path, const WHDF_CatalogueControl *control,
+    const WHDF_CatalogueOpenObserver *observer, WHDF_CatalogueV2 **out)
+#else
+static WHDF_CatalogueCode v2_open_controlled_impl(
+    const char *path, const WHDF_CatalogueControl *control,
+    WHDF_CatalogueV2 **out)
+#endif
+{
+    WHDF_CatalogueCode code;
+#if WHDF_CATALOGUE_OPEN_DIAG
+    const WHDF_CatalogueOpenObserver *previous_observer =
+        v2_open_observer;
+    v2_open_observer = observer;
+#endif
+    V2_DIAG_BEGIN(WHDF_OPEN_PUBLIC, WHDF_OPEN_NO_SECTION);
+    if (!out)
+        code = WHDF_CAT_ARGUMENT;
+    else {
+        *out = NULL;
+        code = !path ? WHDF_CAT_ARGUMENT :
+               v2_open_once(path, control, out);
+    }
+    V2_DIAG_COUNT(WHDF_OPEN_PUBLIC, WHDF_OPEN_ATTEMPTS,
+                  WHDF_OPEN_NO_SECTION, 1);
+    V2_DIAG_END(WHDF_OPEN_PUBLIC, WHDF_OPEN_NO_SECTION);
+#if WHDF_CATALOGUE_OPEN_DIAG
+    v2_open_observer = previous_observer;
+#endif
+    return code;
+}
+
 WHDF_CatalogueCode whdf_catalogue_v2_open_controlled(
     const char *path, const WHDF_CatalogueControl *control,
     WHDF_CatalogueV2 **out)
 {
-    if (!out)
-        return WHDF_CAT_ARGUMENT;
-    *out = NULL;
-    if (!path)
-        return WHDF_CAT_ARGUMENT;
-    return v2_open_once(path, control, out);
+#if WHDF_CATALOGUE_OPEN_DIAG
+    return v2_open_controlled_impl(path, control, NULL, out);
+#else
+    return v2_open_controlled_impl(path, control, out);
+#endif
 }
+
+#if WHDF_CATALOGUE_OPEN_DIAG
+WHDF_CatalogueCode whdf_catalogue_v2_open_diagnosed(
+    const char *path, const WHDF_CatalogueControl *control,
+    const WHDF_CatalogueOpenObserver *observer, WHDF_CatalogueV2 **out)
+{
+    return v2_open_controlled_impl(path, control, observer, out);
+}
+#endif
 
 WHDF_CatalogueCode whdf_catalogue_v2_open(
     const char *path, WHDF_CatalogueV2 **out)
@@ -1096,6 +1286,21 @@ void whdf_catalogue_v2_close(WHDF_CatalogueV2 **catalogue)
     *catalogue = NULL;
     v2_release(value);
 }
+
+#if WHDF_CATALOGUE_OPEN_DIAG
+void whdf_catalogue_v2_close_diagnosed(
+    WHDF_CatalogueV2 **catalogue,
+    const WHDF_CatalogueOpenObserver *observer)
+{
+    const WHDF_CatalogueOpenObserver *previous_observer =
+        v2_open_observer;
+    v2_open_observer = observer;
+    V2_DIAG_BEGIN(WHDF_OPEN_RELEASE, WHDF_OPEN_NO_SECTION);
+    whdf_catalogue_v2_close(catalogue);
+    V2_DIAG_END(WHDF_OPEN_RELEASE, WHDF_OPEN_NO_SECTION);
+    v2_open_observer = previous_observer;
+}
+#endif
 
 WHDF_CatalogueCode whdf_catalogue_v2_info(
     const WHDF_CatalogueV2 *catalogue, WHDF_CatalogueV2Info *out)

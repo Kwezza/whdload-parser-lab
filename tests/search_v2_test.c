@@ -1,0 +1,583 @@
+/*
+ * Differential resident v2 search regressions. AUTO is checked page-for-page
+ * against the independent exhaustive path, including every encoded display
+ * spelling category and the sparse-prefix exceptions represented by a pack.
+ */
+#include "search_v2.h"
+#include "memory.h"
+#include <limits.h>
+#include <stdio.h>
+#include <string.h>
+
+static int failures;
+static int mismatch_reported;
+static unsigned long comparisons, title_queries, spelling_queries;
+static unsigned long prefix_queries, paired_comparisons, edge_queries;
+static WHDF_SearchSession *paired_v1;
+#define SEARCH_V2_RANDOM_SEED 0x5c31a7edUL
+
+#define CHECK(test) do { if (!(test)) { \
+    fprintf(stderr, "search v2 check failed at line %d: %s\n", \
+            __LINE__, #test); \
+    ++failures; } } while (0)
+
+typedef struct CancelControl {
+    unsigned long calls, cancel_at;
+} CancelControl;
+
+static int cancelled(void *opaque)
+{
+    CancelControl *control = (CancelControl *)opaque;
+    return ++control->calls >= control->cancel_at;
+}
+
+static void mismatch_bytes(const char *label,
+                           WHDF_SearchMode mode,
+                           const unsigned char *query, size_t length)
+{
+    size_t i;
+    if (mismatch_reported)
+        return;
+    mismatch_reported = 1;
+    fprintf(stderr, "first mismatch: %s mode=%d query[%lu]=",
+            label, (int)mode, (unsigned long)length);
+    for (i = 0; i < length; ++i)
+        fprintf(stderr, "%02x", (unsigned int)query[i]);
+    fputc('\n', stderr);
+}
+
+static void compare(const WHDF_CatalogueV2 *catalogue,
+                    WHDF_SearchV2Session *automatic,
+                    WHDF_SearchV2Session *reference,
+                    WHDF_SearchMode mode, const unsigned char *query,
+                    size_t length, size_t page_size)
+{
+    WHDF_SearchContinuation ac, rc;
+    WHDF_SearchRow ar[20], rr[20];
+    unsigned long at, rt, total = 0;
+    size_t an, rn, i;
+    CHECK(page_size && page_size <= sizeof(ar) / sizeof(ar[0]));
+    CHECK(whdf_search_v2_query(automatic, mode, query, length, &at) ==
+          WHDF_CAT_OK);
+    CHECK(whdf_search_v2_query(reference, mode, query, length, &rt) ==
+          WHDF_CAT_OK);
+    if (at != rt) {
+        mismatch_bytes("v2 AUTO/exhaustive count", mode, query, length);
+        ++failures;
+    }
+    CHECK(whdf_search_v2_continue_first(automatic, &ac) == WHDF_CAT_OK);
+    CHECK(whdf_search_v2_continue_first(reference, &rc) == WHDF_CAT_OK);
+    do {
+        CHECK(whdf_search_v2_page(automatic, &ac, ar, page_size, &an) ==
+              WHDF_CAT_OK);
+        CHECK(whdf_search_v2_page(reference, &rc, rr, page_size, &rn) ==
+              WHDF_CAT_OK);
+        if (an != rn) {
+            mismatch_bytes("v2 AUTO/exhaustive page", mode, query, length);
+            ++failures;
+        }
+        for (i = 0; i < an; ++i) {
+            if (ar[i].title_index != rr[i].title_index) {
+                mismatch_bytes("v2 AUTO/exhaustive index", mode, query,
+                               length);
+                ++failures;
+                break;
+            }
+            CHECK(ar[i].title_index <
+                  whdf_catalogue_v2_title_count(catalogue));
+            if (i)
+                CHECK(ar[i - 1].title_index < ar[i].title_index);
+        }
+        total += (unsigned long)an;
+    } while (an);
+    CHECK(total == at);
+    ++comparisons;
+
+    if (paired_v1) {
+        WHDF_SearchContinuation pc;
+        WHDF_SearchRow pr[20];
+        unsigned long pt, paired_total = 0;
+        size_t pn, common, ai = 0, pi;
+        if (whdf_search_query(paired_v1, mode, query, length, &pt) !=
+                WHDF_CAT_OK || whdf_search_continue_first(paired_v1, &pc) !=
+                WHDF_CAT_OK || pt != at) {
+            mismatch_bytes("v1/v2 count", mode, query, length);
+            ++failures;
+        } else {
+            CHECK(whdf_search_v2_continue_first(automatic, &ac) ==
+                  WHDF_CAT_OK);
+            do {
+                CHECK(whdf_search_v2_page(
+                          automatic, &ac, ar, page_size, &an) ==
+                      WHDF_CAT_OK);
+                CHECK(whdf_search_page(
+                          paired_v1, &pc, pr, page_size, &pn) ==
+                      WHDF_CAT_OK);
+                common = an < pn ? an : pn;
+                for (pi = 0; pi < common; ++pi) {
+                    if (ar[pi].title_index != pr[pi].title_index) {
+                        mismatch_bytes("v1/v2 index", mode, query, length);
+                        ++failures;
+                        break;
+                    }
+                }
+                if (an != pn) {
+                    mismatch_bytes("v1/v2 page", mode, query, length);
+                    ++failures;
+                }
+                ai += an;
+                paired_total += (unsigned long)pn;
+            } while (an || pn);
+            if (ai != pt || paired_total != pt) {
+                mismatch_bytes("v1/v2 total", mode, query, length);
+                ++failures;
+            }
+        }
+        ++paired_comparisons;
+    }
+}
+
+static void differential_cases(const WHDF_CatalogueV2 *catalogue,
+                               WHDF_SearchV2Session *automatic,
+                               WHDF_SearchV2Session *reference)
+{
+    static const unsigned char *queries[] = {
+        (const unsigned char *)"", (const unsigned char *)"A",
+        (const unsigned char *)"Lo", (const unsigned char *)"Lotus",
+        (const unsigned char *)"not-a-real-title",
+        (const unsigned char *)"4th&Inches",
+        (const unsigned char *)"IK+", (const unsigned char *)"IK",
+        (const unsigned char *)"StripPoker2",
+        (const unsigned char *)"Maniac Mansion"
+    };
+    static unsigned char seen_prefix[8192];
+    unsigned long i, j, count =
+        whdf_catalogue_v2_title_count(catalogue);
+    int kinds = 0;
+    CHECK(count > 0);
+    memset(seen_prefix, 0, sizeof(seen_prefix));
+    for (i = 0; i < count; ++i) {
+        WHDF_CatalogueV2TitleView title;
+        if (whdf_catalogue_v2_title(catalogue, i, &title) != WHDF_CAT_OK)
+            continue;
+        kinds |= 1 << title.display_kind;
+        compare(catalogue, automatic, reference,
+                WHDF_SEARCH_STARTS_WITH, title.raw,
+                title.raw_length, (size_t)(1 + (i % 3) * 9 + (i % 3 == 2)));
+        compare(catalogue, automatic, reference,
+                WHDF_SEARCH_EXACT, title.raw, title.raw_length, 10);
+        compare(catalogue, automatic, reference,
+                WHDF_SEARCH_CONTAINS, title.raw, title.raw_length, 20);
+        title_queries += 3;
+        if (title.display_kind == 3) {
+            compare(catalogue, automatic, reference,
+                    WHDF_SEARCH_STARTS_WITH, title.display_payload,
+                    title.display_payload_length, 1);
+            compare(catalogue, automatic, reference,
+                    WHDF_SEARCH_EXACT, title.display_payload,
+                    title.display_payload_length, 10);
+            compare(catalogue, automatic, reference,
+                    WHDF_SEARCH_CONTAINS, title.display_payload,
+                    title.display_payload_length, 20);
+            spelling_queries += 3;
+        }
+        {
+            unsigned int prefix = 0, relaxed = 0, found = 0;
+            size_t p;
+            prefix |= title.raw_length ?
+                ((title.raw[0] >= 'a' && title.raw[0] <= 'z') ?
+                 title.raw[0] - 32 : title.raw[0]) << 8 : 0;
+            if (title.raw_length > 1)
+                prefix |= (title.raw[1] >= 'a' && title.raw[1] <= 'z') ?
+                           title.raw[1] - 32 : title.raw[1];
+            for (p = 0; p < title.raw_length && found < 2; ++p) {
+                unsigned int byte = title.raw[p];
+                if (byte == ' ' || byte == '-' || byte == '\'')
+                    continue;
+                if (byte >= 'a' && byte <= 'z')
+                    byte -= 32;
+                relaxed = found ? relaxed | byte : byte << 8;
+                ++found;
+            }
+            if (!(seen_prefix[prefix >> 3] & (1U << (prefix & 7)))) {
+                unsigned char bytes[2] = {
+                    (unsigned char)(prefix >> 8),
+                    (unsigned char)prefix
+                };
+                seen_prefix[prefix >> 3] |=
+                    (unsigned char)(1U << (prefix & 7));
+                compare(catalogue, automatic, reference,
+                        WHDF_SEARCH_STARTS_WITH, bytes,
+                        bytes[1] ? 2 : 1, 10);
+                ++prefix_queries;
+            }
+            if (!(seen_prefix[relaxed >> 3] & (1U << (relaxed & 7)))) {
+                unsigned char bytes[2] = {
+                    (unsigned char)(relaxed >> 8),
+                    (unsigned char)relaxed
+                };
+                seen_prefix[relaxed >> 3] |=
+                    (unsigned char)(1U << (relaxed & 7));
+                compare(catalogue, automatic, reference,
+                        WHDF_SEARCH_STARTS_WITH, bytes,
+                        bytes[1] ? 2 : 1, 20);
+                ++prefix_queries;
+            }
+        }
+    }
+    for (j = 0; j < sizeof(queries) / sizeof(queries[0]); ++j) {
+        compare(catalogue, automatic, reference, WHDF_SEARCH_STARTS_WITH,
+                queries[j], strlen((const char *)queries[j]), 19);
+        compare(catalogue, automatic, reference, WHDF_SEARCH_CONTAINS,
+                queries[j], strlen((const char *)queries[j]), 5);
+        compare(catalogue, automatic, reference, WHDF_SEARCH_EXACT,
+                queries[j], strlen((const char *)queries[j]), 2);
+    }
+    for (i = 0; i < whdf_catalogue_v2_exception_count(catalogue); ++i) {
+        WHDF_CatalogueV2ExceptionView exception;
+        WHDF_CatalogueV2TitleView title;
+        unsigned char prefix[2];
+        CHECK(whdf_catalogue_v2_exception(catalogue, i, &exception) ==
+              WHDF_CAT_OK);
+        prefix[0] = (unsigned char)(exception.prefix >> 8);
+        prefix[1] = (unsigned char)exception.prefix;
+        CHECK(whdf_catalogue_v2_title(
+                  catalogue, exception.title_index, &title) == WHDF_CAT_OK);
+        compare(catalogue, automatic, reference, WHDF_SEARCH_STARTS_WITH,
+                prefix, prefix[1] ? 2 : 1, 4);
+        compare(catalogue, automatic, reference, WHDF_SEARCH_CONTAINS,
+                prefix, prefix[1] ? 2 : 1, 6);
+    }
+    CHECK(kinds & 1);
+    {
+        unsigned char bytes[257], high[] = {0x80, 0xff};
+        unsigned long seed = SEARCH_V2_RANDOM_SEED, r, n;
+        memset(bytes, 'A', sizeof(bytes));
+        compare(catalogue, automatic, reference, WHDF_SEARCH_STARTS_WITH,
+                bytes, 255, 1);
+        compare(catalogue, automatic, reference, WHDF_SEARCH_EXACT,
+                bytes, 256, 10);
+        CHECK(whdf_search_v2_query(automatic, WHDF_SEARCH_CONTAINS,
+              bytes, 257, &seed) == WHDF_CAT_ARGUMENT);
+        for (n = 0; n < 32; ++n) {
+            size_t length;
+            seed = seed * 1664525UL + 1013904223UL;
+            length = (size_t)((seed >> 16) % 24UL) + 1;
+            for (r = 0; r < length; ++r) {
+                seed = seed * 1664525UL + 1013904223UL;
+                bytes[r] = (unsigned char)((seed >> 16) & 0xffU);
+                if (!bytes[r] || bytes[r] == 0)
+                    bytes[r] = (unsigned char)(1 + (seed & 127UL));
+            }
+            compare(catalogue, automatic, reference,
+                    (WHDF_SearchMode)(n % 3), bytes, length,
+                    (size_t)(n % 3 == 0 ? 1 : n % 3 == 1 ? 10 : 20));
+        }
+        compare(catalogue, automatic, reference, WHDF_SEARCH_STARTS_WITH,
+                high, 2, 1);
+        compare(catalogue, automatic, reference, WHDF_SEARCH_CONTAINS,
+                high, 2, 10);
+        compare(catalogue, automatic, reference, WHDF_SEARCH_EXACT,
+                high, 2, 20);
+        edge_queries += 38;
+    }
+}
+
+static void compact_cases(const WHDF_CatalogueV2 *catalogue,
+                          WHDF_SearchV2Session *automatic,
+                          WHDF_SearchV2Session *reference)
+{
+    typedef struct CompactCase {
+        WHDF_SearchMode mode;
+        const unsigned char *text;
+    } CompactCase;
+    static const CompactCase cases[] = {
+        {WHDF_SEARCH_STARTS_WITH, (const unsigned char *)""},
+        {WHDF_SEARCH_STARTS_WITH, (const unsigned char *)"Lotus"},
+        {WHDF_SEARCH_CONTAINS, (const unsigned char *)"Lotus"},
+        {WHDF_SEARCH_EXACT, (const unsigned char *)"Lotus"},
+        {WHDF_SEARCH_STARTS_WITH, (const unsigned char *)"L"},
+        {WHDF_SEARCH_STARTS_WITH, (const unsigned char *)"Lo"},
+        {WHDF_SEARCH_STARTS_WITH, (const unsigned char *)"Lot"},
+        {WHDF_SEARCH_STARTS_WITH, (const unsigned char *)"Lotu"},
+        {WHDF_SEARCH_STARTS_WITH, (const unsigned char *)"Lotus"},
+        {WHDF_SEARCH_EXACT, (const unsigned char *)"IK+"},
+        {WHDF_SEARCH_EXACT, (const unsigned char *)"IK"},
+        {WHDF_SEARCH_EXACT, (const unsigned char *)"4th&Inches"},
+        {WHDF_SEARCH_EXACT, (const unsigned char *)"StripPoker2"},
+        {WHDF_SEARCH_CONTAINS, (const unsigned char *)"Maniac Mansion"},
+        {WHDF_SEARCH_STARTS_WITH, (const unsigned char *)"unlikely-search-text"}
+    };
+    size_t index;
+    for (index = 0; index < sizeof(cases) / sizeof(cases[0]); ++index) {
+        compare(catalogue, automatic, reference, cases[index].mode,
+                cases[index].text, strlen((const char *)cases[index].text),
+                (size_t)(1 + (index % 3) * 9));
+    }
+}
+
+static void guards_and_sessions(WHDF_SearchV2Session *automatic,
+                                WHDF_SearchV2Session *reference)
+{
+    WHDF_SearchContinuation continuation;
+    WHDF_SearchRow row;
+    unsigned long total, automatic_total;
+    size_t count;
+    unsigned char too_long[WHDF_SEARCH_TEXT_CAP + 1];
+    unsigned char embedded[] = {'A', 0, 'B'};
+    CHECK(whdf_search_v2_query(automatic, WHDF_SEARCH_STARTS_WITH,
+          (const unsigned char *)"Lo", 2, &total) == WHDF_CAT_OK);
+    automatic_total = total;
+    CHECK(whdf_search_v2_continue_first(automatic, &continuation) ==
+          WHDF_CAT_OK);
+    CHECK(whdf_search_v2_query(reference, WHDF_SEARCH_EXACT,
+          (const unsigned char *)"Lotus", 5, &total) == WHDF_CAT_OK);
+    CHECK(whdf_search_v2_page(automatic, &continuation, &row, 1, &count) ==
+          WHDF_CAT_OK);
+    CHECK(count == (automatic_total != 0));
+    CHECK(whdf_search_v2_query(automatic, WHDF_SEARCH_STARTS_WITH,
+          (const unsigned char *)"Lot", 3, &total) == WHDF_CAT_OK);
+    CHECK(whdf_search_v2_page(automatic, &continuation, &row, 1, &count) ==
+          WHDF_CAT_ARGUMENT);
+    CHECK(whdf_search_v2_continue_first(automatic, &continuation) ==
+          WHDF_CAT_OK);
+    CHECK(whdf_search_v2_page(automatic, &continuation, NULL, 0, &count) ==
+          WHDF_CAT_OK && count == 0);
+    continuation.guard ^= 1;
+    CHECK(whdf_search_v2_page(automatic, &continuation, &row, 1, &count) ==
+          WHDF_CAT_ARGUMENT);
+    CHECK(whdf_search_v2_continue_first(automatic, &continuation) ==
+          WHDF_CAT_OK);
+    continuation.next_index = ULONG_MAX;
+    CHECK(whdf_search_v2_page(automatic, &continuation, &row, 1, &count) ==
+          WHDF_CAT_ARGUMENT);
+    CHECK(whdf_search_v2_continue_first(automatic, &continuation) ==
+          WHDF_CAT_OK);
+    CHECK(whdf_search_v2_page(automatic, &continuation, NULL, 1, &count) ==
+          WHDF_CAT_ARGUMENT);
+    memset(too_long, 'A', sizeof(too_long));
+    CHECK(whdf_search_v2_query(automatic, WHDF_SEARCH_STARTS_WITH,
+          too_long, sizeof(too_long), &total) == WHDF_CAT_ARGUMENT);
+    CHECK(whdf_search_v2_query(automatic, WHDF_SEARCH_STARTS_WITH,
+          embedded, sizeof(embedded), &total) == WHDF_CAT_ARGUMENT);
+    CHECK(whdf_search_v2_query(automatic, WHDF_SEARCH_STARTS_WITH,
+          (const unsigned char *)"---", 3, &total) == WHDF_CAT_ARGUMENT);
+    CHECK(whdf_search_v2_query(automatic, WHDF_SEARCH_CONTAINS,
+          (const unsigned char *)" - '", 4, &total) == WHDF_CAT_ARGUMENT);
+    CHECK(whdf_search_v2_query(automatic, WHDF_SEARCH_EXACT,
+          (const unsigned char *)"''", 2, &total) == WHDF_CAT_ARGUMENT);
+    CHECK(whdf_search_v2_continue_first(NULL, &continuation) ==
+          WHDF_CAT_ARGUMENT);
+    CHECK(whdf_search_v2_continue_first(automatic, NULL) ==
+          WHDF_CAT_ARGUMENT);
+    CHECK(whdf_search_v2_page(automatic, NULL, &row, 1, &count) ==
+          WHDF_CAT_ARGUMENT);
+    CHECK(whdf_search_v2_page(NULL, &continuation, &row, 1, &count) ==
+          WHDF_CAT_ARGUMENT);
+}
+
+static void incremental_and_interleaved(
+    WHDF_SearchV2Session *automatic, WHDF_SearchV2Session *reference,
+    WHDF_SearchV2Session *cached)
+{
+    WHDF_SearchContinuation ac, rc;
+    WHDF_SearchRow arow[20], rrow[20];
+    unsigned long at, rt;
+    size_t an, rn, i;
+    static const char *queries[] = {"L", "Lo", "Lot", "Lotu", "Lotus"};
+    for (i = 0; i < sizeof(queries) / sizeof(queries[0]); ++i) {
+        CHECK(whdf_search_v2_query(
+                  cached, WHDF_SEARCH_STARTS_WITH,
+                  (const unsigned char *)queries[i], strlen(queries[i]),
+                  &at) == WHDF_CAT_OK);
+        CHECK(whdf_search_v2_query(
+                  reference, WHDF_SEARCH_STARTS_WITH,
+                  (const unsigned char *)queries[i], strlen(queries[i]),
+                  &rt) == WHDF_CAT_OK);
+        CHECK(at == rt);
+    }
+    CHECK(whdf_search_v2_query(
+              automatic, WHDF_SEARCH_CONTAINS,
+              (const unsigned char *)"Lotus", 5, &at) == WHDF_CAT_OK);
+    CHECK(whdf_search_v2_query(
+              reference, WHDF_SEARCH_EXACT,
+              (const unsigned char *)"Lotus", 5, &rt) == WHDF_CAT_OK);
+    CHECK(whdf_search_v2_continue_first(automatic, &ac) == WHDF_CAT_OK);
+    CHECK(whdf_search_v2_continue_first(reference, &rc) == WHDF_CAT_OK);
+    CHECK(whdf_search_v2_page(automatic, &ac, arow, 10, &an) ==
+          WHDF_CAT_OK);
+    CHECK(whdf_search_v2_page(reference, &rc, rrow, 20, &rn) ==
+          WHDF_CAT_OK);
+    CHECK(whdf_search_v2_query(
+              automatic, WHDF_SEARCH_STARTS_WITH,
+              (const unsigned char *)"L", 1, &at) == WHDF_CAT_OK);
+    CHECK(whdf_search_v2_query(
+              automatic, WHDF_SEARCH_STARTS_WITH,
+              (const unsigned char *)"", 0, &at) == WHDF_CAT_OK);
+    CHECK(whdf_search_v2_continue_first(automatic, &ac) == WHDF_CAT_OK);
+    CHECK(whdf_search_v2_page(automatic, &ac, arow, 20, &an) ==
+          WHDF_CAT_OK);
+    CHECK(whdf_search_v2_page(automatic, &ac, arow, 0, &an) ==
+          WHDF_CAT_OK && an == 0);
+#if WHDF_MEMDEBUG
+    {
+        WHDF_MemoryIdentity baseline[128];
+        size_t baseline_count = whdf_mem_snapshot(
+            baseline, sizeof(baseline) / sizeof(baseline[0]));
+        CHECK(baseline_count <= sizeof(baseline) / sizeof(baseline[0]));
+        for (i = 0; i < 1000; ++i) {
+            CHECK(whdf_search_v2_query(
+                      automatic, WHDF_SEARCH_CONTAINS,
+                      (const unsigned char *)"Lotus", 5, &at) ==
+                  WHDF_CAT_OK);
+            CHECK(whdf_search_v2_continue_first(automatic, &ac) ==
+                  WHDF_CAT_OK);
+            CHECK(whdf_search_v2_page(automatic, &ac, arow, 20, &an) ==
+                  WHDF_CAT_OK);
+        }
+        CHECK(whdf_mem_matches(baseline, baseline_count));
+    }
+#endif
+}
+
+static void cancellation(const WHDF_SearchOptions *options,
+                         const WHDF_CatalogueV2 *catalogue)
+{
+    CancelControl control = {0, 1};
+    WHDF_SearchOptions selected = *options;
+    WHDF_SearchV2Session *search = NULL;
+    unsigned long total;
+    selected.algorithm = WHDF_SEARCH_EXHAUSTIVE;
+    selected.control.context = &control;
+    selected.control.cancelled = cancelled;
+    CHECK(whdf_search_v2_open(catalogue, &selected, &search) == WHDF_CAT_OK);
+    CHECK(whdf_search_v2_query(search, WHDF_SEARCH_CONTAINS,
+          (const unsigned char *)"A", 1, &total) == WHDF_CAT_CANCELLED);
+    control.calls = 0;
+    control.cancel_at = ULONG_MAX;
+    CHECK(whdf_search_v2_query(search, WHDF_SEARCH_EXACT,
+          (const unsigned char *)"not-a-real-title", 16, &total) ==
+          WHDF_CAT_OK);
+    whdf_search_v2_close(&search);
+}
+
+int main(int argc, char **argv)
+{
+    WHDF_Catalogue *catalogue_v1 = NULL;
+    WHDF_CatalogueV2 *catalogue = NULL;
+    WHDF_SearchV2Session *automatic = NULL, *reference = NULL, *cached = NULL;
+    WHDF_SearchOptions automatic_options, reference_options, cache_options;
+    WHDF_CatalogueV2Info info;
+    unsigned long total;
+    const char *v2_path, *v1_path = NULL;
+    int compact = 0;
+    if (argc == 4 && !strcmp(argv[1], "--compact")) {
+        compact = 1;
+        v2_path = argv[2];
+        v1_path = argv[3];
+    } else if (argc >= 2 && argc <= 3) {
+        v2_path = argv[1];
+        if (argc == 3)
+            v1_path = argv[2];
+    } else {
+        fprintf(stderr, "usage: search_v2_test [--compact] file.v2.cat "
+                        "[file.v1.cat]\n");
+        return 20;
+    }
+    memset(&automatic_options, 0, sizeof(automatic_options));
+    automatic_options.algorithm = WHDF_SEARCH_AUTO;
+    reference_options = automatic_options;
+    reference_options.algorithm = WHDF_SEARCH_EXHAUSTIVE;
+    cache_options = automatic_options;
+    CHECK(whdf_search_v2_open(NULL, &automatic_options, &cached) ==
+          WHDF_CAT_ARGUMENT && cached == NULL);
+    CHECK(whdf_search_v2_open(catalogue, NULL, NULL) == WHDF_CAT_ARGUMENT);
+    CHECK(whdf_catalogue_v2_open(v2_path, &catalogue) == WHDF_CAT_OK);
+    if (!catalogue)
+        return 20;
+    CHECK(whdf_catalogue_v2_info(catalogue, &info) == WHDF_CAT_OK);
+    if (v1_path) {
+        WHDF_SearchOptions v1_options = reference_options;
+        CHECK(whdf_catalogue_open(v1_path, &catalogue_v1) == WHDF_CAT_OK);
+        if (catalogue_v1)
+            CHECK(whdf_search_open(catalogue_v1, &v1_options, &paired_v1) ==
+                  WHDF_CAT_OK);
+    }
+    cache_options.cache_budget = (size_t)info.title_count *
+                                 sizeof(unsigned long);
+    CHECK(whdf_search_v2_open(catalogue, &automatic_options, &automatic) ==
+          WHDF_CAT_OK);
+    CHECK(whdf_search_v2_open(catalogue, &reference_options, &reference) ==
+          WHDF_CAT_OK);
+    CHECK(whdf_search_v2_open(catalogue, &cache_options, &cached) ==
+          WHDF_CAT_OK);
+    if (automatic && reference && cached) {
+        if (compact)
+            compact_cases(catalogue, automatic, reference);
+        else
+            differential_cases(catalogue, automatic, reference);
+        guards_and_sessions(automatic, reference);
+        incremental_and_interleaved(automatic, reference, cached);
+        cancellation(&automatic_options, catalogue);
+        CHECK(whdf_search_v2_query(cached, WHDF_SEARCH_STARTS_WITH,
+              (const unsigned char *)"A", 1, &total) == WHDF_CAT_OK);
+    }
+#if WHDF_MEMDEBUG
+    {
+        WHDF_SearchV2Session *failed = NULL;
+        whdf_mem_fail_after(0, 0);
+        CHECK(whdf_search_v2_open(
+                  catalogue, &automatic_options, &failed) == WHDF_CAT_MEMORY);
+        whdf_mem_clear_failure();
+        whdf_mem_fail_after(1, 0);
+        CHECK(whdf_search_v2_open(
+                  catalogue, &cache_options, &failed) == WHDF_CAT_OK);
+        whdf_mem_clear_failure();
+        whdf_search_v2_close(&failed);
+        whdf_mem_fail_after(1, 0);
+        CHECK(whdf_search_v2_open(
+                  catalogue, &cache_options, &failed) == WHDF_CAT_OK);
+        if (failed)
+            CHECK(whdf_search_v2_query(
+                      failed, WHDF_SEARCH_STARTS_WITH,
+                      (const unsigned char *)"A", 1, &total) ==
+                  WHDF_CAT_OK);
+        whdf_mem_clear_failure();
+        whdf_search_v2_close(&failed);
+    }
+#endif
+    CHECK(remove(v2_path) == 0);
+    CHECK(automatic && whdf_search_v2_query(
+          automatic, WHDF_SEARCH_CONTAINS,
+          (const unsigned char *)"A", 1, &total) == WHDF_CAT_OK);
+    CHECK(reference && whdf_search_v2_query(
+          reference, WHDF_SEARCH_EXACT,
+          (const unsigned char *)"not-a-real-title", 16, &total) ==
+          WHDF_CAT_OK);
+    whdf_search_v2_close(&cached);
+    whdf_search_v2_close(&reference);
+    whdf_search_v2_close(&automatic);
+    whdf_search_v2_close(&automatic);
+    whdf_search_close(&paired_v1);
+    if (v1_path)
+        CHECK(remove(v1_path) == 0);
+    whdf_catalogue_close(&catalogue_v1);
+    whdf_catalogue_v2_close(&catalogue);
+    whdf_catalogue_v2_close(&catalogue);
+#if WHDF_MEMDEBUG || WHDF_MEMPROFILE
+    {
+        WHDF_MemoryStats memory = whdf_mem_stats();
+        CHECK(memory.live_blocks == 0);
+        printf("search v2 memory: peak=%lu largest=%lu live=%lu\n",
+               (unsigned long)memory.peak_bytes,
+               (unsigned long)memory.largest_request,
+               (unsigned long)memory.live_blocks);
+    }
+#endif
+    printf("search v2 coverage: comparisons=%lu titles=%lu spellings=%lu "
+           "prefixes=%lu edges=%lu paired=%lu random_seed=%08lx\n",
+           comparisons, title_queries, spelling_queries, prefix_queries,
+           edge_queries, paired_comparisons, SEARCH_V2_RANDOM_SEED);
+    printf("search v2 tests: %d failures\n", failures);
+    return failures ? 20 : 0;
+}
