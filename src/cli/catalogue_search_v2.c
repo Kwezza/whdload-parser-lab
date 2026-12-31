@@ -223,4 +223,3 @@ usage:
             "[--limit 1..1000000] file.cat [query]\n");
     return 20;
 }
-
