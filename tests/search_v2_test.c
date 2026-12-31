@@ -27,31 +27,34 @@ typedef struct CancelControl {
     unsigned long calls, cancel_at;
 } CancelControl;
 
+/* vbcc may emit the entire filename for a zero precision %.*s. Copy
+ * the parent explicitly so even a long basename yields a 12-byte leaf. */
+static int scratch_name(const char *source, unsigned long marker,
+                        char *directory, size_t capacity)
+{
+    size_t i, prefix = 0;
+    for (i = 0; source[i]; ++i)
+        if (source[i] == '/' || source[i] == '\\' || source[i] == ':')
+            prefix = i + 1U;
+    if (prefix >= capacity || capacity - prefix < 13U)
+        return 0;
+    memcpy(directory, source, prefix);
+    return snprintf(directory + prefix, capacity - prefix,
+                    "sv2-%08lx", marker & 0xffffffffUL) == 12;
+}
+
 static int copy_owned_file_with_marker(
     const char *source, unsigned long marker, size_t fail_after,
     char *target, size_t target_size, char *directory, size_t directory_size)
 {
     unsigned int attempt;
     for (attempt = 0; attempt < 1000; ++attempt) {
-        const char *slash = strrchr(source, '/');
-        const char *backslash = strrchr(source, '\\');
-        size_t source_directory;
         FILE *input, *output;
         unsigned char buffer[4096];
         size_t used, copied = 0;
         int failed = 0;
         int length;
-        if (backslash && (!slash || backslash > slash))
-            slash = backslash;
-        source_directory = slash ? (size_t)(slash - source) + 1U : 0;
-        {
-            const char *colon = strrchr(source, ':');
-            if (colon && (!slash || colon > slash))
-                source_directory = (size_t)(colon - source) + 1U;
-        }
-        length = snprintf(directory, directory_size, "%.*ssv2-%08lx",
-                          (int)source_directory, source, marker + attempt);
-        if (length < 0 || (size_t)length >= directory_size)
+        if (!scratch_name(source, marker + attempt, directory, directory_size))
             return 0;
         if (whdf_catalogue_io_mkdir(directory) != 0)
             continue;
@@ -736,31 +739,21 @@ static void cache_strategies(const WHDF_CatalogueV2 *catalogue,
 
 static void fixture_safety(const char *source)
 {
-    const char *slash = strrchr(source, '/');
-    const char *backslash = strrchr(source, '\\');
     char collision[1024], target[1024], directory[1024], sentinel[1024];
     unsigned long marker = 0x5d000001UL;
-    size_t prefix = 0;
     FILE *file;
     int length;
-    if (backslash && (!slash || backslash > slash))
-        slash = backslash;
-    if (slash)
-        prefix = (size_t)(slash - source) + 1U;
-    length = snprintf(collision, sizeof(collision),
-                      "%.*ssv2-%08lx", (int)prefix, source, marker);
-    CHECK(length >= 0 && (size_t)length < sizeof(collision));
-    /* A concurrent process or a foreign sentinel may already own this
-     * name. Never enter a directory we could not create ourselves. */
-    if (length < 0 || (size_t)length >= sizeof(collision))
-        return;
-    while (whdf_catalogue_io_mkdir(collision) != 0) {
-        if (++marker >= 0x5d000400UL) {
+    /* Only enter a directory we created. Parallel tests may own the
+     * initial marker, so reserve a fresh collision fixture on each run. */
+    for (;;) {
+        if (!scratch_name(source, marker, collision, sizeof(collision)) ||
+            marker >= 0x5d000400UL) {
             CHECK(0);
             return;
         }
-        snprintf(collision, sizeof(collision), "%.*ssv2-%08lx",
-                 (int)prefix, source, marker);
+        if (whdf_catalogue_io_mkdir(collision) == 0)
+            break;
+        ++marker;
     }
     length = snprintf(sentinel, sizeof(sentinel), "%s/sentinel", collision);
     CHECK(length >= 0 && (size_t)length < sizeof(sentinel));
@@ -771,7 +764,9 @@ static void fixture_safety(const char *source)
     file = fopen(sentinel, "wb");
     CHECK(file != NULL);
     if (file) {
-        CHECK(fputc('!', file) == '!');
+        /* The vbcc runtime can return a non-character success value from
+         * fputc. Check the byte count and independently read it back. */
+        CHECK(fwrite("!", 1, 1, file) == 1);
         CHECK(fclose(file) == 0);
     }
     if (copy_owned_file_with_marker(
