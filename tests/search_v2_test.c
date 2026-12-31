@@ -851,7 +851,7 @@ static void edit_history(const WHDF_CatalogueV2 *cat,
 {
     static const char *edits[] = {
         "L", "l- ", "LO", "LOT", "LOTU", "LOTUS", "lo-tus", "LOTU",
-        "LOT", "LOTZ", "LOT", "LO", "L", "IK+", "", "LOTUS"
+        "LOT", "LOTZ", "LOTZZ", "LOT", "LO", "L", "IK+", "", "LOTUS"
     };
     static const WHDF_SearchV2StorageStrategy policies[] = {
         WHDF_SEARCH_V2_STORAGE_DISABLED, WHDF_SEARCH_V2_STORAGE_PAGE,

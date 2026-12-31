@@ -971,12 +971,16 @@ static int can_narrow(const WHDF_SearchV2Session *search,
                       size_t next_length, WHDF_SearchMode mode)
 {
     if (!search->accelerated || !search->query_valid ||
-        !search->candidate_storage || !search->query_length ||
+        !search->query_length ||
         mode != search->mode || mode == WHDF_SEARCH_EXACT ||
         search->candidate_count != search->total ||
         next_length <= search->query_length ||
         memcmp(search->query, search->next_query, search->query_length))
         return 0;
+    /* Even with storage disabled, zero matches form a complete set.
+     * A longer prefix or substring cannot introduce the first match. */
+    if (!search->total)
+        return 1;
     if (mode == WHDF_SEARCH_STARTS_WITH)
         return search->query_length >= 2;
     return search->total <= whdf_catalogue_v2_title_count(search->catalogue) / 8;
