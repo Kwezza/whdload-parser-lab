@@ -252,11 +252,10 @@ static const unsigned char *v2_title_at(
 static WHDF_CatalogueCode v2_validate_prefixes(const WHDF_CatalogueV2 *cat,
                                                const WHDF_CatalogueControl *control)
 {
-    const unsigned char *bytes = cat->section[0], *titles = cat->section[1];
-    unsigned long raw_keys, key_area, boundary_bytes, expected, title_cursor = 0;
-    unsigned long prefix = 0, title = 0, group = 0;
-    unsigned int previous = 0, current_key = 0;
-    int have_key = 0;
+    const unsigned char *bytes = cat->section[0];
+    unsigned long raw_keys, key_area, boundary_bytes, expected;
+    unsigned long prefix = 0;
+    unsigned int previous = 0;
     WHDF_CatalogueCode code;
     V2_DIAG_BEGIN(WHDF_OPEN_PREFIXES, WHDF_OPEN_NO_SECTION);
     if (cat->info.prefix_count == 0xffffffffUL ||
@@ -280,42 +279,8 @@ static WHDF_CatalogueCode v2_validate_prefixes(const WHDF_CatalogueV2 *cat,
                whdf_be32(bytes + key_area) == 0 &&
                cat->length[1] == 0 ? WHDF_CAT_OK : WHDF_CAT_FORMAT;
     }
-    while (title < cat->info.title_count) {
-        unsigned int raw_length, payload_length, kind, variants;
-        unsigned long first_variant, record_length;
-        const unsigned char *row = v2_title_at(
-            titles, cat->length[1], title_cursor, &raw_length,
-            &payload_length, &kind, &first_variant, &variants);
-        unsigned int key;
-        if (!row || !raw_length)
-            return WHDF_CAT_FORMAT;
-        key = v2_raw_prefix(row + 12, raw_length);
-        if (!have_key || key != current_key) {
-            if (group >= cat->info.prefix_count ||
-                key != whdf_be16(bytes + group * 2UL) ||
-                whdf_be32(bytes + key_area + group * 4UL) != title_cursor)
-                return WHDF_CAT_FORMAT;
-            current_key = key;
-            have_key = 1;
-            ++group;
-        }
-        if (!v2_add32(12UL + raw_length, payload_length, &record_length) ||
-            !v2_add32(record_length, 1, &record_length))
-            return WHDF_CAT_FORMAT;
-        record_length &= ~1UL;
-        title_cursor += record_length;
-        ++title;
-        if ((title & 255UL) == 0 &&
-            (code = v2_poll(control)) != WHDF_CAT_OK)
-            return code;
-    }
-    if (group != cat->info.prefix_count ||
-        whdf_be32(bytes + key_area + group * 4UL) != cat->length[1])
-        return WHDF_CAT_FORMAT;
     V2_DIAG_COUNT(WHDF_OPEN_PREFIXES, WHDF_OPEN_RECORDS, 0,
                   cat->info.prefix_count);
-    V2_DIAG_COUNT(WHDF_OPEN_TITLES, WHDF_OPEN_RECORDS, 1,
-                  cat->info.title_count);
     V2_DIAG_END(WHDF_OPEN_PREFIXES, WHDF_OPEN_NO_SECTION);
     return WHDF_CAT_OK;
 }
@@ -339,16 +304,21 @@ static WHDF_CatalogueCode v2_validate_titles(
     const unsigned char *titles = cat->section[1];
     const unsigned char *offsets = cat->section[2];
     const unsigned char *exceptions = cat->section[9];
+    const unsigned char *prefixes = cat->section[0];
     unsigned long offsets_size, exception_raw, exception_aligned;
     unsigned long cursor = 0, variant_cursor = 0, exception_cursor = 0;
     unsigned long index, exception_count, previous_title = 0;
-    unsigned long previous_start = 0;
+    unsigned long previous_start = 0, prefix_group = 0;
+    unsigned long prefix_key_area;
     size_t previous_length = 0;
     unsigned int previous_exception_kind = 0;
-    int have_previous = 0;
+    unsigned int current_prefix = 0;
+    int have_previous = 0, have_prefix = 0;
     WHDF_CatalogueCode code;
     V2_DIAG_BEGIN(WHDF_OPEN_TITLES, WHDF_OPEN_NO_SECTION);
     V2_DIAG_BEGIN(WHDF_OPEN_EXCEPTIONS, 9);
+    prefix_key_area = ((unsigned long)cat->info.prefix_count * 2UL + 3UL) &
+                      ~3UL;
     if (!v2_multiply32(cat->info.title_count, 4, &offsets_size) ||
         offsets_size != cat->length[2] || (cat->length[1] & 1UL) ||
         cat->length[9] < 4)
@@ -392,6 +362,20 @@ static WHDF_CatalogueCode v2_validate_titles(
             return WHDF_CAT_FORMAT;
         raw = row + 12;
         payload = raw + raw_length;
+        {
+            unsigned int raw_key = v2_raw_prefix(raw, raw_length);
+            if (!have_prefix || raw_key != current_prefix) {
+                if (prefix_group >= cat->info.prefix_count ||
+                    raw_key != whdf_be16(
+                        prefixes + prefix_group * 2UL) ||
+                    whdf_be32(prefixes + prefix_key_area +
+                              prefix_group * 4UL) != cursor)
+                    return WHDF_CAT_FORMAT;
+                current_prefix = raw_key;
+                have_prefix = 1;
+                ++prefix_group;
+            }
+        }
         if (memchr(raw, 0, raw_length))
             return WHDF_CAT_FORMAT;
         variant_cursor += variants;
@@ -468,6 +452,10 @@ static WHDF_CatalogueCode v2_validate_titles(
         unsigned long aligned;
         if (variant_cursor != cat->info.variant_count ||
             exception_cursor != exception_count ||
+            prefix_group != cat->info.prefix_count ||
+            (cat->info.prefix_count &&
+             whdf_be32(prefixes + prefix_key_area +
+                       prefix_group * 4UL) != cat->length[1]) ||
             !v2_align4(cursor, &aligned) ||
             aligned != cat->length[1] ||
             (cat->length[1] != cursor &&
@@ -862,10 +850,10 @@ static WHDF_CatalogueCode v2_validate_resident(
     unsigned int suffix_count, dictionary_entries, definition_count;
     WHDF_CatalogueCode code;
     V2_DIAG_BEGIN(WHDF_OPEN_FINALISE, WHDF_OPEN_NO_SECTION);
-    code = v2_validate_titles(cat, control);
+    code = v2_validate_prefixes(cat, control);
     if (code != WHDF_CAT_OK)
         return code;
-    code = v2_validate_prefixes(cat, control);
+    code = v2_validate_titles(cat, control);
     if (code != WHDF_CAT_OK)
         return code;
     code = v2_validate_dictionary(cat, &suffix_count, &dictionary_entries);

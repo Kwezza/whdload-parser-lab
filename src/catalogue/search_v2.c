@@ -12,15 +12,23 @@
 struct WHDF_SearchV2Session {
     const WHDF_CatalogueV2 *catalogue;
     WHDF_CatalogueControl control;
-    unsigned long *candidates;
+    void *candidate_storage;
     unsigned long candidate_count, candidate_capacity;
+    size_t candidate_bytes;
     unsigned char query[WHDF_SEARCH_TEXT_CAP];
     unsigned char next_query[WHDF_SEARCH_TEXT_CAP];
     int filter_prefix[WHDF_SEARCH_TEXT_CAP];
     size_t query_length;
     unsigned long total, generation;
     WHDF_SearchMode mode;
-    int query_valid, accelerated;
+    int query_valid, accelerated, candidate_type;
+};
+
+enum {
+    CANDIDATES_NONE = 0,
+    CANDIDATES_LONGS,
+    CANDIDATES_SHORTS,
+    CANDIDATES_BITMAP
 };
 
 typedef struct WHDF_SearchV2Source {
@@ -336,6 +344,71 @@ static unsigned long next_exception(const WHDF_SearchV2Session *search,
     return ULONG_MAX;
 }
 
+static void clear_candidates(WHDF_SearchV2Session *search)
+{
+    if (search->candidate_type == CANDIDATES_BITMAP)
+        memset(search->candidate_storage, 0, search->candidate_bytes);
+    search->candidate_count = 0;
+}
+
+static unsigned long candidate_at(const WHDF_SearchV2Session *search,
+                                  unsigned long position)
+{
+    if (search->candidate_type == CANDIDATES_SHORTS) {
+        const unsigned short *values =
+            (const unsigned short *)search->candidate_storage;
+        return (unsigned long)values[position];
+    }
+    return ((const unsigned long *)search->candidate_storage)[position];
+}
+
+static int checked_title_bytes(unsigned long title_count, size_t width,
+                               size_t *out)
+{
+    size_t count = (size_t)title_count;
+    if ((unsigned long)count != title_count ||
+        count > (size_t)-1 / width)
+        return 0;
+    *out = count * width;
+    return 1;
+}
+
+static int checked_bitmap_bytes(unsigned long title_count, size_t *out)
+{
+    size_t count = (size_t)title_count;
+    if ((unsigned long)count != title_count || count > (size_t)-1 - 7U)
+        return 0;
+    *out = (count + 7U) / 8U;
+    return 1;
+}
+
+static void store_candidate(WHDF_SearchV2Session *search,
+                            unsigned long title_index)
+{
+    if (!search->candidate_storage)
+        return;
+    if (search->candidate_type == CANDIDATES_BITMAP) {
+        unsigned char *bits =
+            (unsigned char *)search->candidate_storage;
+        bits[title_index >> 3] |=
+            (unsigned char)(1U << (title_index & 7UL));
+        ++search->candidate_count;
+        return;
+    }
+    if (search->candidate_count >= search->candidate_capacity)
+        return;
+    if (search->candidate_type == CANDIDATES_SHORTS) {
+        unsigned short *values =
+            (unsigned short *)search->candidate_storage;
+        values[search->candidate_count] = (unsigned short)title_index;
+    } else {
+        unsigned long *values =
+            (unsigned long *)search->candidate_storage;
+        values[search->candidate_count] = title_index;
+    }
+    ++search->candidate_count;
+}
+
 static WHDF_CatalogueCode emit_match(
     WHDF_SearchV2Session *search, unsigned long title_index,
     unsigned long skip, WHDF_SearchRow *rows, size_t capacity,
@@ -345,8 +418,8 @@ static WHDF_CatalogueCode emit_match(
     if (*matched == ULONG_MAX)
         return WHDF_CAT_FORMAT;
     ++*matched;
-    if (store && search->candidate_count < search->candidate_capacity)
-        search->candidates[search->candidate_count++] = title_index;
+    if (store)
+        store_candidate(search, title_index);
     if (position >= skip && *produced < capacity) {
         rows[*produced].title_index = title_index;
         ++*produced;
@@ -463,7 +536,16 @@ static void invalidate_query(WHDF_SearchV2Session *search)
 {
     search->query_valid = 0;
     search->total = 0;
-    search->candidate_count = 0;
+    clear_candidates(search);
+    if (++search->generation == 0)
+        ++search->generation;
+}
+
+static void preserve_candidates_while_invalidating(
+    WHDF_SearchV2Session *search)
+{
+    search->query_valid = 0;
+    search->total = 0;
     if (++search->generation == 0)
         ++search->generation;
 }
@@ -474,7 +556,7 @@ WHDF_CatalogueCode whdf_search_v2_open(
 {
     WHDF_SearchV2Session *search;
     unsigned long title_count;
-    size_t candidate_bytes;
+    size_t long_bytes, short_bytes, bitmap_bytes;
     if (!out)
         return WHDF_CAT_ARGUMENT;
     *out = NULL;
@@ -491,15 +573,44 @@ WHDF_CatalogueCode whdf_search_v2_open(
     if (options)
         search->control = options->control;
     title_count = whdf_catalogue_v2_title_count(catalogue);
-    candidate_bytes = (size_t)title_count * sizeof(*search->candidates);
-    if (options && title_count &&
-        candidate_bytes / sizeof(*search->candidates) ==
-            (size_t)title_count &&
-        options->cache_budget >= candidate_bytes) {
-        search->candidates = (unsigned long *)whdf_malloc(
-            candidate_bytes);
-        if (search->candidates)
+    if (options && options->cache_budget && title_count &&
+        checked_title_bytes(
+            title_count, sizeof(unsigned long), &long_bytes) &&
+        checked_title_bytes(
+            title_count, sizeof(unsigned short), &short_bytes) &&
+        checked_bitmap_bytes(title_count, &bitmap_bytes)) {
+        if (sizeof(unsigned short) == 2 &&
+            title_count <= 65536UL &&
+            options->cache_budget >= short_bytes) {
+            search->candidate_type = CANDIDATES_SHORTS;
             search->candidate_capacity = title_count;
+            search->candidate_bytes = short_bytes;
+        } else if (options->cache_budget >= bitmap_bytes &&
+                   bitmap_bytes <= options->cache_budget) {
+            search->candidate_type = CANDIDATES_BITMAP;
+            search->candidate_capacity = title_count;
+            search->candidate_bytes = bitmap_bytes;
+        } else {
+            size_t capacity = options->cache_budget /
+                              sizeof(unsigned long);
+            if (capacity > (size_t)title_count)
+                capacity = (size_t)title_count;
+            if (capacity) {
+                search->candidate_type = CANDIDATES_LONGS;
+                search->candidate_capacity = (unsigned long)capacity;
+                search->candidate_bytes =
+                    capacity * sizeof(unsigned long);
+            }
+        }
+        if (search->candidate_bytes) {
+            search->candidate_storage =
+                whdf_malloc(search->candidate_bytes);
+            if (!search->candidate_storage) {
+                search->candidate_type = CANDIDATES_NONE;
+                search->candidate_bytes = 0;
+                search->candidate_capacity = 0;
+            }
+        }
     }
     search->generation = 1;
     *out = search;
@@ -511,7 +622,7 @@ void whdf_search_v2_close(WHDF_SearchV2Session **search)
     if (search && *search) {
         WHDF_SearchV2Session *value = *search;
         *search = NULL;
-        whdf_free(value->candidates);
+        whdf_free(value->candidate_storage);
         whdf_free(value);
     }
 }
@@ -521,7 +632,8 @@ static int can_narrow(const WHDF_SearchV2Session *search,
                       WHDF_SearchMode mode)
 {
     size_t i;
-    if (!search->query_valid || !search->candidates ||
+    if (!search->query_valid || !search->candidate_storage ||
+        !search->query_length ||
         mode != search->mode || mode == WHDF_SEARCH_EXACT ||
         search->candidate_count != search->total ||
         next_length < search->query_length)
@@ -549,15 +661,45 @@ WHDF_CatalogueCode whdf_search_v2_query(
         return WHDF_CAT_ARGUMENT;
     narrow = can_narrow(search, search->next_query, normalised, mode);
     old_count = (size_t)search->candidate_count;
-    invalidate_query(search);
+    if (narrow)
+        preserve_candidates_while_invalidating(search);
+    else
+        invalidate_query(search);
     memcpy(search->query, search->next_query, normalised);
     search->query_length = normalised;
     search->mode = mode;
     prepare_filter_prefix(search);
     if (narrow) {
         search->candidate_count = 0;
-        for (i = 0; i < old_count; ++i) {
-            unsigned long index = search->candidates[i];
+        if (search->candidate_type == CANDIDATES_BITMAP) {
+            const unsigned long count =
+                whdf_catalogue_v2_title_count(search->catalogue);
+            for (i = 0; i < (size_t)count; ++i) {
+                unsigned char *bits =
+                    (unsigned char *)search->candidate_storage;
+                unsigned long index = (unsigned long)i;
+                WHDF_CatalogueV2TitleView title;
+                if (!(bits[index >> 3] &
+                      (unsigned char)(1U << (index & 7UL))))
+                    continue;
+                code = title_view(search, index, &title);
+                if (code != WHDF_CAT_OK) {
+                    invalidate_query(search);
+                    return code;
+                }
+                if ((i & 63UL) == 0 && search_cancelled(search)) {
+                    invalidate_query(search);
+                    return WHDF_CAT_CANCELLED;
+                }
+                if (title_matches(search, &title))
+                    ++search->candidate_count;
+                else
+                    bits[index >> 3] &=
+                        (unsigned char)~(1U << (index & 7UL));
+            }
+            matched = search->candidate_count;
+        } else for (i = 0; i < old_count; ++i) {
+            unsigned long index = candidate_at(search, (unsigned long)i);
             WHDF_CatalogueV2TitleView title;
             code = title_view(search, index, &title);
             if (code != WHDF_CAT_OK) {
@@ -569,9 +711,16 @@ WHDF_CatalogueCode whdf_search_v2_query(
                 return WHDF_CAT_CANCELLED;
             }
             if (title_matches(search, &title))
-                search->candidates[search->candidate_count++] = index;
+                store_candidate(search, index);
         }
-        matched = search->candidate_count;
+        if (search->candidate_type != CANDIDATES_BITMAP)
+            matched = search->candidate_count;
+    } else if (search->query_length == 0) {
+        if (search_cancelled(search)) {
+            invalidate_query(search);
+            return WHDF_CAT_CANCELLED;
+        }
+        matched = whdf_catalogue_v2_title_count(search->catalogue);
     } else {
         search->candidate_count = 0;
         code = scan(search, 0, NULL, 0, 1, &produced, &matched, 1);
@@ -608,6 +757,62 @@ static unsigned long continuation_guard(
            (next_index * 0x27d4eb2dUL) ^ 0x51ed270bUL;
 }
 
+static WHDF_CatalogueCode page_blank(
+    const WHDF_SearchV2Session *search,
+    WHDF_SearchContinuation *continuation, WHDF_SearchRow *rows,
+    size_t available, size_t *produced)
+{
+    size_t i;
+    if (search_cancelled(search))
+        return WHDF_CAT_CANCELLED;
+    for (i = 0; i < available; ++i)
+        rows[i].title_index =
+            continuation->next_index + (unsigned long)i;
+    *produced = available;
+    return WHDF_CAT_OK;
+}
+
+static WHDF_CatalogueCode page_cached(
+    const WHDF_SearchV2Session *search,
+    WHDF_SearchContinuation *continuation, WHDF_SearchRow *rows,
+    size_t available, size_t *produced)
+{
+    unsigned long index, position = 0;
+    size_t filled = 0;
+    if (search->candidate_type == CANDIDATES_LONGS ||
+        search->candidate_type == CANDIDATES_SHORTS) {
+        while (continuation->next_index + (unsigned long)filled <
+                   search->candidate_count &&
+               filled < available) {
+            rows[filled].title_index =
+                candidate_at(search, continuation->next_index +
+                                     (unsigned long)filled);
+            ++filled;
+        }
+        *produced = filled;
+        return WHDF_CAT_OK;
+    }
+    if (search->candidate_type != CANDIDATES_BITMAP)
+        return WHDF_CAT_OK;
+    for (index = 0, position = 0;
+         index < whdf_catalogue_v2_title_count(search->catalogue) &&
+         filled < available;
+         ++index) {
+        const unsigned char *bits =
+            (const unsigned char *)search->candidate_storage;
+        if ((index & 63UL) == 0 && search_cancelled(search))
+            return WHDF_CAT_CANCELLED;
+        if (!(bits[index >> 3] &
+              (unsigned char)(1U << (index & 7UL))))
+            continue;
+        if (position++ >= continuation->next_index) {
+            rows[filled++].title_index = index;
+        }
+    }
+    *produced = filled;
+    return WHDF_CAT_OK;
+}
+
 WHDF_CatalogueCode whdf_search_v2_page(
     WHDF_SearchV2Session *search,
     WHDF_SearchContinuation *continuation,
@@ -616,6 +821,7 @@ WHDF_CatalogueCode whdf_search_v2_page(
     size_t produced = 0, available;
     unsigned long matched = 0;
     WHDF_CatalogueCode code;
+    int scanned = 0;
     if (!search || !continuation || !count || !search->query_valid ||
         (capacity && !rows) ||
         continuation->query_generation != search->generation ||
@@ -630,23 +836,43 @@ WHDF_CatalogueCode whdf_search_v2_page(
     if (search->total - continuation->next_index < available)
         available = (size_t)(search->total -
                              continuation->next_index);
-    if (search->candidates && search->candidate_count == search->total) {
-        for (produced = 0; produced < available; ++produced)
-            rows[produced].title_index =
-                search->candidates[
-                    (size_t)continuation->next_index + produced];
+    if (search->query_length == 0) {
+        code = page_blank(search, continuation, rows, available, &produced);
+        if (code != WHDF_CAT_OK)
+            return code;
         continuation->next_index += (unsigned long)produced;
         continuation->guard =
             continuation_guard(search, continuation->next_index);
         *count = produced;
         return WHDF_CAT_OK;
     }
-    code = scan(search, continuation->next_index, rows, available, 0,
-                &produced, &matched, 0);
+    if (search->candidate_storage &&
+        (search->candidate_type == CANDIDATES_BITMAP ||
+         continuation->next_index < search->candidate_count)) {
+        code = page_cached(search, continuation, rows, available, &produced);
+        if (code != WHDF_CAT_OK)
+            return code;
+        if (produced < available) {
+            size_t more = 0;
+            code = scan(search,
+                        continuation->next_index + (unsigned long)produced,
+                        rows + produced, available - produced, 0,
+                        &more, &matched, 0);
+            scanned = 1;
+            if (code != WHDF_CAT_OK)
+                return code;
+            produced += more;
+        }
+    } else {
+        code = scan(search, continuation->next_index, rows, available, 0,
+                    &produced, &matched, 0);
+        scanned = 1;
+    }
     if (code != WHDF_CAT_OK)
         return code;
-    if (matched < continuation->next_index + (unsigned long)produced ||
-        matched > search->total)
+    if (scanned &&
+        (matched < continuation->next_index + (unsigned long)produced ||
+         matched > search->total))
         return WHDF_CAT_FORMAT;
     continuation->next_index += (unsigned long)produced;
     continuation->guard =
