@@ -546,3 +546,19 @@ This produced 21.42 s to readiness across all three passes. The earlier
 connected run took 44.14 s with different storage and session settings.
 Several conditions changed together, so the comparison cannot isolate the
 cost of Roadshow, Amigent or the hard disk. Measure storage separately.
+
+## Stage 5D resident browser and optional storage
+
+Keep the synthetic job and one-shot tools intact. A separate reader-only
+catalogue_browse client shares terminal and replay logic. V1 is the default.
+The backend stays fixed while switching packs. Release the old search and
+catalogue first so a switch never needs two complete packs. If opening fails
+the user can retry from an unloaded state.
+
+Separate the v2 storage request from its byte limit. Existing callers keep
+AUTO. For a 20-row interactive client recommend the explicit 80-byte page.
+On the connected A600 it cut Games Contains index retrieval from 142.117
+to 0.082 ms and used less memory than packed. Early Starts edits can be
+cheaper with a fresh prefix lookup, later ones with a complete list.
+Retain the existing completeness rule and avoid a machine-specific crossover.
+See [the Stage 5D evidence](CATALOGUE_V2_STAGE5D.md).

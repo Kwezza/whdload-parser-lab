@@ -5,6 +5,18 @@ Milestone 6 title search/browsing are implemented on the memory/logging/job
 foundation. Profiles, ranking and selection have not started.
 The active development branch is `rewrite/whdfetch`.
 
+## Stage 5D resident browsing — 31 December 2026
+
+The new reader-only `catalogue_browse` runs v1 by default. For interactive
+v2 use `--v2 --cache-policy page --cache 80`. Format bytes and both writer
+paths are unchanged. On the connected 68040 A600 the median first redirected
+page including flush took 1818/1237 ms for Games and 1672/340 ms for Demos
+(v1/v2 page). Games Contains Lotus through flush took 562/279 ms. The full
+count still dominates v2. These measurements include CLI output, exclude OS
+launch and do not establish GUI rendering time or stock 68000 performance.
+See [Stage 5D](CATALOGUE_V2_STAGE5D.md) and [client commands](SEARCH.md).
+The next qualification target is Stage 5E.
+
 ## Catalogue v2 Stage 5B.1 / 5C final — 31 December 2026
 
 Resident format-v2 title search is implemented as a separate opt-in API and
