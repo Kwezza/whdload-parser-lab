@@ -22,6 +22,7 @@ struct WHDF_SearchV2Session {
     unsigned long total, generation;
     WHDF_SearchMode mode;
     int query_valid, accelerated, candidate_type;
+    WHDF_SearchV2StorageInfo storage;
 };
 
 enum {
@@ -550,17 +551,138 @@ static void preserve_candidates_while_invalidating(
         ++search->generation;
 }
 
-WHDF_CatalogueCode whdf_search_v2_open(
+static WHDF_SearchV2StorageStrategy auto_storage(
+    unsigned long title_count, size_t ceiling, size_t short_bytes,
+    size_t bitmap_bytes, size_t *capacity, size_t *payload)
+{
+    if (!ceiling || !title_count)
+        return WHDF_SEARCH_V2_STORAGE_DISABLED;
+    if (sizeof(unsigned short) == 2 && title_count <= 65536UL &&
+        ceiling >= short_bytes) {
+        *capacity = (size_t)title_count;
+        *payload = short_bytes;
+        return WHDF_SEARCH_V2_STORAGE_PACKED;
+    }
+    if (ceiling >= bitmap_bytes) {
+        *capacity = (size_t)title_count;
+        *payload = bitmap_bytes;
+        return WHDF_SEARCH_V2_STORAGE_BITMAP;
+    }
+    *capacity = ceiling / sizeof(unsigned long);
+    if (*capacity > (size_t)title_count)
+        *capacity = (size_t)title_count;
+    *payload = *capacity * sizeof(unsigned long);
+    return *capacity ? WHDF_SEARCH_V2_STORAGE_PAGE :
+                       WHDF_SEARCH_V2_STORAGE_DISABLED;
+}
+
+static int page_storage(unsigned long title_count, size_t ceiling,
+                        size_t *capacity, size_t *payload)
+{
+    *capacity = ceiling / sizeof(unsigned long);
+    if (*capacity > 20U)
+        *capacity = 20U;
+    if (*capacity > (size_t)title_count)
+        *capacity = (size_t)title_count;
+    *payload = *capacity * sizeof(unsigned long);
+    return *capacity != 0;
+}
+
+static WHDF_SearchV2StorageFallback select_storage(
+    unsigned long title_count,
+    const WHDF_SearchV2StoragePolicy *policy,
+    WHDF_SearchV2StorageStrategy *selected,
+    size_t *capacity, size_t *payload)
+{
+    size_t short_bytes = 0, bitmap_bytes = 0;
+    WHDF_SearchV2StorageFallback fallback =
+        WHDF_SEARCH_V2_STORAGE_FALLBACK_NONE;
+    *capacity = *payload = 0;
+    if (!title_count || policy->strategy ==
+                         WHDF_SEARCH_V2_STORAGE_DISABLED) {
+        *selected = WHDF_SEARCH_V2_STORAGE_DISABLED;
+        return policy->optional_byte_ceiling ?
+               fallback : WHDF_SEARCH_V2_STORAGE_FALLBACK_ZERO_BUDGET;
+    }
+    if (!checked_title_bytes(
+            title_count, sizeof(unsigned short), &short_bytes) ||
+        !checked_bitmap_bytes(title_count, &bitmap_bytes)) {
+        *selected = WHDF_SEARCH_V2_STORAGE_DISABLED;
+        return WHDF_SEARCH_V2_STORAGE_FALLBACK_UNREPRESENTABLE;
+    }
+    if (!policy->optional_byte_ceiling) {
+        *selected = WHDF_SEARCH_V2_STORAGE_DISABLED;
+        return WHDF_SEARCH_V2_STORAGE_FALLBACK_ZERO_BUDGET;
+    }
+    switch (policy->strategy) {
+    case WHDF_SEARCH_V2_STORAGE_AUTO:
+        *selected = auto_storage(title_count,
+                                 policy->optional_byte_ceiling,
+                                 short_bytes, bitmap_bytes,
+                                 capacity, payload);
+        return *selected == WHDF_SEARCH_V2_STORAGE_DISABLED ?
+               WHDF_SEARCH_V2_STORAGE_FALLBACK_INSUFFICIENT_BUDGET : fallback;
+    case WHDF_SEARCH_V2_STORAGE_PAGE:
+        *selected = WHDF_SEARCH_V2_STORAGE_PAGE;
+        if (!page_storage(title_count, policy->optional_byte_ceiling,
+                          capacity, payload))
+            *selected = WHDF_SEARCH_V2_STORAGE_DISABLED;
+        return *payload < 20U * sizeof(unsigned long) &&
+               *capacity < (size_t)title_count ?
+               WHDF_SEARCH_V2_STORAGE_FALLBACK_INSUFFICIENT_BUDGET :
+               fallback;
+    case WHDF_SEARCH_V2_STORAGE_PACKED:
+        if (sizeof(unsigned short) == 2 && title_count <= 65536UL &&
+            policy->optional_byte_ceiling >= short_bytes) {
+            *selected = WHDF_SEARCH_V2_STORAGE_PACKED;
+            *capacity = (size_t)title_count;
+            *payload = short_bytes;
+            return fallback;
+        }
+        fallback = sizeof(unsigned short) != 2 || title_count > 65536UL ?
+            WHDF_SEARCH_V2_STORAGE_FALLBACK_UNREPRESENTABLE :
+            WHDF_SEARCH_V2_STORAGE_FALLBACK_INSUFFICIENT_BUDGET;
+        if (page_storage(title_count, policy->optional_byte_ceiling,
+                         capacity, payload))
+            *selected = WHDF_SEARCH_V2_STORAGE_PAGE;
+        else
+            *selected = WHDF_SEARCH_V2_STORAGE_DISABLED;
+        return fallback;
+    case WHDF_SEARCH_V2_STORAGE_BITMAP:
+        if (policy->optional_byte_ceiling >= bitmap_bytes) {
+            *selected = WHDF_SEARCH_V2_STORAGE_BITMAP;
+            *capacity = (size_t)title_count;
+            *payload = bitmap_bytes;
+            return fallback;
+        }
+        if (page_storage(title_count, policy->optional_byte_ceiling,
+                         capacity, payload))
+            *selected = WHDF_SEARCH_V2_STORAGE_PAGE;
+        else
+            *selected = WHDF_SEARCH_V2_STORAGE_DISABLED;
+        return WHDF_SEARCH_V2_STORAGE_FALLBACK_INSUFFICIENT_BUDGET;
+    default:
+        *selected = WHDF_SEARCH_V2_STORAGE_DISABLED;
+        return WHDF_SEARCH_V2_STORAGE_FALLBACK_UNREPRESENTABLE;
+    }
+}
+
+WHDF_CatalogueCode whdf_search_v2_open_policy(
     const WHDF_CatalogueV2 *catalogue, const WHDF_SearchOptions *options,
-    WHDF_SearchV2Session **out)
+    const WHDF_SearchV2StoragePolicy *policy,
+    WHDF_SearchV2StorageInfo *storage_info, WHDF_SearchV2Session **out)
 {
     WHDF_SearchV2Session *search;
     unsigned long title_count;
-    size_t long_bytes, short_bytes, bitmap_bytes;
+    size_t capacity = 0, payload = 0;
+    WHDF_SearchV2StorageFallback fallback;
+    WHDF_SearchV2StorageStrategy selected =
+        WHDF_SEARCH_V2_STORAGE_DISABLED;
     if (!out)
         return WHDF_CAT_ARGUMENT;
     *out = NULL;
-    if (!catalogue ||
+    if (!catalogue || !policy ||
+        (unsigned int)policy->strategy > WHDF_SEARCH_V2_STORAGE_BITMAP ||
         (options && options->algorithm != WHDF_SEARCH_AUTO &&
          options->algorithm != WHDF_SEARCH_EXHAUSTIVE))
         return WHDF_CAT_ARGUMENT;
@@ -573,47 +695,61 @@ WHDF_CatalogueCode whdf_search_v2_open(
     if (options)
         search->control = options->control;
     title_count = whdf_catalogue_v2_title_count(catalogue);
-    if (options && options->cache_budget && title_count &&
-        checked_title_bytes(
-            title_count, sizeof(unsigned long), &long_bytes) &&
-        checked_title_bytes(
-            title_count, sizeof(unsigned short), &short_bytes) &&
-        checked_bitmap_bytes(title_count, &bitmap_bytes)) {
-        if (sizeof(unsigned short) == 2 &&
-            title_count <= 65536UL &&
-            options->cache_budget >= short_bytes) {
-            search->candidate_type = CANDIDATES_SHORTS;
-            search->candidate_capacity = title_count;
-            search->candidate_bytes = short_bytes;
-        } else if (options->cache_budget >= bitmap_bytes &&
-                   bitmap_bytes <= options->cache_budget) {
-            search->candidate_type = CANDIDATES_BITMAP;
-            search->candidate_capacity = title_count;
-            search->candidate_bytes = bitmap_bytes;
+    fallback = select_storage(title_count, policy, &selected,
+                              &capacity, &payload);
+    search->storage.requested = policy->strategy;
+    search->storage.selected = selected;
+    search->storage.fallback = fallback;
+    search->storage.optional_byte_ceiling = policy->optional_byte_ceiling;
+    search->candidate_capacity = (unsigned long)capacity;
+    search->candidate_bytes = payload;
+    if (selected == WHDF_SEARCH_V2_STORAGE_PACKED)
+        search->candidate_type = CANDIDATES_SHORTS;
+    else if (selected == WHDF_SEARCH_V2_STORAGE_BITMAP)
+        search->candidate_type = CANDIDATES_BITMAP;
+    else if (selected == WHDF_SEARCH_V2_STORAGE_PAGE)
+        search->candidate_type = CANDIDATES_LONGS;
+    else
+        search->candidate_type = CANDIDATES_NONE;
+    if (payload) {
+        search->candidate_storage = whdf_malloc(payload);
+        if (!search->candidate_storage) {
+            search->storage.selected = WHDF_SEARCH_V2_STORAGE_DISABLED;
+            search->storage.fallback =
+                WHDF_SEARCH_V2_STORAGE_FALLBACK_ALLOCATION;
+            search->storage.capacity = search->storage.payload = 0;
+            search->candidate_type = CANDIDATES_NONE;
+            search->candidate_capacity = 0;
+            search->candidate_bytes = 0;
         } else {
-            size_t capacity = options->cache_budget /
-                              sizeof(unsigned long);
-            if (capacity > (size_t)title_count)
-                capacity = (size_t)title_count;
-            if (capacity) {
-                search->candidate_type = CANDIDATES_LONGS;
-                search->candidate_capacity = (unsigned long)capacity;
-                search->candidate_bytes =
-                    capacity * sizeof(unsigned long);
-            }
-        }
-        if (search->candidate_bytes) {
-            search->candidate_storage =
-                whdf_malloc(search->candidate_bytes);
-            if (!search->candidate_storage) {
-                search->candidate_type = CANDIDATES_NONE;
-                search->candidate_bytes = 0;
-                search->candidate_capacity = 0;
-            }
+            search->storage.capacity = capacity;
+            search->storage.payload = payload;
         }
     }
     search->generation = 1;
+    if (storage_info)
+        *storage_info = search->storage;
     *out = search;
+    return WHDF_CAT_OK;
+}
+
+WHDF_CatalogueCode whdf_search_v2_open(
+    const WHDF_CatalogueV2 *catalogue, const WHDF_SearchOptions *options,
+    WHDF_SearchV2Session **out)
+{
+    WHDF_SearchV2StoragePolicy policy;
+    policy.strategy = WHDF_SEARCH_V2_STORAGE_AUTO;
+    policy.optional_byte_ceiling = options ? options->cache_budget : 0;
+    return whdf_search_v2_open_policy(
+        catalogue, options, &policy, NULL, out);
+}
+
+WHDF_CatalogueCode whdf_search_v2_storage_info(
+    const WHDF_SearchV2Session *search, WHDF_SearchV2StorageInfo *out)
+{
+    if (!search || !out)
+        return WHDF_CAT_ARGUMENT;
+    *out = search->storage;
     return WHDF_CAT_OK;
 }
 
@@ -679,6 +815,10 @@ WHDF_CatalogueCode whdf_search_v2_query(
                     (unsigned char *)search->candidate_storage;
                 unsigned long index = (unsigned long)i;
                 WHDF_CatalogueV2TitleView title;
+                if ((i & 63UL) == 0 && search_cancelled(search)) {
+                    invalidate_query(search);
+                    return WHDF_CAT_CANCELLED;
+                }
                 if (!(bits[index >> 3] &
                       (unsigned char)(1U << (index & 7UL))))
                     continue;
@@ -686,10 +826,6 @@ WHDF_CatalogueCode whdf_search_v2_query(
                 if (code != WHDF_CAT_OK) {
                     invalidate_query(search);
                     return code;
-                }
-                if ((i & 63UL) == 0 && search_cancelled(search)) {
-                    invalidate_query(search);
-                    return WHDF_CAT_CANCELLED;
                 }
                 if (title_matches(search, &title))
                     ++search->candidate_count;

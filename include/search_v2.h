@@ -9,6 +9,50 @@
 
 typedef struct WHDF_SearchV2Session WHDF_SearchV2Session;
 
+typedef enum WHDF_SearchV2StorageStrategy {
+    WHDF_SEARCH_V2_STORAGE_AUTO = 0,
+    WHDF_SEARCH_V2_STORAGE_DISABLED,
+    WHDF_SEARCH_V2_STORAGE_PAGE,
+    WHDF_SEARCH_V2_STORAGE_PACKED,
+    WHDF_SEARCH_V2_STORAGE_BITMAP
+} WHDF_SearchV2StorageStrategy;
+
+typedef enum WHDF_SearchV2StorageFallback {
+    WHDF_SEARCH_V2_STORAGE_FALLBACK_NONE = 0,
+    WHDF_SEARCH_V2_STORAGE_FALLBACK_ZERO_BUDGET,
+    WHDF_SEARCH_V2_STORAGE_FALLBACK_INSUFFICIENT_BUDGET,
+    WHDF_SEARCH_V2_STORAGE_FALLBACK_UNREPRESENTABLE,
+    WHDF_SEARCH_V2_STORAGE_FALLBACK_ALLOCATION
+} WHDF_SearchV2StorageFallback;
+
+/* PAGE retains at most 20 ordinals. PACKED and BITMAP request complete
+ * coverage and fall back to PAGE if it cannot fit. A zero ceiling always
+ * disables storage. This ceiling replaces options.cache_budget. */
+typedef struct WHDF_SearchV2StoragePolicy {
+    WHDF_SearchV2StorageStrategy strategy;
+    size_t optional_byte_ceiling;
+} WHDF_SearchV2StoragePolicy;
+
+typedef struct WHDF_SearchV2StorageInfo {
+    WHDF_SearchV2StorageStrategy requested, selected;
+    WHDF_SearchV2StorageFallback fallback;
+    size_t optional_byte_ceiling, capacity, payload;
+} WHDF_SearchV2StorageInfo;
+
+/*
+ * Explicit v2 storage policy for clients and benchmarks. Existing callers
+ * using WHDF_SearchOptions retain their current automatic selection.
+ */
+WHDF_CatalogueCode whdf_search_v2_open_policy(
+    const WHDF_CatalogueV2 *catalogue, const WHDF_SearchOptions *options,
+    const WHDF_SearchV2StoragePolicy *policy,
+    WHDF_SearchV2StorageInfo *storage_info, WHDF_SearchV2Session **out);
+
+/* Copy the effective session policy without exposing borrowed pointers. */
+WHDF_CatalogueCode whdf_search_v2_storage_info(
+    const WHDF_SearchV2Session *search,
+    WHDF_SearchV2StorageInfo *out);
+
 WHDF_CatalogueCode whdf_search_v2_open(
     const WHDF_CatalogueV2 *catalogue, const WHDF_SearchOptions *options,
     WHDF_SearchV2Session **out);

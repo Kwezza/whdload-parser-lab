@@ -4,6 +4,8 @@ from pathlib import Path
 import hashlib
 import json
 import shutil
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
 import subprocess
 import sys
 
@@ -91,8 +93,6 @@ def syntax_checks(cli, catalogue, decoded):
 
 def synthetic_checks(test, cli, writer, output, mode):
     definitions = output / "synthetic-definitions"
-    if definitions.exists():
-        shutil.rmtree(definitions)
     shutil.copytree(ROOT / "assets/defs", definitions)
     with (definitions / "name_overrides.csv").open(
             "a", encoding="utf-8", newline="") as stream:
@@ -130,8 +130,10 @@ def synthetic_checks(test, cli, writer, output, mode):
     source_mode = c_catalogue.stat().st_mode
     files_before = {path.name for path in output.iterdir()}
     c_catalogue.chmod(0o444)
-    result = run([test, c_catalogue])
-    c_catalogue.chmod(source_mode)
+    try:
+        result = run([test, c_catalogue])
+    finally:
+        c_catalogue.chmod(source_mode)
     if hashlib.sha256(c_catalogue.read_bytes()).digest() != digest_before:
         raise RuntimeError("search_v2_test changed its source catalogue")
     if {path.name for path in output.iterdir()} != files_before:
@@ -150,8 +152,11 @@ def synthetic_checks(test, cli, writer, output, mode):
 
 
 def main(test, cli, writer, v1_writer, mode):
-    output = ROOT / "build/search-v2-runtime" / mode
-    output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=ROOT / "build") as directory:
+        verify(test, cli, writer, v1_writer, mode, Path(directory))
+
+
+def verify(test, cli, writer, v1_writer, mode, output):
     evidence = {"mode": mode, "packs": {}}
     for pack, filename in reference.v1.PACK_FILES.items():
         catalogue = output / f"{pack}.v2.cat"
@@ -176,9 +181,17 @@ def main(test, cli, writer, v1_writer, mode):
         files_before = {path.name for path in output.iterdir()}
         c_catalogue.chmod(0o444)
         c_catalogue_v1.chmod(0o444)
-        test_result = run([test, c_catalogue, c_catalogue_v1])
-        c_catalogue.chmod(0o666)
-        c_catalogue_v1.chmod(0o666)
+        try:
+            test_result = run([test, c_catalogue, c_catalogue_v1])
+            if pack == "Games":
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    jobs = [pool.submit(run, [test, "--compact", c_catalogue,
+                                              c_catalogue_v1]) for _ in range(2)]
+                    for job in jobs:
+                        job.result()
+        finally:
+            c_catalogue.chmod(0o666)
+            c_catalogue_v1.chmod(0o666)
         if hashlib.sha256(c_catalogue.read_bytes()).digest() != v2_digest:
             raise RuntimeError(f"{pack}: source v2 catalogue changed")
         if hashlib.sha256(c_catalogue_v1.read_bytes()).digest() != v1_digest:
