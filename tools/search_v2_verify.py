@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Independent all-pack verification for resident catalogue-v2 search."""
 from pathlib import Path
+import hashlib
 import json
 import shutil
 import subprocess
@@ -125,7 +126,16 @@ def synthetic_checks(test, cli, writer, output, mode):
         )
     c_catalogue = output / "Synthetic.search-test.v2.cat"
     shutil.copyfile(catalogue, c_catalogue)
+    digest_before = hashlib.sha256(c_catalogue.read_bytes()).digest()
+    source_mode = c_catalogue.stat().st_mode
+    files_before = {path.name for path in output.iterdir()}
+    c_catalogue.chmod(0o444)
     result = run([test, c_catalogue])
+    c_catalogue.chmod(source_mode)
+    if hashlib.sha256(c_catalogue.read_bytes()).digest() != digest_before:
+        raise RuntimeError("search_v2_test changed its source catalogue")
+    if {path.name for path in output.iterdir()} != files_before:
+        raise RuntimeError("search_v2_test left an owned copy behind")
     for mode, query in (
             ("starts", "A"), ("starts", "AT"),
             ("exact", "A-Train"), ("starts", "A Different"),
@@ -161,7 +171,20 @@ def main(test, cli, writer, v1_writer, mode):
         shutil.copyfile(catalogue, c_catalogue)
         c_catalogue_v1 = output / f"{pack}.search-test.v1.cat"
         shutil.copyfile(catalogue_v1, c_catalogue_v1)
+        v2_digest = hashlib.sha256(c_catalogue.read_bytes()).digest()
+        v1_digest = hashlib.sha256(catalogue_v1.read_bytes()).digest()
+        files_before = {path.name for path in output.iterdir()}
+        c_catalogue.chmod(0o444)
+        c_catalogue_v1.chmod(0o444)
         test_result = run([test, c_catalogue, c_catalogue_v1])
+        c_catalogue.chmod(0o666)
+        c_catalogue_v1.chmod(0o666)
+        if hashlib.sha256(c_catalogue.read_bytes()).digest() != v2_digest:
+            raise RuntimeError(f"{pack}: source v2 catalogue changed")
+        if hashlib.sha256(c_catalogue_v1.read_bytes()).digest() != v1_digest:
+            raise RuntimeError(f"{pack}: source v1 catalogue changed")
+        if {path.name for path in output.iterdir()} != files_before:
+            raise RuntimeError(f"{pack}: owned test copy was left behind")
         titles = decoded["titles"]
         check_cli(cli, catalogue, decoded, "starts", "")
         check_cli(cli, catalogue, decoded, "contains", "unlikely-search-text")

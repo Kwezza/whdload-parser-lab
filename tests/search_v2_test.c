@@ -8,6 +8,7 @@
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 static int failures;
 static int mismatch_reported;
@@ -24,6 +25,65 @@ static WHDF_SearchSession *paired_v1;
 typedef struct CancelControl {
     unsigned long calls, cancel_at;
 } CancelControl;
+
+static int copy_owned_file(const char *source, char *target,
+                           size_t target_size)
+{
+    unsigned long marker =
+        (unsigned long)(size_t)source ^ (unsigned long)clock();
+    unsigned int attempt;
+    for (attempt = 0; attempt < 1000; ++attempt) {
+        const char *slash = strrchr(source, '/');
+        const char *backslash = strrchr(source, '\\');
+        size_t directory;
+        FILE *existing;
+        FILE *input, *output;
+        unsigned char buffer[4096];
+        size_t used;
+        int failed = 0;
+        if (backslash && (!slash || backslash > slash))
+            slash = backslash;
+        directory = slash ? (size_t)(slash - source) + 1U : 0;
+        {
+            const char *colon = strrchr(source, ':');
+            if (colon && (!slash || colon > slash))
+                directory = (size_t)(colon - source) + 1U;
+        }
+        int length = snprintf(target, target_size, "%.*ssv2%08lx.cat",
+                              (int)directory, source, marker + attempt);
+        if (length < 0 || (size_t)length >= target_size)
+            return 0;
+        existing = fopen(target, "rb");
+        if (existing) {
+            fclose(existing);
+            continue;
+        }
+        input = fopen(source, "rb");
+        if (!input)
+            return 0;
+        output = fopen(target, "wb");
+        if (!output) {
+            fclose(input);
+            return 0;
+        }
+        while ((used = fread(buffer, 1, sizeof(buffer), input)) != 0)
+            if (fwrite(buffer, 1, used, output) != used) {
+                failed = 1;
+                break;
+            }
+        if (ferror(input))
+            failed = 1;
+        if (fclose(output) != 0)
+            failed = 1;
+        if (fclose(input) != 0)
+            failed = 1;
+        if (!failed)
+            return 1;
+        remove(target);
+        return 0;
+    }
+    return 0;
+}
 
 static int cancelled(void *opaque)
 {
@@ -461,6 +521,67 @@ static void cancellation(const WHDF_SearchOptions *options,
     whdf_search_v2_close(&search);
 }
 
+static void cache_strategies(const WHDF_CatalogueV2 *catalogue,
+                             WHDF_SearchV2Session *reference)
+{
+    static const size_t fixed_budgets[] = {
+        0, 1, 4, 79, 80, 160, 363, 400, 5808, 11616
+    };
+    WHDF_CatalogueV2Info info;
+    size_t index;
+    CHECK(whdf_catalogue_v2_info(catalogue, &info) == WHDF_CAT_OK);
+    for (index = 0;
+         index < sizeof(fixed_budgets) / sizeof(fixed_budgets[0]);
+         ++index) {
+        WHDF_SearchOptions options;
+        WHDF_SearchV2Session *selected = NULL;
+        static const char *typing[] = {"L", "Lo", "Lot", "Lotu", "Lotus"};
+        size_t query;
+        memset(&options, 0, sizeof(options));
+        options.cache_budget = fixed_budgets[index];
+        CHECK(whdf_search_v2_open(
+                  catalogue, &options, &selected) == WHDF_CAT_OK);
+        if (!selected)
+            continue;
+        compare(catalogue, selected, reference, WHDF_SEARCH_STARTS_WITH,
+                (const unsigned char *)"", 0, 20);
+        for (query = 0;
+             query < sizeof(typing) / sizeof(typing[0]); ++query)
+            compare(catalogue, selected, reference,
+                    WHDF_SEARCH_STARTS_WITH,
+                    (const unsigned char *)typing[query],
+                    strlen(typing[query]), (size_t)(1 + query * 4));
+        compare(catalogue, selected, reference, WHDF_SEARCH_CONTAINS,
+                (const unsigned char *)"Lotus", 5, 1);
+        compare(catalogue, selected, reference, WHDF_SEARCH_CONTAINS,
+                (const unsigned char *)"Lotus", 5, 7);
+        compare(catalogue, selected, reference, WHDF_SEARCH_EXACT,
+                (const unsigned char *)"Lotus", 5, 20);
+        whdf_search_v2_close(&selected);
+    }
+    if (info.title_count <= 32767UL) {
+        size_t short_bytes =
+            (size_t)info.title_count * sizeof(unsigned short);
+        size_t boundaries[] = {
+            short_bytes ? short_bytes - 1 : 0, short_bytes};
+        for (index = 0;
+             index < sizeof(boundaries) / sizeof(boundaries[0]);
+             ++index) {
+            WHDF_SearchOptions options;
+            WHDF_SearchV2Session *selected = NULL;
+            memset(&options, 0, sizeof(options));
+            options.cache_budget = boundaries[index];
+            CHECK(whdf_search_v2_open(
+                      catalogue, &options, &selected) == WHDF_CAT_OK);
+            if (selected)
+                compare(catalogue, selected, reference,
+                        WHDF_SEARCH_CONTAINS,
+                        (const unsigned char *)"Lotus", 5, 20);
+            whdf_search_v2_close(&selected);
+        }
+    }
+}
+
 int main(int argc, char **argv)
 {
     WHDF_Catalogue *catalogue_v1 = NULL;
@@ -469,16 +590,18 @@ int main(int argc, char **argv)
     WHDF_SearchOptions automatic_options, reference_options, cache_options;
     WHDF_CatalogueV2Info info;
     unsigned long total;
-    const char *v2_path, *v1_path = NULL;
+    const char *v2_source, *v1_source = NULL;
+    char v2_path[1024], v1_path[1024];
+    int own_v2 = 0, own_v1 = 0;
     int compact = 0;
     if (argc == 4 && !strcmp(argv[1], "--compact")) {
         compact = 1;
-        v2_path = argv[2];
-        v1_path = argv[3];
+        v2_source = argv[2];
+        v1_source = argv[3];
     } else if (argc >= 2 && argc <= 3) {
-        v2_path = argv[1];
+        v2_source = argv[1];
         if (argc == 3)
-            v1_path = argv[2];
+            v1_source = argv[2];
     } else {
         fprintf(stderr, "usage: search_v2_test [--compact] file.v2.cat "
                         "[file.v1.cat]\n");
@@ -492,11 +615,27 @@ int main(int argc, char **argv)
     CHECK(whdf_search_v2_open(NULL, &automatic_options, &cached) ==
           WHDF_CAT_ARGUMENT && cached == NULL);
     CHECK(whdf_search_v2_open(catalogue, NULL, NULL) == WHDF_CAT_ARGUMENT);
-    CHECK(whdf_catalogue_v2_open(v2_path, &catalogue) == WHDF_CAT_OK);
-    if (!catalogue)
+    if (!copy_owned_file(v2_source, v2_path, sizeof(v2_path))) {
+        fprintf(stderr, "cannot create owned v2 test copy\n");
         return 20;
+    }
+    own_v2 = 1;
+    if (v1_source &&
+        !copy_owned_file(v1_source, v1_path, sizeof(v1_path))) {
+        fprintf(stderr, "cannot create owned v1 test copy\n");
+        remove(v2_path);
+        return 20;
+    }
+    own_v1 = v1_source != NULL;
+    CHECK(whdf_catalogue_v2_open(v2_path, &catalogue) == WHDF_CAT_OK);
+    if (!catalogue) {
+        remove(v2_path);
+        if (own_v1)
+            remove(v1_path);
+        return 20;
+    }
     CHECK(whdf_catalogue_v2_info(catalogue, &info) == WHDF_CAT_OK);
-    if (v1_path) {
+    if (v1_source) {
         WHDF_SearchOptions v1_options = reference_options;
         CHECK(whdf_catalogue_open(v1_path, &catalogue_v1) == WHDF_CAT_OK);
         if (catalogue_v1)
@@ -518,6 +657,7 @@ int main(int argc, char **argv)
             differential_cases(catalogue, automatic, reference);
         guards_and_sessions(automatic, reference);
         incremental_and_interleaved(automatic, reference, cached);
+        cache_strategies(catalogue, reference);
         cancellation(&automatic_options, catalogue);
         CHECK(whdf_search_v2_query(cached, WHDF_SEARCH_STARTS_WITH,
               (const unsigned char *)"A", 1, &total) == WHDF_CAT_OK);
@@ -525,6 +665,7 @@ int main(int argc, char **argv)
 #if WHDF_MEMDEBUG
     {
         WHDF_SearchV2Session *failed = NULL;
+        WHDF_SearchOptions small_cache;
         whdf_mem_fail_after(0, 0);
         CHECK(whdf_search_v2_open(
                   catalogue, &automatic_options, &failed) == WHDF_CAT_MEMORY);
@@ -544,9 +685,16 @@ int main(int argc, char **argv)
                   WHDF_CAT_OK);
         whdf_mem_clear_failure();
         whdf_search_v2_close(&failed);
+        small_cache = cache_options;
+        small_cache.cache_budget = 80;
+        whdf_mem_fail_after(1, 0);
+        CHECK(whdf_search_v2_open(catalogue, &small_cache, &failed) ==
+              WHDF_CAT_OK);
+        whdf_mem_clear_failure();
+        whdf_search_v2_close(&failed);
     }
 #endif
-    CHECK(remove(v2_path) == 0);
+    CHECK(own_v2 && remove(v2_path) == 0);
     CHECK(automatic && whdf_search_v2_query(
           automatic, WHDF_SEARCH_CONTAINS,
           (const unsigned char *)"A", 1, &total) == WHDF_CAT_OK);
@@ -559,7 +707,7 @@ int main(int argc, char **argv)
     whdf_search_v2_close(&automatic);
     whdf_search_v2_close(&automatic);
     whdf_search_close(&paired_v1);
-    if (v1_path)
+    if (own_v1)
         CHECK(remove(v1_path) == 0);
     whdf_catalogue_close(&catalogue_v1);
     whdf_catalogue_v2_close(&catalogue);

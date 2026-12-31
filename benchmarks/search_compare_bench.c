@@ -886,13 +886,13 @@ static void print_sample(unsigned long pair, int trial, int warmup,
     json_phase("first_page", timing->first_page, query_operations);
     fputc(',', report);
     json_phase("display", timing->display,
-               display_operations ? display_operations : 1);
+               display_operations);
     fputc(',', report);
     json_phase("full_browse_index", timing->full_browse_index,
                timing->browse_page_operations);
     fputc(',', report);
     json_phase("full_browse_display", timing->full_browse_display,
-               timing->browse_rows ? timing->browse_rows : 1);
+               timing->browse_rows);
     fputc(',', report);
     json_phase("raw_read", timing->raw_read, 1);
     fputc(',', report);
@@ -904,6 +904,8 @@ static void print_sample(unsigned long pair, int trial, int warmup,
         fprintf(report, "{\"index\":%lu,\"mode\":",
                 (unsigned long)query_index);
         json_string(mode_name(queries[query_index].mode));
+        fprintf(report, ",\"text\":");
+        json_string((const char *)queries[query_index].text);
         fprintf(report, ",\"hits\":%lu,\"query\":{",
                 timing->query_hits[query_index]);
         json_phase("ticks", timing->query_ticks[query_index],
@@ -913,8 +915,7 @@ static void print_sample(unsigned long pair, int trial, int warmup,
                    config->iterations);
         fprintf(report, "},\"display\":{");
         json_phase("ticks", timing->display_ticks[query_index],
-                   timing->display_operations[query_index] ?
-                       timing->display_operations[query_index] : 1);
+                   timing->display_operations[query_index]);
         fprintf(report, "}}");
     }
     fprintf(report,

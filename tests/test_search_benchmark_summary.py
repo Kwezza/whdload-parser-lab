@@ -36,7 +36,8 @@ def sample(pair, order, form, scale):
             "operations": 2,
         }
         per_query.append({
-            "index": query_index, "mode": mode, "hits": 4 + query_index,
+            "index": query_index, "mode": mode,
+            "text": ("", "Lotus")[query_index], "hits": 4 + query_index,
             "query": {"ticks": measurement},
             "page": {"ticks": measurement},
             "display": {"ticks": measurement},
@@ -62,6 +63,62 @@ class SearchBenchmarkSummaryTests(unittest.TestCase):
     def test_phase_conversion_divides_by_iterations(self):
         row = sample(1, "AB", "v1", 0)
         self.assertEqual(bench.phase_microseconds(row, "query"), 2_500_000)
+
+    def test_reviewed_tick_examples_keep_their_units(self):
+        measurement = {
+            "ticks_hi": 0, "ticks_lo": 0, "operations": 1}
+        row = {"frequency": 1_000_000, "phases": {
+            "query": measurement}}
+        for ticks, expected in (
+                (1_000_000, 1_000_000.0),
+                (1_000, 1_000.0),
+                (125, 125.0)):
+            measurement["ticks_lo"] = ticks
+            self.assertEqual(bench.phase_microseconds(row, "query"),
+                             expected)
+
+    def test_invalid_timer_denominators_are_rejected(self):
+        row = sample(1, "AB", "v1", 0)
+        row["phases"]["query"]["operations"] = 0
+        with self.assertRaisesRegex(ValueError, "operations"):
+            bench.phase_microseconds(row, "query")
+        row["frequency"] = 0
+        row["phases"]["query"]["operations"] = 1
+        with self.assertRaisesRegex(ValueError, "timer conversion"):
+            bench.phase_microseconds(row, "query")
+
+    def test_zero_display_rows_are_not_time_per_row(self):
+        row = sample(1, "AB", "v1", 0)
+        row["phases"]["display"]["operations"] = 0
+        row["phases"]["display"]["ticks_hi"] = 0
+        row["phases"]["display"]["ticks_lo"] = 0
+        self.assertIsNone(bench.phase_microseconds(row, "display"))
+        values = list(bench.per_query_csv_rows({
+            "per_query": [{
+                "index": 0, "mode": "contains", "text": "missing",
+                "previous_text": "",
+                "hits": {"v1": 0, "v2": 0, "consistent": True},
+                "phases": {
+                    phase: {
+                        "v1_median_us": None, "v2_median_us": None,
+                        "v2_over_v1": None, "saving": None}
+                    for phase in ("query", "page", "display")
+                }}]}))
+        display = values[2]
+        self.assertEqual(display["unit"], "us")
+        self.assertEqual(display["v1_median_us"], "N/A")
+
+    def test_zero_non_display_denominators_are_rejected(self):
+        row = sample(1, "AB", "v1", 0)
+        measurement = {
+            "ticks_hi": 0, "ticks_lo": 1, "operations": 0}
+        with self.assertRaisesRegex(ValueError, "operations"):
+            bench.per_query_microseconds(
+                row, {"ticks": measurement})
+        with self.assertRaisesRegex(ValueError, "nonzero ticks"):
+            bench.phase_microseconds({
+                "frequency": 1000,
+                "phases": {"display": measurement}}, "display")
 
     def test_distribution_uses_deterministic_percentile(self):
         result = bench.distribution([4, 1, 3, 2])
@@ -141,6 +198,65 @@ class SearchBenchmarkSummaryTests(unittest.TestCase):
         self.assertEqual(rows[0]["phase"], "query")
         self.assertEqual(rows[0]["text"], "")
         self.assertGreater(float(rows[0]["saving"]), 0)
+        self.assertEqual(bench.summarize(
+            header, samples)["per_query"][1]["previous_text"], "")
+
+    def test_query_text_is_part_of_report_validation(self):
+        header = {
+            "pairs": 6, "frequency": 1000, "query_count": 2,
+            "queries": [
+                {"mode": "starts", "text": ""},
+                {"mode": "contains", "text": "Lotus"},
+            ],
+            "warmup": 0, "iterations": 2,
+        }
+        samples = []
+        for pair in range(1, 7):
+            order = "AB" if pair & 1 else "BA"
+            samples.extend([
+                sample(pair, order, "v1", 0),
+                sample(pair, order, "v2", 10),
+            ])
+        samples[0]["per_query"][1]["text"] = "wrong"
+        with self.assertRaisesRegex(ValueError, "text mismatch"):
+            bench.summarize(header, samples)
+
+    def test_legacy_query_text_requires_explicit_opt_in(self):
+        header = {
+            "pairs": 6, "frequency": 1000, "query_count": 2,
+            "queries": [
+                {"mode": "starts", "text": ""},
+                {"mode": "contains", "text": "Lotus"},
+            ],
+            "warmup": 0, "iterations": 2,
+        }
+        samples = []
+        for pair in range(1, 7):
+            order = "AB" if pair & 1 else "BA"
+            samples.extend([
+                sample(pair, order, "v1", 0),
+                sample(pair, order, "v2", 10),
+            ])
+        for item in samples:
+            for query in item["per_query"]:
+                del query["text"]
+        with self.assertRaisesRegex(ValueError, "text mismatch"):
+            bench.summarize(header, samples)
+        self.assertEqual(
+            len(bench.summarize(
+                header, samples, allow_legacy_query_text=True)["per_query"]),
+            2)
+
+    def test_duplicate_samples_and_missing_pair_are_rejected(self):
+        rows = [
+            sample(pair, "AB", "v1", 0)
+            for pair in range(1, 4)
+        ]
+        rows.append(sample(1, "AB", "v1", 0))
+        with self.assertRaisesRegex(ValueError, "duplicates"):
+            bench.paired_rows(rows)
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            bench.paired_rows(rows[:3], pairs=6)
 
     def test_per_query_hit_mismatch_is_rejected(self):
         header = {
@@ -169,8 +285,12 @@ class SearchBenchmarkSummaryTests(unittest.TestCase):
             for form in ("v1", "v2")
         ]
         with self.assertRaisesRegex(ValueError, "balanced"):
-            bench.summarize({"frequency": 1000, "query_count": 2,
-                             "iterations": 2}, samples)
+            bench.summarize({
+                "pairs": 6, "frequency": 1000, "query_count": 2,
+                "iterations": 2, "queries": [
+                    {"mode": "starts", "text": ""},
+                    {"mode": "contains", "text": "Lotus"}]},
+                samples)
 
     def test_ratio_distribution_marks_zero_denominator_unavailable(self):
         result = bench.ratio_distribution([1.0, None, 1.0])
@@ -201,6 +321,31 @@ class SearchBenchmarkSummaryTests(unittest.TestCase):
             self.assertIn(
                 "--cache 0 --read-buffer 16384 --output benchmark.jsonl",
                 command)
+
+    def test_staging_rejects_existing_output_and_name_collisions(self):
+        sys.path.insert(0, str(ROOT / "tools"))
+        import stage_search_benchmark as stage  # noqa: E402
+        with tempfile.TemporaryDirectory(dir=ROOT / "build") as temporary:
+            base = Path(temporary)
+            executable = base / "bench"
+            v1 = base / "same.cat"
+            v2 = base / "other"
+            corpus = base / "queries.txt"
+            for path in (executable, v1, corpus):
+                path.write_bytes(b"x")
+            v2.mkdir()
+            (v2 / "same.cat").write_bytes(b"y")
+            output = base / "stage"
+            output.mkdir()
+            sentinel = output / "sentinel"
+            sentinel.write_bytes(b"keep")
+            with self.assertRaises(SystemExit):
+                stage.main([
+                    "--executable", str(executable),
+                    "--v1", str(v1), "--v2", str(v2 / "same.cat"),
+                    "--corpus", str(corpus), "--output", str(output),
+                ])
+            self.assertEqual(sentinel.read_bytes(), b"keep")
 
 
 if __name__ == "__main__":
