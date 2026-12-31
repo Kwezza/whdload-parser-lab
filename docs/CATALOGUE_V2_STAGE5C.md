@@ -110,48 +110,34 @@ Games, no cache, Workbench, final six-pair medians:
 
 | Query | hits | v1 query ms | v2 query ms | v2/v1 | interpretation |
 |---|---:|---:|---:|---:|---|
-| blank | 2,904 | 0.112 | 0.060 | 0.537 | v2 faster |
-| Starts `Lotus` | 3 | 0.00140 | 0.00254 | 1.806 | v2 prefix/ordinal mapping costs more |
-| Contains `Lotus` | 3 | 0.386 | 0.269 | 0.735 | v2 faster bounded scan |
-| Exact `Lotus` | 1 | 0.00139 | 0.00252 | 1.804 | v2 slower on this sub-3 us operation |
+| blank | 2,904 | 111.639 | 59.917 | 0.537 | v2 faster |
+| Starts `Lotus` | 3 | 1.404 | 2.535 | 1.806 | v2 prefix/ordinal mapping costs more |
+| Contains `Lotus` | 3 | 385.976 | 268.710 | 0.735 | v2 faster bounded scan |
+| Exact `Lotus` | 1 | 1.394 | 2.516 | 1.804 | v2 slower on this sub-3 ms operation |
 
-Demos has no Lotus hits, but the same no-cache shape holds: blank
-0.0301/0.0164 ms, Starts 0.00069/0.00125 ms, Contains
-0.0894/0.0681 ms and Exact 0.00071/0.00125 ms (v1/v2).
-
-The 11,616-byte candidate list makes repeated paging and incremental
-backtracking cheap and materially helps the first Starts query. It costs
-resident title-index storage and is optional. No search default was changed.
-For a launch followed by one simple query, zero cache remains adequate; for an
-interactive paging/typing session, the explicit 11,616-byte ceiling is the
-measured candidate setup to consider after application integration.
+Demos has no Lotus hits. Its blank medians were 30.119/16.352 ms,
+Starts 0.694/1.248 ms, Contains 89.360/68.150 ms and Exact
+0.706/1.254 ms (v1/v2).
 
 ## Stage 5C.1 through 5C.4 final qualification
 
 ### Reporting and fixture safety
 
-The reviewed test no longer removes either command-line source catalogue. It
-creates uniquely named owned copies, opens and removes those copies, and Python
-verification compares source hashes before/after with a read-only v2 source.
-The staging tool rejects existing destinations and colliding input basenames.
+Stage 5D rechecked the historical native-reviewed-{games,demos}-c0.jsonl
+files from native-a600-s5b1s5c-20261231-0007. These older records lack query
+text. The table uses the first four corpus positions, six samples per format,
+excluding warmups. Convert each query's unsigned tick pair to milliseconds
+by multiplying by 1000 and dividing by frequency and operations. Earlier
+tables understated query times by 1000. READY already used milliseconds.
+The v2/v1 column retains the historical paired ratios. Keep this campaign
+separate from the later original and final3 runs below.
 
-The summariser converts raw 64-bit ticks once into microseconds, labels the
-unit explicitly, rejects duplicate/incomplete pairs and impossible tick words,
-and validates query mode/text/hits. A zero-hit display has no denominator and
-is rendered N/A, never as a fabricated one-row value. Independent fixtures
-cover one second, one millisecond, 125 microseconds, low-word rollover,
-non-unit operations and invalid denominators. Current commands:
-
-```bat
-python -m unittest tests.test_search_benchmark_summary -v
-python tools\summarize_search_benchmark.py RAW.jsonl --format query-csv
-```
-
-Historical raw query values were microseconds, but several handovers had
-presented them as milliseconds. Correct reproductions from the reviewed
-six-pair raw report are 0.112 ms v1/0.060 ms original-v2 blank, 0.386/0.269 ms
-Contains `Lotus`, and 0.00139/0.00254 ms Starts. Open and READY figures in the
-earlier report already used milliseconds and were not rescaled.
+The current summariser emits microseconds in query CSV. It rejects incomplete
+pairs, invalid tick words and mismatched query text in current reports.
+A zero-hit display has no per-row denominator. Run
+`python -m unittest tests.test_search_benchmark_summary` for conversion,
+rollover and real-record tests. Stage 5D also moved the resident-removal
+test into exclusively owned directories.
 
 ### Blank browse and cache selection
 
@@ -167,7 +153,7 @@ Budget selection is strict and query/page remain allocation-free:
 | 0 | exhaustive | no optional bytes |
 | 80 | first 20 32-bit ordinals | low-memory first page |
 | 363/400 | one bit per title (363 B) | correct, slower sparse Starts pages |
-| 5,808 | all 2,904 16-bit ordinals | preferred complete interactive list |
+| 5,808 | all 2,904 16-bit ordinals | complete interactive list |
 | 11,616 | still 5,808 actual | caller ceiling, no silent 32-bit use |
 
 The final A600 Games medians were:
@@ -180,7 +166,7 @@ The final A600 Games medians were:
 | final v2 / 5,808 B | 0.073 ms | 2.373 ms | 270.686 ms | 0.078 ms |
 
 The 80-byte result window is therefore recommended for low memory. The packed
-complete list is recommended for typing/paging sessions because later appended
+complete list is an option for repeated deep paging. Later appended
 Starts queries narrow stored complete results (for `Lotu` to `Lotus`,
 0.401/0.303 ms native in the 5,808 B trial). The 363-byte bitmap was rejected
 for sparse paging despite correctness.

@@ -170,7 +170,7 @@ def verify():
     from parser_verify import prepare, run_tests as run_parser
     from catalogue_verify import main as run_catalogues
     prepare()
-    evidence = {"parser_tests": {}, "catalogue_tests": {}, "search_tests": {}, "host_tests": {}, "job_tests": {}, "host_smoke": {}, "cross_compile": {}, "benchmarks": {}}
+    evidence = {"browser": {}, "parser_tests": {}, "catalogue_tests": {}, "search_tests": {}, "host_tests": {}, "job_tests": {}, "host_smoke": {}, "cross_compile": {}, "benchmarks": {}}
     logs = Path("build/verification")
     logs.mkdir(parents=True, exist_ok=True)
     # Override both flags, including flags inherited through parent MAKEFLAGS.
@@ -188,6 +188,7 @@ def verify():
                     f"build/host/{mode}/catalogue_build_v2.exe",
                     f"build/host/{mode}/catalogue_v2_test.exe",
                     f"build/host/{mode}/catalogue_search.exe",
+                    f"build/host/{mode}/alias_preparation_test.exe",
                     f"build/host/{mode}/search_test.exe",
                     f"build/host/{mode}/search_bench.exe",
                     f"build/host/{mode}/memory_bench.exe",
@@ -205,6 +206,9 @@ def verify():
         evidence["catalogue_tests"][mode] = run_catalogues(mode)
         evidence["catalogue_tests"][mode]["v2"] = run(
             [Path(f"build/host/{mode}/catalogue_v2_test.exe").resolve()])
+        evidence["browser"][mode] = run([
+            make, "TARGET=host", *flags, "browse-test", "search-v2-test",
+            "search-benchmark-tools-test"])
         from search_verify import main as run_search
         evidence["search_tests"][mode] = run_search(
             Path(f"build/host/{mode}/search_test.exe"),
@@ -228,6 +232,7 @@ def verify():
         for name in ("catalogue", "memory_test", "job_test", "parser_test", "parser_audit",
                      "catalogue_test", "catalogue_build", "catalogue_read",
                      "catalogue_build_v2", "catalogue_v2_test",
+                     "catalogue_browse", "catalogue_search_v2", "search_v2_test",
                      "catalogue_search", "search_test", "search_bench",
                      "memory_bench", "memory_direct"):
             path = Path(f"build/amiga/{mode}/{name}")

@@ -1,0 +1,19 @@
+{
+  "frequency": 709379,
+  "pairs": 6,
+  "samples": [
+    {"pair": 1, "format": "v1", "order": "AB", "ready": {"ticks_hi": 0, "ticks_lo": 1082443, "operations": 1}, "contains_lotus_query": {"ticks_hi": 0, "ticks_lo": 295125, "operations": 1}},
+    {"pair": 1, "format": "v2", "order": "AB", "ready": {"ticks_hi": 0, "ticks_lo": 864611, "operations": 1}, "contains_lotus_query": {"ticks_hi": 0, "ticks_lo": 190923, "operations": 1}},
+    {"pair": 2, "format": "v2", "order": "BA", "ready": {"ticks_hi": 0, "ticks_lo": 864675, "operations": 1}, "contains_lotus_query": {"ticks_hi": 0, "ticks_lo": 215664, "operations": 1}},
+    {"pair": 2, "format": "v1", "order": "BA", "ready": {"ticks_hi": 0, "ticks_lo": 1120371, "operations": 1}, "contains_lotus_query": {"ticks_hi": 0, "ticks_lo": 254818, "operations": 1}},
+    {"pair": 3, "format": "v1", "order": "AB", "ready": {"ticks_hi": 0, "ticks_lo": 1163215, "operations": 1}, "contains_lotus_query": {"ticks_hi": 0, "ticks_lo": 257344, "operations": 1}},
+    {"pair": 3, "format": "v2", "order": "AB", "ready": {"ticks_hi": 0, "ticks_lo": 948395, "operations": 1}, "contains_lotus_query": {"ticks_hi": 0, "ticks_lo": 204007, "operations": 1}},
+    {"pair": 4, "format": "v2", "order": "BA", "ready": {"ticks_hi": 0, "ticks_lo": 876952, "operations": 1}, "contains_lotus_query": {"ticks_hi": 0, "ticks_lo": 218278, "operations": 1}},
+    {"pair": 4, "format": "v1", "order": "BA", "ready": {"ticks_hi": 0, "ticks_lo": 1096144, "operations": 1}, "contains_lotus_query": {"ticks_hi": 0, "ticks_lo": 326626, "operations": 1}},
+    {"pair": 5, "format": "v1", "order": "AB", "ready": {"ticks_hi": 0, "ticks_lo": 1124934, "operations": 1}, "contains_lotus_query": {"ticks_hi": 0, "ticks_lo": 257847, "operations": 1}},
+    {"pair": 5, "format": "v2", "order": "AB", "ready": {"ticks_hi": 0, "ticks_lo": 959540, "operations": 1}, "contains_lotus_query": {"ticks_hi": 0, "ticks_lo": 191783, "operations": 1}},
+    {"pair": 6, "format": "v2", "order": "BA", "ready": {"ticks_hi": 0, "ticks_lo": 917551, "operations": 1}, "contains_lotus_query": {"ticks_hi": 0, "ticks_lo": 219351, "operations": 1}},
+    {"pair": 6, "format": "v1", "order": "BA", "ready": {"ticks_hi": 0, "ticks_lo": 1095453, "operations": 1}, "contains_lotus_query": {"ticks_hi": 0, "ticks_lo": 287525, "operations": 1}}
+  ],
+  "source": "games-final3-c0.jsonl"
+}

@@ -4,6 +4,7 @@
 from pathlib import Path
 import io
 import json
+import statistics
 import sys
 import tempfile
 import unittest
@@ -12,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 import summarize_search_benchmark as bench  # noqa: E402
+import summarize_browse_benchmark as browse_bench  # noqa: E402
 
 
 def sample(pair, order, form, scale):
@@ -52,6 +54,76 @@ def sample(pair, order, form, scale):
 
 
 class SearchBenchmarkSummaryTests(unittest.TestCase):
+    def test_browse_report_accepts_balanced_real_client_records(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / "build") as temporary:
+            path = Path(temporary) / "browse.jsonl"
+            header = {
+                "type": "header", "pairs": 6, "warmup": 1, "pack": "Games",
+                "condition": "c0", "query_labels": ["Starts L"],
+            }
+            records = [header]
+            for pass_number in range(1, 2):
+                for form in ("v1", "v2"):
+                    records.append({
+                        "type": "warmup", "format": form, "pass": pass_number,
+                    })
+            for pair in range(1, 7):
+                order = "AB" if pair & 1 else "BA"
+                for trial, form in enumerate(("v1", "v2") if pair & 1 else ("v2", "v1")):
+                    records.append({
+                        "type": "sample", "pair": pair, "trial": trial,
+                        "format": form, "order": order,
+                        "external_session_ms": pair + trial,
+                        "identity": {"sha256": "same", "errors": 0},
+                        "records": [{
+                            "type": "operation", "name": "query",
+                            "ticks_hi": 0,
+                            "ticks_lo": (100 if form == "v1" else 50) *
+                            pair, "operations": 1, "frequency": 1000,
+                        }, {
+                            "type": "operation", "name": "ready",
+                            "ticks_hi": 0, "ticks_lo": 1000,
+                            "operations": 1, "frequency": 1000,
+                        }],
+                    })
+            path.write_text(
+                "\n".join(json.dumps(row) for row in records) + "\n",
+                encoding="utf-8")
+            result = browse_bench.summary(path)
+            self.assertEqual(result["pairs"], 6)
+            self.assertAlmostEqual(
+                result["operations"]["query"]["v2_over_v1"], 0.5)
+            self.assertEqual(
+                result["query_edits"][0]["label"], "Starts L")
+
+            for field, value in (("trial", 1), ("pair", 2),
+                                 ("identity", {"sha256": "changed"}),
+                                 ("records", [])):
+                changed = [dict(row) for row in records]
+                changed[3][field] = value
+                path.write_text("\n".join(map(json.dumps, changed)), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    browse_bench.summary(path)
+
+    def test_real_final3_record_keeps_historical_medians(self):
+        fixture = ROOT / (
+            "tests/fixtures/search_benchmark_real_final3_ticks.json")
+        record = json.loads(fixture.read_text(encoding="utf-8"))
+        frequency = record["frequency"]
+
+        def median(form, field):
+            return statistics.median(
+                bench.ticks_value(sample[field]) * 1_000.0 / frequency /
+                sample[field]["operations"]
+                for sample in record["samples"] if sample["format"] == form)
+
+        self.assertAlmostEqual(median("v1", "ready"), 1562.292512, places=5)
+        self.assertAlmostEqual(median("v2", "ready"), 1264.840797, places=5)
+        self.assertAlmostEqual(
+            median("v1", "contains_lotus_query"), 384.401004, places=5)
+        self.assertAlmostEqual(
+            median("v2", "contains_lotus_query"), 295.801680, places=5)
+
     def test_tick_conversion_survives_low_word_rollover(self):
         self.assertEqual(
             bench.ticks_value({"ticks_hi": 1, "ticks_lo": 0xffffffff}),
