@@ -28,6 +28,11 @@ MODE := profile
 endif
 BUILD := build/$(TARGET)/$(MODE)
 DEFINES := -DWHDF_MEMDEBUG=$(MEMDEBUG) -DWHDF_MEMPROFILE=$(MEMPROFILE)
+# Isolate experimental binary and object identities from ordinary builds.
+ifdef SEARCH_TRIAL
+BUILD := $(BUILD)/trial$(SEARCH_TRIAL)
+DEFINES += -DWHDF_SEARCH_TRIAL=$(SEARCH_TRIAL)
+endif
 ifeq ($(TARGET),host)
 CC := $(HOST_CC)
 CFLAGS := -std=c99 -O2 -Wall -Wextra -Werror -pedantic -Iinclude $(DEFINES) -DWHDF_PLATFORM_AMIGA=0

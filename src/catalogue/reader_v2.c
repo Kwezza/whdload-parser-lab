@@ -3,7 +3,7 @@
  * intentionally does not calculate the whole-image CRC or compare source data.
  * Required sections are owned independently by the opaque catalogue object.
  */
-#include "catalogue.h"
+#include "title_span.h"
 #include "memory.h"
 #if WHDF_CATALOGUE_OPEN_DIAG
 #include "catalogue_open_diag.h"
@@ -58,7 +58,17 @@ struct WHDF_CatalogueV2 {
     WHDF_CatalogueV2Info info;
     unsigned char *section[V2_CORE_SECTION_COUNT];
     unsigned long length[V2_CORE_SECTION_COUNT];
+    int plain_raw;
 };
+
+/* Only search borrows this validated range. No ownership transfer. */
+const unsigned char *whdf_v2_title_span(const WHDF_CatalogueV2 *cat,
+                                        unsigned long *bytes, int *plain)
+{
+    *bytes = cat->length[1];
+    *plain = cat->plain_raw;
+    return cat->section[1];
+}
 
 static int v2_cancelled(const WHDF_CatalogueControl *control)
 {
@@ -299,7 +309,7 @@ static int v2_exception_row(const unsigned char *bytes, unsigned long count,
 }
 
 static WHDF_CatalogueCode v2_validate_titles(
-    const WHDF_CatalogueV2 *cat, const WHDF_CatalogueControl *control)
+    WHDF_CatalogueV2 *cat, const WHDF_CatalogueControl *control)
 {
     const unsigned char *titles = cat->section[1];
     const unsigned char *offsets = cat->section[2];
@@ -376,8 +386,17 @@ static WHDF_CatalogueCode v2_validate_titles(
                 ++prefix_group;
             }
         }
-        if (memchr(raw, 0, raw_length))
-            return WHDF_CAT_FORMAT;
+        /* Certify fixed-offset matching during the required NUL check. */
+        {
+            unsigned int i;
+            for (i = 0; i < raw_length; ++i) {
+                unsigned char c = raw[i];
+                if (!c)
+                    return WHDF_CAT_FORMAT;
+                if (c == ' ' || c == '-' || c == '\'')
+                    cat->plain_raw = 0;
+            }
+        }
         variant_cursor += variants;
         if (kind == 0) {
             if (payload_length)
@@ -853,6 +872,7 @@ static WHDF_CatalogueCode v2_validate_resident(
     code = v2_validate_prefixes(cat, control);
     if (code != WHDF_CAT_OK)
         return code;
+    cat->plain_raw = 1;
     code = v2_validate_titles(cat, control);
     if (code != WHDF_CAT_OK)
         return code;

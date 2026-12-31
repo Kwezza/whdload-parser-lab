@@ -6,6 +6,10 @@
  */
 #include "search_v2.h"
 #include "memory.h"
+#include "title_span.h"
+#ifndef WHDF_SEARCH_TRIAL
+#define WHDF_SEARCH_TRIAL 1
+#endif
 #include <limits.h>
 #include <string.h>
 
@@ -456,6 +460,50 @@ static WHDF_CatalogueCode scan_exhaustive(
     return WHDF_CAT_OK;
 }
 
+/* Walk validated records in ordinal order without decoding variant data. */
+static WHDF_CatalogueCode scan_titles(
+    WHDF_SearchV2Session *search, unsigned long skip,
+    WHDF_SearchRow *rows, size_t capacity, int complete,
+    size_t *produced, unsigned long *matched, int store)
+{
+    unsigned long index, count =
+        whdf_catalogue_v2_title_count(search->catalogue);
+    unsigned long left;
+    int plain;
+    const unsigned char *row =
+        whdf_v2_title_span(search->catalogue, &left, &plain);
+    for (index = 0; index < count; ++index) {
+        unsigned long raw, payload, stride;
+        int hit;
+        WHDF_CatalogueCode code;
+        if ((index & 63UL) == 0 && search_cancelled(search))
+            return WHDF_CAT_CANCELLED;
+        if (left < 12)
+            return WHDF_CAT_FORMAT;
+        raw = ((unsigned long)row[4] << 8) | row[5];
+        payload = ((unsigned long)row[10] << 8) | row[11];
+        /* Two u16 lengths plus header and possible pad fit in u32. */
+        stride = (13UL + raw + payload) & ~1UL;
+        if (!raw || stride > left)
+            return WHDF_CAT_FORMAT;
+        hit = text_matches(search, row + 12, raw);
+        if (!hit && row[8] == 3)
+            hit = text_matches(search, row + 12 + raw, payload);
+        if (hit) {
+            code = emit_match(search, index, skip, rows, capacity,
+                              produced, matched, store);
+            if (!complete && code == WHDF_CAT_CANCELLED)
+                return WHDF_CAT_OK;
+            if (code != WHDF_CAT_OK)
+                return code;
+        }
+        row += stride;
+        left -= stride;
+    }
+    /* Section padding to four bytes was zero-checked at open. */
+    return left != 0 && left != 2 ? WHDF_CAT_FORMAT : WHDF_CAT_OK;
+}
+
 static unsigned long smaller_index(unsigned long left, unsigned long right)
 {
     return right < left ? right : left;
@@ -516,6 +564,9 @@ static WHDF_CatalogueCode scan(
     if (search->accelerated && search->mode != WHDF_SEARCH_CONTAINS)
         return scan_accelerated(search, skip, rows, capacity, complete,
                                 produced, matched, store);
+    if (WHDF_SEARCH_TRIAL && search->accelerated)
+        return scan_titles(search, skip, rows, capacity, complete,
+                           produced, matched, store);
     return scan_exhaustive(search, skip, rows, capacity, complete,
                            produced, matched, store);
 }
