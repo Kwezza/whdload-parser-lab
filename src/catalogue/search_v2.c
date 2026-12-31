@@ -10,6 +10,10 @@
 #ifndef WHDF_SEARCH_TRIAL
 #define WHDF_SEARCH_TRIAL 2
 #endif
+/* Only the paired diagnostic changes strategy between calls. */
+#ifndef MATCH_TRIAL
+#define MATCH_TRIAL WHDF_SEARCH_TRIAL
+#endif
 #include <limits.h>
 #include <string.h>
 
@@ -104,24 +108,34 @@ static int text_exact(const unsigned char *text, size_t length,
     return used == query_length;
 }
 
-static int text_contains(const unsigned char *text, size_t length,
+/* Return -1 on cancellation within a large spelling. Keep KMP state
+ * across chunks, including a separator run spanning a boundary. */
+static int text_contains(const WHDF_SearchV2Session *search,
+                         const unsigned char *text, size_t length,
                          const unsigned char *query, size_t query_length,
                          const int filter[WHDF_SEARCH_TEXT_CAP])
 {
     size_t i, matched = 0;
     if (!query_length)
         return 1;
-    for (i = 0; i < length; ++i) {
-        unsigned int value = text[i];
-        if (ignored_byte(value))
-            continue;
-        value = folded_byte(value);
-        while (matched && value != query[matched])
-            matched = (size_t)filter[matched - 1];
-        if (value == query[matched])
-            ++matched;
-        if (matched == query_length)
-            return 1;
+    while (length) {
+        size_t chunk = length > 1024 ? 1024 : length;
+        for (i = 0; i < chunk; ++i) {
+            unsigned int value = text[i];
+            if (ignored_byte(value))
+                continue;
+            value = folded_byte(value);
+            while (matched && value != query[matched])
+                matched = (size_t)filter[matched - 1];
+            if (value == query[matched])
+                ++matched;
+            if (matched == query_length)
+                return 1;
+        }
+        text += chunk;
+        length -= chunk;
+        if (length && search_cancelled(search))
+            return -1;
     }
     return 0;
 }
@@ -135,7 +149,7 @@ static int text_matches(const WHDF_SearchV2Session *search,
     if (search->mode == WHDF_SEARCH_EXACT)
         return text_exact(text, length, search->query,
                           search->query_length);
-    return text_contains(text, length, search->query,
+    return text_contains(search, text, length, search->query,
                          search->query_length, search->filter_prefix);
 }
 
@@ -147,12 +161,11 @@ static int title_matches(const WHDF_SearchV2Session *search,
      * inserts ignored spaces and kind 2 changes ignored separators/case.
      * Kind 3 is the genuine spelling exception and its payload is searchable.
      */
-    if (!search->query_length ||
-        text_matches(search, title->raw, title->raw_length))
-        return 1;
-    return title->display_kind == 3 &&
-           text_matches(search, title->display_payload,
-                        title->display_payload_length);
+    int hit = text_matches(search, title->raw, title->raw_length);
+    if (!hit && title->display_kind == 3)
+        hit = text_matches(search, title->display_payload,
+                           title->display_payload_length);
+    return hit;
 }
 
 static WHDF_CatalogueCode title_view(const WHDF_SearchV2Session *search,
@@ -448,7 +461,12 @@ static WHDF_CatalogueCode scan_exhaustive(
         code = title_view(search, index, &title);
         if (code != WHDF_CAT_OK)
             return code;
-        if (title_matches(search, &title)) {
+        {
+            int hit = title_matches(search, &title);
+            if (hit < 0)
+                return WHDF_CAT_CANCELLED;
+            if (!hit)
+                continue;
             code = emit_match(search, index, skip, rows, capacity,
                               produced, matched, store);
             if (!complete && code == WHDF_CAT_CANCELLED)
@@ -480,6 +498,12 @@ static const unsigned char ascii_fold[256] = {
     240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255,
 };
 
+#if WHDF_SEARCH_TRIAL == 3
+extern int whdf_contains68k(const unsigned char *, unsigned long,
+                            const unsigned char *, unsigned long,
+                            const unsigned char *, const unsigned char *);
+#endif
+
 /* Bound verification work on repeated substrings. Longer needles and
  * giant records use linear streaming KMP instead. Trials 4 and 5 isolate
  * direct and Horspool scans for the short-query crossover. */
@@ -490,6 +514,10 @@ static int contiguous_hit(const unsigned char *text, unsigned long length,
     const unsigned char *last;
     if (length < n)
         return 0;
+#if WHDF_SEARCH_TRIAL == 3
+    if (MATCH_TRIAL == 3)
+        return whdf_contains68k(text, length, query, n, ascii_fold, shift);
+#endif
     last = text + (length - n);
     if (!shift) {
         do {
@@ -531,9 +559,9 @@ static WHDF_CatalogueCode scan_titles(
     int plain;
     const unsigned char *row =
         whdf_v2_title_span(search->catalogue, &left, &plain);
-    plain = plain && WHDF_SEARCH_TRIAL >= 2 && n && n <= 32;
-    if (plain && n >= (WHDF_SEARCH_TRIAL == 4 ? 4 :
-                       WHDF_SEARCH_TRIAL == 5 ? 2 : 3)) {
+    plain = plain && MATCH_TRIAL >= 2 && n && n <= 32;
+    if (plain && n >= (MATCH_TRIAL == 4 ? 4 :
+                       MATCH_TRIAL == 5 ? 2 : 3)) {
         size_t i;
         memset(shifts, (int)n, sizeof(shifts));
         for (i = 1; i < n; ++i)
@@ -560,6 +588,8 @@ static WHDF_CatalogueCode scan_titles(
             hit = text_matches(search, row + 12, raw);
         if (!hit && row[8] == 3)
             hit = text_matches(search, row + 12 + raw, payload);
+        if (hit < 0)
+            return WHDF_CAT_CANCELLED;
         if (hit) {
             code = emit_match(search, index, skip, rows, capacity,
                               produced, matched, store);
@@ -635,7 +665,7 @@ static WHDF_CatalogueCode scan(
     if (search->accelerated && search->mode != WHDF_SEARCH_CONTAINS)
         return scan_accelerated(search, skip, rows, capacity, complete,
                                 produced, matched, store);
-    if (WHDF_SEARCH_TRIAL && search->accelerated)
+    if (MATCH_TRIAL && search->accelerated)
         return scan_titles(search, skip, rows, capacity, complete,
                            produced, matched, store);
     return scan_exhaustive(search, skip, rows, capacity, complete,
@@ -937,6 +967,7 @@ WHDF_CatalogueCode whdf_search_v2_query(
                     (unsigned char *)search->candidate_storage;
                 unsigned long index = (unsigned long)i;
                 WHDF_CatalogueV2TitleView title;
+                int hit;
                 if ((i & 63UL) == 0 && search_cancelled(search)) {
                     invalidate_query(search);
                     return WHDF_CAT_CANCELLED;
@@ -949,7 +980,12 @@ WHDF_CatalogueCode whdf_search_v2_query(
                     invalidate_query(search);
                     return code;
                 }
-                if (title_matches(search, &title))
+                hit = title_matches(search, &title);
+                if (hit < 0) {
+                    invalidate_query(search);
+                    return WHDF_CAT_CANCELLED;
+                }
+                if (hit)
                     ++search->candidate_count;
                 else
                     bits[index >> 3] &=
@@ -959,6 +995,7 @@ WHDF_CatalogueCode whdf_search_v2_query(
         } else for (i = 0; i < old_count; ++i) {
             unsigned long index = candidate_at(search, (unsigned long)i);
             WHDF_CatalogueV2TitleView title;
+            int hit;
             code = title_view(search, index, &title);
             if (code != WHDF_CAT_OK) {
                 invalidate_query(search);
@@ -968,7 +1005,12 @@ WHDF_CatalogueCode whdf_search_v2_query(
                 invalidate_query(search);
                 return WHDF_CAT_CANCELLED;
             }
-            if (title_matches(search, &title))
+            hit = title_matches(search, &title);
+            if (hit < 0) {
+                invalidate_query(search);
+                return WHDF_CAT_CANCELLED;
+            }
+            if (hit)
                 store_candidate(search, index);
         }
         if (search->candidate_type != CANDIDATES_BITMAP)

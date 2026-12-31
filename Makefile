@@ -53,8 +53,17 @@ PARSER := $(MEMORY) $(BUILD)/src/parser/csv.o $(BUILD)/src/parser/definitions.o 
 CATALOGUE := $(MEMORY) $(BUILD)/src/catalogue/io.o $(BUILD)/src/catalogue/format.o $(BUILD)/src/catalogue/reader.o
 CATALOGUE_READER_V2 := $(MEMORY) $(BUILD)/src/catalogue/io.o $(BUILD)/src/catalogue/format.o $(BUILD)/src/catalogue/reader_v2.o
 SEARCH := $(CATALOGUE) $(BUILD)/src/catalogue/search.o
-SEARCH_V2 := $(CATALOGUE_READER_V2) $(BUILD)/src/catalogue/search_v2.o
-SEARCH_V2_TEST_ENGINE := $(MEMORY) $(BUILD)/src/catalogue/io.o $(BUILD)/src/catalogue/format.o $(BUILD)/src/catalogue/reader.o $(BUILD)/src/catalogue/reader_v2.o $(BUILD)/src/catalogue/search.o $(BUILD)/src/catalogue/search_v2.o
+ifeq ($(SEARCH_TRIAL),3)
+ifneq ($(TARGET),amiga)
+$(error SEARCH_TRIAL=3 requires TARGET=amiga)
+endif
+MATCH_OBJECT := $(BUILD)/src/catalogue/contains68k.o
+$(MATCH_OBJECT): src/catalogue/contains68k.asm
+	$(PYTHON) -c "from pathlib import Path; Path('$(@D)').mkdir(parents=True, exist_ok=True)"
+	vasmm68k_mot -m68000 -Fhunk -o $@ $<
+endif
+SEARCH_V2 := $(CATALOGUE_READER_V2) $(BUILD)/src/catalogue/search_v2.o $(MATCH_OBJECT)
+SEARCH_V2_TEST_ENGINE := $(MEMORY) $(BUILD)/src/catalogue/io.o $(BUILD)/src/catalogue/format.o $(BUILD)/src/catalogue/reader.o $(BUILD)/src/catalogue/reader_v2.o $(BUILD)/src/catalogue/search.o $(BUILD)/src/catalogue/search_v2.o $(MATCH_OBJECT)
 CATALOGUE_BUILDER := $(CORE) $(BUILD)/src/catalogue/io.o $(BUILD)/src/catalogue/format.o $(BUILD)/src/catalogue/reader.o $(BUILD)/src/catalogue/builder.o $(BUILD)/src/catalogue/v2_verify.o $(BUILD)/src/parser/csv.o $(BUILD)/src/parser/definitions.o $(BUILD)/src/parser/filename.o $(BUILD)/src/parser/dat.o
 PARSER_AUDIT := $(BUILD)/parser_audit$(EXT)
 PARSER_TEST := $(BUILD)/parser_test$(EXT)
@@ -205,7 +214,7 @@ catalogue-test: $(CATALOGUE_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_READ)
 catalogue-v2-test: $(CATALOGUE_BUILD_V2) $(CATALOGUE_V2_TEST)
 
 search-test: $(SEARCH_TEST) $(ALIAS_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_SEARCH)
-search-v2-test: $(SEARCH_V2_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_BUILD_V2) $(CATALOGUE_SEARCH_V2)
+search-v2-test: contains-test $(SEARCH_V2_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_BUILD_V2) $(CATALOGUE_SEARCH_V2)
 browse-test: $(CATALOGUE_BROWSE) $(CATALOGUE_BUILD) $(CATALOGUE_BUILD_V2)
 search-benchmark: $(SEARCH_BENCH) $(CATALOGUE_BUILD)
 search-compare-benchmark: $(SEARCH_COMPARE_BENCH)
@@ -239,7 +248,7 @@ catalogue-compare-benchmark: $(CATALOGUE_COMPARE_BENCH)
 catalogue-open-phase-benchmark: $(CATALOGUE_OPEN_PHASE_BENCH)
 search-test: $(SEARCH_TEST) $(ALIAS_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_SEARCH)
 	$(PYTHON) tools/search_verify.py $(SEARCH_TEST) $(CATALOGUE_SEARCH) $(CATALOGUE_BUILD) $(ALIAS_TEST) $(MODE)
-search-v2-test: $(SEARCH_V2_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_BUILD_V2) $(CATALOGUE_SEARCH_V2)
+search-v2-test: contains-test $(SEARCH_V2_TEST) $(CATALOGUE_BUILD) $(CATALOGUE_BUILD_V2) $(CATALOGUE_SEARCH_V2)
 	$(PYTHON) tools/search_v2_verify.py $(SEARCH_V2_TEST) $(CATALOGUE_SEARCH_V2) $(CATALOGUE_BUILD_V2) $(CATALOGUE_BUILD) $(MODE)
 browse-test: $(CATALOGUE_BROWSE) $(CATALOGUE_BUILD) $(CATALOGUE_BUILD_V2)
 	$(PYTHON) tools/catalogue_browse_verify.py $(CATALOGUE_BROWSE) $(CATALOGUE_BUILD_V2) $(CATALOGUE_BUILD) $(MODE)
@@ -265,7 +274,7 @@ amiga-catalogue-v2: $(CATALOGUE_BUILD_V2)
 	@echo Cross-compiled 68000 binaries in $(BUILD). Hardware execution is a separate check.
 amiga-catalogue-v2-reader: $(CATALOGUE_V2_READER_TEST) $(CATALOGUE_READ_V2)
 	@echo Cross-compiled 68000 reader binaries in $(BUILD). Hardware execution is a separate check.
-amiga-search-v2: $(SEARCH_V2_TEST) $(CATALOGUE_SEARCH_V2)
+amiga-search-v2: contains-test $(SEARCH_V2_TEST) $(CATALOGUE_SEARCH_V2)
 	@echo Cross-compiled 68000 search binaries in $(BUILD). Hardware execution is a separate check.
 amiga-search-compare-benchmark: $(SEARCH_COMPARE_BENCH)
 	@echo Cross-compiled 68000 paired search benchmark in $(BUILD). Hardware execution is a separate check.
@@ -279,7 +288,25 @@ verify regression:
 .PHONY: search-cost
 search-cost: $(BUILD)/search_cost$(EXT)
 
-$(BUILD)/benchmarks/search_cost.o: src/catalogue/search_v2.c
+$(BUILD)/search_cost$(EXT): $(CATALOGUE_READER_V2) $(BUILD)/benchmarks/search_cost.o $(MATCH_OBJECT)
+	$(CC) $(LDFLAGS) $^ -o $@
 
-$(BUILD)/search_cost$(EXT): $(CATALOGUE_READER_V2) $(BUILD)/benchmarks/search_cost.o
+.PHONY: search-pairs
+search-pairs: $(BUILD)/search_pairs$(EXT)
+
+$(BUILD)/benchmarks/search_pairs.o $(BUILD)/benchmarks/search_cost.o: benchmarks/search_timer.h src/catalogue/search_v2.c src/catalogue/title_span.h
+$(BUILD)/src/catalogue/search_v2.o $(BUILD)/src/catalogue/reader_v2.o: src/catalogue/title_span.h
+
+$(BUILD)/search_pairs$(EXT): $(CATALOGUE_READER_V2) $(BUILD)/benchmarks/search_pairs.o $(MATCH_OBJECT)
+	$(CC) $(LDFLAGS) $^ -o $@
+
+.PHONY: contains-test
+contains-test: $(BUILD)/contains_test$(EXT)
+ifeq ($(TARGET),host)
+	"$(BUILD)/contains_test$(EXT)"
+endif
+
+$(BUILD)/tests/contains_test.o: src/catalogue/search_v2.c src/catalogue/title_span.h
+
+$(BUILD)/contains_test$(EXT): $(CATALOGUE_READER_V2) $(BUILD)/tests/contains_test.o $(MATCH_OBJECT)
 	$(CC) $(LDFLAGS) $^ -o $@

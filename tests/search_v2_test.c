@@ -556,6 +556,23 @@ static void cancellation(const WHDF_SearchOptions *options,
           (const unsigned char *)"not-a-real-title", 16, &total) ==
           WHDF_CAT_OK);
     whdf_search_v2_close(&search);
+
+    /* Cancel AUTO after a full batch, then retry on the same session. */
+    if (whdf_catalogue_v2_title_count(catalogue) > 64) {
+        selected.algorithm = WHDF_SEARCH_AUTO;
+        control.calls = 0;
+        control.cancel_at = 2;
+        CHECK(whdf_search_v2_open(catalogue, &selected, &search) ==
+              WHDF_CAT_OK);
+        CHECK(whdf_search_v2_query(search, WHDF_SEARCH_CONTAINS,
+              (const unsigned char *)"LOTUS", 5, &total) ==
+              WHDF_CAT_CANCELLED);
+        CHECK(control.calls == 2 && total == 0);
+        control.cancel_at = ULONG_MAX;
+        CHECK(whdf_search_v2_query(search, WHDF_SEARCH_CONTAINS,
+              (const unsigned char *)"LOTUS", 5, &total) == WHDF_CAT_OK);
+        whdf_search_v2_close(&search);
+    }
 }
 
 static void bitmap_cancellation(const WHDF_SearchOptions *options,
