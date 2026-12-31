@@ -777,6 +777,73 @@ static void compare_slice(WHDF_SearchV2Session *s, WHDF_SearchV2Session *ref,
         CHECK(rows[i].title_index == wanted[i].title_index);
 }
 
+/* Cancel inside a resumed scan and inside a multi-batch ancestor restore.
+ * A failed page preserves the caller's token. A failed edit invalidates it. */
+static void cancel_edits(const WHDF_CatalogueV2 *cat, WHDF_SearchV2Session *ref)
+{
+    WHDF_SearchOptions options;
+    WHDF_SearchV2Session *s = NULL;
+    WHDF_SearchContinuation a, b, saved;
+    WHDF_SearchRow rows[128];
+    WHDF_SearchV2StoragePolicy policy = {WHDF_SEARCH_V2_STORAGE_PACKED, 5808};
+    CancelControl control = {0, ULONG_MAX};
+    unsigned long total, expected;
+    size_t count = 0;
+    const unsigned char *e = (const unsigned char *)"E";
+    const unsigned char *lot = (const unsigned char *)"LOT";
+    memset(&options, 0, sizeof(options));
+    options.control.context = &control;
+    options.control.cancelled = cancelled;
+    CHECK(whdf_search_v2_open(cat, &options, &s) == WHDF_CAT_OK);
+    if (!s)
+        return;
+    CHECK(whdf_search_v2_query(s, WHDF_SEARCH_CONTAINS, e, 1, &total)
+          == WHDF_CAT_OK);
+    if (total > 129) {
+        CHECK(whdf_search_v2_query(ref, WHDF_SEARCH_CONTAINS, e, 1, &expected)
+              == WHDF_CAT_OK && expected == total);
+        CHECK(whdf_search_v2_continue_first(s, &a) == WHDF_CAT_OK);
+        CHECK(whdf_search_v2_continue_first(ref, &b) == WHDF_CAT_OK);
+        compare_slice(s, ref, &a, &b, 1);
+        saved = a;
+        control.calls = 0;
+        control.cancel_at = 2;
+        CHECK(whdf_search_v2_page(s, &a, rows, 128, &count)
+              == WHDF_CAT_CANCELLED);
+        CHECK(!count && a.next_index == saved.next_index &&
+              a.guard == saved.guard && control.calls == 2);
+        control.cancel_at = ULONG_MAX;
+        compare_slice(s, ref, &a, &b, 20);
+        control.cancel_at = control.calls + 1;
+        CHECK(whdf_search_v2_query(s, WHDF_SEARCH_CONTAINS, e, 1, &total)
+              == WHDF_CAT_CANCELLED);
+        CHECK(whdf_search_v2_page(s, &a, rows, 1, &count) == WHDF_CAT_ARGUMENT);
+    }
+    whdf_search_v2_close(&s);
+    control.cancel_at = ULONG_MAX;
+    CHECK(whdf_search_v2_open_policy(cat, &options, &policy, NULL, &s)
+          == WHDF_CAT_OK);
+    if (!s)
+        return;
+    CHECK(whdf_search_v2_query(s, WHDF_SEARCH_CONTAINS, lot, 2, &expected)
+          == WHDF_CAT_OK);
+    if (expected > 64 && expected <= whdf_catalogue_v2_title_count(cat) / 8) {
+        CHECK(whdf_search_v2_query(s, WHDF_SEARCH_CONTAINS, lot, 3, &total)
+              == WHDF_CAT_OK);
+        CHECK(whdf_search_v2_continue_first(s, &a) == WHDF_CAT_OK);
+        control.calls = 0;
+        control.cancel_at = 2;
+        CHECK(whdf_search_v2_query(s, WHDF_SEARCH_CONTAINS, lot, 2, &total)
+              == WHDF_CAT_CANCELLED);
+        CHECK(!total && control.calls == 2);
+        CHECK(whdf_search_v2_page(s, &a, rows, 1, &count) == WHDF_CAT_ARGUMENT);
+        control.cancel_at = ULONG_MAX;
+        CHECK(whdf_search_v2_query(s, WHDF_SEARCH_CONTAINS, lot, 2, &total)
+              == WHDF_CAT_OK && total == expected);
+    }
+    whdf_search_v2_close(&s);
+}
+
 /* Exercise complete, partial and absent storage, including a page that
  * straddles the cached prefix. Reject old tokens even on equivalent edits. */
 static void edit_history(const WHDF_CatalogueV2 *cat,
@@ -965,6 +1032,7 @@ int main(int argc, char **argv)
         else {
             differential_cases(catalogue, automatic, reference);
             edit_history(catalogue, reference);
+            cancel_edits(catalogue, reference);
         }
         guards_and_sessions(automatic, reference);
         incremental_and_interleaved(automatic, reference, cached);

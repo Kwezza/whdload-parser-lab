@@ -224,6 +224,60 @@ def all_pack_search(client, output, decoded):
                 raise RuntimeError(f"{pack} {version}: stale page or failed retry")
 
 
+def check_edit_pages(client, output, pack, decoded):
+    """Verify all rows, page boundaries and restarts after edits and forks."""
+    titles = decoded["titles"]
+    commands = (
+        b"query L", b"query Lo", b"query Lot", b"query Lotu", b"query Lotus",
+        b"query Lot", b"query Lotto", b"query Lo", b"mode exact",
+        b"query Lotus", b"mode contains", b"query L", b"query l-",
+        b"query LO", b"query LOT", b"query LOTU", b"query LOTUS",
+        b"query LOTU", b"query LOT", b"query LOTX", b"query LOTUS",
+        b"query LO", b"query 4th", b"query 4th and", b"query 4th and Inches",
+        b"query 4th", b"query mansion", b"mode starts", b"query IK+",
+    )
+    mode = b"starts"
+    edits = []
+    query = b""
+    for command in commands:
+        action, value = command.split(b" ", 1)
+        if action == b"mode":
+            mode = value
+        else:
+            query = value
+        edits.append((command, mode, decoded["reader"].query(mode.decode(), query)))
+    for size in (1, 10, 20):
+        script, lines = [], []
+
+        def page(indices, start):
+            end = min(start + size, len(indices))
+            lines.append(b"PAGE %d %d" % (start, end))
+            for position, index in enumerate(indices[start:end], 1):
+                lines.append(b"ROW %d %d %s" % (
+                    position, index, titles[index]["display"]))
+            lines.append(b"MORE yes" if end < len(indices) else b"MORE no")
+
+        page(range(len(titles)), 0)
+        for command, mode, indices in edits:
+            script.append(command)
+            lines.append(b"MATCHES %d MODE %s" % (len(indices), mode))
+            page(indices, 0)
+            for start in range(size, len(indices), size):
+                script.append(b"next")
+                page(indices, start)
+            if len(indices) > size:
+                script.append(b"restart")
+                page(indices, 0)
+        script.append(b"quit")
+        for policy, budget in (("disabled", 0), ("page", 80),
+                               ("bitmap", 363), ("packed", 5808)):
+            actual, _ = run([client, "--v2", "--cache-policy", policy,
+                             "--cache", budget, "--page-size", size,
+                             output / f"{pack}.v2.cat"], b"\n".join(script) + b"\n")
+            if actual.splitlines()[1:] != lines:
+                raise RuntimeError(f"edit replay mismatch: {pack} {policy} {size}")
+
+
 def main(client, writer_v2, writer_v1, mode):
     with tempfile.TemporaryDirectory(dir=ROOT / "build") as scratch:
         verify(client, writer_v2, writer_v1, mode, Path(scratch))
@@ -239,6 +293,8 @@ def verify(client, writer_v2, writer_v1, mode, output):
     compare_formats(client, output)
     failure_checks(client, output, mode)
     all_pack_search(client, output, decoded)
+    for pack in PACKS:
+        check_edit_pages(client, output, pack, decoded[pack])
     print(json.dumps({
         "mode": mode,
         "packs": len(PACKS),
