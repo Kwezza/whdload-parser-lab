@@ -70,6 +70,14 @@ const unsigned char *whdf_v2_title_span(const WHDF_CatalogueV2 *cat,
     return cat->section[1];
 }
 
+/* Use only after validation. The terminal ordinal maps past the section. */
+unsigned long whdf_v2_title_offset(const WHDF_CatalogueV2 *cat,
+                                   unsigned long index)
+{
+    return index < cat->info.title_count ?
+        whdf_be32(cat->section[2] + index * 4UL) : cat->length[1];
+}
+
 static int v2_cancelled(const WHDF_CatalogueControl *control)
 {
     return control && control->cancelled &&

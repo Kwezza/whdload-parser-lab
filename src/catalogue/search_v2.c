@@ -28,6 +28,8 @@ struct WHDF_SearchV2Session {
     int filter_prefix[WHDF_SEARCH_TEXT_CAP];
     size_t query_length;
     unsigned long total, generation;
+    /* One successful forward page hint. Tokens remain independently usable. */
+    unsigned long resume_rank, resume_title;
     WHDF_SearchMode mode;
     int query_valid, accelerated, candidate_type;
     WHDF_SearchV2StorageInfo storage;
@@ -43,7 +45,8 @@ enum {
 typedef struct WHDF_SearchV2Source {
     unsigned long raw_position, raw_end, exception_position, exception_count;
     unsigned long raw_current, exception_current;
-    unsigned long steps;
+    unsigned long steps, floor;
+    const unsigned char *raw_row;
     WHDF_CatalogueCode error;
 } WHDF_SearchV2Source;
 
@@ -205,25 +208,19 @@ static WHDF_CatalogueCode prefix_index(
     return WHDF_CAT_OK;
 }
 
-static WHDF_CatalogueCode title_index_for_offset(
-    const WHDF_SearchV2Session *search, unsigned long byte_offset,
-    unsigned long *out)
+/* Resolve prefix boundaries without reconstructing full title views. */
+static unsigned long title_index_for_offset(
+    const WHDF_SearchV2Session *search, unsigned long byte_offset)
 {
     unsigned long lo = 0, hi = whdf_catalogue_v2_title_count(search->catalogue);
-    WHDF_CatalogueCode code;
     while (lo < hi) {
         unsigned long mid = lo + (hi - lo) / 2;
-        WHDF_CatalogueV2TitleView title;
-        code = title_view(search, mid, &title);
-        if (code != WHDF_CAT_OK)
-            return code;
-        if (title.byte_offset < byte_offset)
+        if (whdf_v2_title_offset(search->catalogue, mid) < byte_offset)
             lo = mid + 1;
         else
             hi = mid;
     }
-    *out = lo;
-    return WHDF_CAT_OK;
+    return lo;
 }
 
 static WHDF_CatalogueCode raw_range(const WHDF_SearchV2Session *search,
@@ -287,18 +284,33 @@ static WHDF_CatalogueCode raw_range(const WHDF_SearchV2Session *search,
         if (code != WHDF_CAT_OK)
             return code;
     }
-    code = title_index_for_offset(search, first_byte, &source->raw_position);
-    if (code != WHDF_CAT_OK)
-        return code;
-    return title_index_for_offset(search, past_byte, &source->raw_end);
+    source->raw_position = title_index_for_offset(search, first_byte);
+    source->raw_end = title_index_for_offset(search, past_byte);
+    if (source->raw_position < source->floor) {
+        source->raw_position = source->floor;
+        first_byte = whdf_v2_title_offset(search->catalogue, source->floor);
+    }
+    if (source->raw_position < source->raw_end) {
+        unsigned long length;
+        int plain;
+        const unsigned char *titles =
+            whdf_v2_title_span(search->catalogue, &length, &plain);
+        if (first_byte >= past_byte || past_byte > length)
+            return WHDF_CAT_FORMAT;
+        source->raw_row = titles + first_byte;
+    }
+    return WHDF_CAT_OK;
 }
 
+/* The reader validated all lengths, padding and title offsets at open.
+ * Keep the sequential pointer in lockstep with the bounded ordinal range. */
 static unsigned long next_raw(const WHDF_SearchV2Session *search,
                               WHDF_SearchV2Source *source)
 {
     while (source->raw_position < source->raw_end) {
         unsigned long index = source->raw_position++;
-        WHDF_CatalogueV2TitleView title;
+        const unsigned char *row = source->raw_row;
+        unsigned long raw, payload;
         if ((++source->steps & 63UL) == 0 &&
             search_cancelled(search)) {
             source->error = WHDF_CAT_CANCELLED;
@@ -306,11 +318,10 @@ static unsigned long next_raw(const WHDF_SearchV2Session *search,
         }
         if (!search->query_length)
             return index;
-        if (title_view(search, index, &title) != WHDF_CAT_OK) {
-            source->error = WHDF_CAT_FORMAT;
-            return ULONG_MAX;
-        }
-        if (text_matches(search, title.raw, title.raw_length))
+        raw = ((unsigned long)row[4] << 8) | row[5];
+        payload = ((unsigned long)row[10] << 8) | row[11];
+        source->raw_row += (13UL + raw + payload) & ~1UL;
+        if (text_matches(search, row + 12, raw))
             return index;
     }
     return ULONG_MAX;
@@ -345,7 +356,8 @@ static unsigned long next_exception(const WHDF_SearchV2Session *search,
             source->error = WHDF_CAT_FORMAT;
             return ULONG_MAX;
         }
-        if (!exception_prefix_matches(search, &exception))
+        if (exception.title_index < source->floor ||
+            !exception_prefix_matches(search, &exception))
             continue;
         if (title_view(search, exception.title_index, &title) !=
                 WHDF_CAT_OK) {
@@ -568,7 +580,20 @@ static WHDF_CatalogueCode scan_titles(
             shifts[search->query[i - 1]] = (unsigned char)(n - i);
         shift = shifts;
     }
-    for (index = 0; index < count; ++index) {
+    index = 0;
+    if (!store && skip && skip == search->resume_rank) {
+        unsigned long offset;
+        index = search->resume_title;
+        offset = whdf_v2_title_offset(search->catalogue, index);
+        if (offset > left)
+            return WHDF_CAT_FORMAT;
+        row += offset;
+        left -= offset;
+        *matched = skip;
+        if ((index & 63UL) && search_cancelled(search))
+            return WHDF_CAT_CANCELLED;
+    }
+    for (; index < count; ++index) {
         unsigned long raw, payload, stride;
         int hit;
         WHDF_CatalogueCode code;
@@ -623,6 +648,12 @@ static WHDF_CatalogueCode scan_accelerated(
         whdf_catalogue_v2_exception_count(search->catalogue);
     if (search_cancelled(search))
         return WHDF_CAT_CANCELLED;
+    /* Rebuild both streams above the last emitted ordinal. An exception
+     * matching both spellings must never appear again after a page break. */
+    if (!store && skip && skip == search->resume_rank) {
+        source.floor = search->resume_title;
+        *matched = skip;
+    }
     code = raw_range(search, &source);
     if (code != WHDF_CAT_OK)
         return code;
@@ -687,6 +718,7 @@ static void prepare_filter_prefix(WHDF_SearchV2Session *search)
 
 static void invalidate_query(WHDF_SearchV2Session *search)
 {
+    search->resume_rank = search->resume_title = 0;
     search->query_valid = 0;
     search->total = 0;
     clear_candidates(search);
@@ -697,6 +729,7 @@ static void invalidate_query(WHDF_SearchV2Session *search)
 static void preserve_candidates_while_invalidating(
     WHDF_SearchV2Session *search)
 {
+    search->resume_rank = search->resume_title = 0;
     search->query_valid = 0;
     search->total = 0;
     if (++search->generation == 0)
@@ -1078,6 +1111,7 @@ static WHDF_CatalogueCode page_cached(
     size_t available, size_t *produced)
 {
     unsigned long index, position = 0;
+    unsigned long end = whdf_catalogue_v2_title_count(search->catalogue);
     size_t filled = 0;
     if (search->candidate_type == CANDIDATES_LONGS ||
         search->candidate_type == CANDIDATES_SHORTS) {
@@ -1094,14 +1128,21 @@ static WHDF_CatalogueCode page_cached(
     }
     if (search->candidate_type != CANDIDATES_BITMAP)
         return WHDF_CAT_OK;
-    for (index = 0, position = 0;
-         index < whdf_catalogue_v2_title_count(search->catalogue) &&
-         filled < available;
-         ++index) {
+    index = 0;
+    if (continuation->next_index == search->resume_rank) {
+        position = search->resume_rank;
+        index = search->resume_title;
+    }
+    for (; index < end && filled < available; ++index) {
         const unsigned char *bits =
             (const unsigned char *)search->candidate_storage;
-        if ((index & 63UL) == 0 && search_cancelled(search))
+        if (((index & 63UL) == 0 || index == search->resume_title) &&
+            search_cancelled(search))
             return WHDF_CAT_CANCELLED;
+        if (!(index & 7UL) && !bits[index >> 3]) {
+            index += 7;
+            continue;
+        }
         if (!(bits[index >> 3] &
               (unsigned char)(1U << (index & 7UL))))
             continue;
@@ -1174,6 +1215,12 @@ WHDF_CatalogueCode whdf_search_v2_page(
         (matched < continuation->next_index + (unsigned long)produced ||
          matched > search->total))
         return WHDF_CAT_FORMAT;
+    /* Publish only after successful recovery. A copied or restarted
+     * continuation can miss this hint and safely replay from the start. */
+    if (produced) {
+        search->resume_rank = continuation->next_index + produced;
+        search->resume_title = rows[produced - 1].title_index + 1;
+    }
     continuation->next_index += (unsigned long)produced;
     continuation->guard =
         continuation_guard(search, continuation->next_index);
