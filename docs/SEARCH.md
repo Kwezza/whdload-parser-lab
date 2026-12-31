@@ -163,8 +163,20 @@ The v2 AUTO path uses the prepared prefix byte ranges and section-10 sparse
 exceptions already resident in the validated v2 image. Prefix byte offsets
 are converted to title ordinals with checked binary searches; raw and alias
 exception candidates are merged in directory order and verified against actual
-normalised bytes. Contains remains a bounded exhaustive resident scan.
-Exhaustive v2 search is selectable as a test oracle and fallback.
+normalised bytes.
+
+For fresh Contains and uncached page recovery, AUTO walks validated title
+records in ordinal order. The reader checks for ignored raw separators while
+checking for NUL at open. If any exist, raw matching uses streaming KMP
+throughout the pack. Otherwise one and two significant bytes use direct
+comparison and three through 32 use ASCII-folded Horspool. Longer queries,
+raw records over 1,024 bytes and alternate spellings use KMP. A distinct
+alias is checked only after a raw miss. KMP carries its state across
+1,024-byte cancellation boundaries within each spelling.
+
+A complete previous result can still narrow via ordinary title views.
+Exhaustive v2 search remains selectable as a full-view oracle. See the
+[5E.1A–C measurements](CATALOGUE_V2_STAGE5E1ABC.md) for trial builds.
 
 Query and page operations retain the v1 allocation/I/O/cancellation and
 continuation contracts. Genuine alternate spellings are kind-3 literal

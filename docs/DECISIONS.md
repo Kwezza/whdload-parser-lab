@@ -562,3 +562,20 @@ to 0.082 ms and used less memory than packed. Early Starts edits can be
 cheaper with a fresh prefix lookup, later ones with a complete list.
 Retain the existing completeness rule and avoid a machine-specific crossover.
 See [the Stage 5D evidence](CATALOGUE_V2_STAGE5D.md).
+
+## Stage 5E.1A–C resident Contains
+
+Use sequential section-2 traversal for v2 AUTO Contains. Let the reader
+certify the absence of ignored raw separators during validation. A pack
+flag costs four bytes on vbcc and permits direct comparison without assuming
+future databases share Games spelling conventions. Avoid persistent indexes.
+Bound window verification to 32 bytes, retaining linear KMP for longer
+queries and all aliases. Keep the two-byte direct case because its measured
+difference from Horspool was small with overlapping ranges.
+
+Retain assembly as an explicit 68000 experiment. The integrated benefit
+varied by term and the C fallback is needed in either build. Preserve the
+full-view oracle, v1 default and zero optional result budget. Keep the
+80-byte page recommendation. A complete cache can make an early edit
+slower via random lookups. Measure that crossover separately in 5E.1D.
+See [the measurements](CATALOGUE_V2_STAGE5E1ABC.md).

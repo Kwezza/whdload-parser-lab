@@ -5,6 +5,15 @@ Milestone 6 title search/browsing are implemented on the memory/logging/job
 foundation. Profiles, ranking and selection have not started.
 The active development branch is `rewrite/whdfetch`.
 
+## Stage 5E.1A–C resident Contains — 31 December 2026
+
+The v2 AUTO path now walks titles sequentially and uses portable bounded
+matching on contiguous raw spellings. Six alternating Games LOTUS pairs on
+expanded WinUAE6804 measured 4,317 ms for the full-view scan and 633 ms
+for portable C. The 68000 routine remains optional. Search still misses
+the latency targets. Keep the 80-byte page for interactive use and measure
+the cost of early narrowing next. See [results and reproduction](CATALOGUE_V2_STAGE5E1ABC.md).
+
 ## Stage 5E.1 Fast RAM search diagnosis — 31 December 2026
 
 On WinUAE6804 with 8 MiB Fast, the 80-byte page avoided a second scan.
