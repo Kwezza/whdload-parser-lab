@@ -5,6 +5,16 @@ Milestone 6 title search/browsing are implemented on the memory/logging/job
 foundation. Profiles, ranking and selection have not started.
 The active development branch is `rewrite/whdfetch`.
 
+## Stage 5E.1D resident edits and paging — 31 December 2026
+
+V2 AUTO now reuses equivalent queries, resumes forward pages and keeps
+complete ancestors in unused list slots. On expanded WinUAE6804, six
+alternating Games pairs with an 80-byte page reduced median backspace
+through redirected flush from 754 to 29 ms for LOTU and 876 to 67 ms for
+LOT. Fresh Contains L still took about 1.22 seconds to count. Keep the
+80-byte interactive recommendation. Next, compare optional acceleration
+for broad initial queries in 5E.1E. See [timings, limitations and commands](CATALOGUE_V2_STAGE5E1D.md).
+
 ## Stage 5E.1A–C resident Contains — 31 December 2026
 
 The v2 AUTO path now walks titles sequentially and uses portable bounded

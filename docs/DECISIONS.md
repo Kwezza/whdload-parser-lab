@@ -579,3 +579,20 @@ full-view oracle, v1 default and zero optional result budget. Keep the
 80-byte page recommendation. A complete cache can make an early edit
 slower via random lookups. Measure that crossover separately in 5E.1D.
 See [the measurements](CATALOGUE_V2_STAGE5E1ABC.md).
+
+## Stage 5E.1D | Edits, history and forward paging
+
+Keep totals synchronous, process every explicit browser command and preserve
+generation checks even for equivalent normalised edits. Use one ordinal hint
+per session, independent of public continuation tokens. A rank mismatch
+replays safely. Rebuild the prefix merge above the hint so exceptions retain
+their original ordinals and a dual spelling cannot repeat at a boundary.
+
+Use spare list slots for complete ancestor sets. Do not reserve a second
+result allocation, discard active rows or silently enlarge a bitmap. Avoid
+filtering broad Contains sets and one-byte Starts-with groups when a fresh
+scan or prefix lookup is cheaper. The one-eighth Contains cutoff is a
+conservative heuristic between measured Games cases, not a calibrated
+machine constant. Keep the explicit 80-byte page recommendation, zero
+optional bytes by default and the existing database format. See the
+[5E.1D report](CATALOGUE_V2_STAGE5E1D.md).

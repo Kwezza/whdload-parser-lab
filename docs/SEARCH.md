@@ -77,10 +77,10 @@ result position plus a query generation; stale, fabricated or overrun state is
 rejected.
 
 Incremental append queries reuse a candidate set only when it is complete and
-the new Starts-with or Contains query can only remove hits. Backspace,
-arbitrary edits, Exact extensions, mode changes and cancellation recompute.
-When optional cache space is unavailable, every operation remains correct
-through bounded resident rescanning.
+the new Starts-with or Contains query can only remove hits. Exact extensions
+and mode changes recompute. V1 recomputes on backspace. V2 AUTO can recover
+from a saved complete prefix as described below. Without optional storage,
+resident rescanning remains available for every operation.
 
 The exhaustive search remains selectable as `WHDF_SEARCH_EXHAUSTIVE`. It is
 both the fallback for incomplete optional preparation and the test oracle for
@@ -174,9 +174,37 @@ raw records over 1,024 bytes and alternate spellings use KMP. A distinct
 alias is checked only after a raw miss. KMP carries its state across
 1,024-byte cancellation boundaries within each spelling.
 
-A complete previous result can still narrow via ordinary title views.
-Exhaustive v2 search remains selectable as a full-view oracle. See the
+The full-view exhaustive oracle remains selectable. See the
 [5E.1A–C measurements](CATALOGUE_V2_STAGE5E1ABC.md) for trial builds.
+
+### V2 AUTO edits and forward pages
+
+The CLI submits complete commands. Each accepted query returns an exact
+total and invalidates old continuations. Reissuing the same normalised query
+in the same mode reuses the count and any stored rows. A zero-hit result is
+complete even without storage. A longer Starts-with or Contains spelling
+cannot create its first hit. Exact extensions always search again.
+
+A second significant Starts-with byte selects a fresh two-byte group.
+Longer prefixes can filter complete results. Contains prefers a fresh scan
+when the previous total exceeds one eighth of the pack. Otherwise a complete
+set can narrow by checking validated title records directly. An incomplete
+page can never narrow. Raw and alias spellings are checked independently.
+
+PAGE and PACKED save complete results backwards from the end of the existing
+array when enough slots remain to restore them at the front. A saved key is
+a prefix of the current normalised query within the same session and mode.
+Backspace or branching discards incompatible saved keys. An exact saved key
+restores the list. A longer key filters the nearest saved ancestor. Without
+a suitable ancestor the engine searches afresh. Bitmap storage uses all its
+bits for the current result and holds no history.
+
+A successful page remembers one result position and the following title
+ordinal. A compatible next page resumes there. Starts-with and Exact merge
+the bounded raw range and sparse exception stream above that ordinal. A
+copied or restarted token can always replay from the beginning. Cancellation
+does not advance the token or publish a partial page hint. These optimisations
+add no query allocations or I/O. See [5E.1D](CATALOGUE_V2_STAGE5E1D.md).
 
 Query and page operations retain the v1 allocation/I/O/cancellation and
 continuation contracts. Genuine alternate spellings are kind-3 literal

@@ -133,6 +133,8 @@ def verify(directory, paired):
     for exe, tag, _, _ in schedule():
         values = events(directory, tag, 80, TYPE, reference)
         if not tag.endswith("0"):
+            values["sum of edit flush intervals"] = sum(
+                value for key, value in values.items() if key.endswith(" flush"))
             for key, value in values.items():
                 samples[key][exe].append(value)
     print("before / after in ms, median [minimum, maximum]")
