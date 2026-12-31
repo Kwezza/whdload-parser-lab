@@ -5,7 +5,7 @@ Milestone 6 title search/browsing are implemented on the memory/logging/job
 foundation. Profiles, ranking and selection have not started.
 The active development branch is `rewrite/whdfetch`.
 
-## Catalogue v2 Stage 5B.1 / 5C — 31 December 2026
+## Catalogue v2 Stage 5B.1 / 5C final — 31 December 2026
 
 Resident format-v2 title search is implemented as a separate opt-in API and
 reader-only CLI. The v1 API/default commands are unchanged. AUTO uses v2 prefix
@@ -13,23 +13,36 @@ byte ranges and section-10 exceptions; Contains has a correct exhaustive
 fallback. No format, writer, normalised catalogue copy or permanent search
 index was added.
 
-Host release/profile/debug and original-68000 cross-builds pass 12,670 paired
-all-title/mode v1/v2 comparisons plus 38 edge cases and deterministic random
-coverage. The physical A600 passed 75 compact all-pack paired cases, 75 native
-CLI/error/lifecycle queries, cancellation, no-cache fallback and all five
-AUTO benchmark corpora. Raw evidence and final executable readbacks are under
-the ignored Stage 5B.1 campaign directory.
+Host release/profile/debug and original-68000 cross-builds pass the expanded
+budget matrix and 13,130 paired all-pack/cache comparisons plus 175 synthetic
+cases. The physical A600 completed 535 compact paired cases over five packs,
+independent result identity, cancellation, read-only source staging and every
+selected cache fallback. Raw evidence is under
+`build/catalogue-v2/qualification/native-a600-s5c-final-20261231-1200/`.
 
-On the expanded A600, no-cache median READY was 1.596/1.352 s for Games
-(v1/v2) and 1.545/0.343 s for Demos. First usable page was 1.712/1.415 s and
-1.578/0.361 s. Games v2 still opens 14% slower, but v2 preparation avoids the
-392 ms v1 setup; Demos v1's definition/fact validation dominates even on RAM.
+Final v2 blank count/page became constant-time/O(page), and a blank result is no
+longer used to narrow the next nonblank query. An 80-byte prefix list removes
+the second title scan for the first 20 matches; a 5,808-byte complete Games
+candidate set uses packed 16-bit ordinals. On the A600, Games blank query fell
+from 60.718 ms to 0.071 ms, and no-cache Contains first-page indices fell from
+142.348 ms to 0.076 ms with 80 B. Open now validates prefix boundaries during
+the title pass, saving a 2,904-title traversal without weakening validation:
+the six-pass Games ordinary-open phase changed from 1309.497 to 1279.724 ms.
+
+Final no-cache Games READY/first usable result were 1.265/1.266 s for v2 versus
+1.562/1.677 s for v1 in the exact final paired run. Demos v2 was 0.322/0.323 s
+versus 1.599/1.633 s. Contains counting remains the measured expensive path
+at 271–296 ms for Games. No 2 MiB, fragmentation, original-68000 timing or
+minimum-stack claim is made.
 See [CATALOGUE_V2_STAGE5B1.md](CATALOGUE_V2_STAGE5B1.md) and
 [CATALOGUE_V2_STAGE5C.md](CATALOGUE_V2_STAGE5C.md).
 
 This is expanded-68040/FPU, OS 3.2 evidence. Original 68000 execution, a 2 MiB
 configuration, fragmented memory and a proved minimum stack remain pending.
-Defaults and application integration are intentionally unchanged.
+The selected v2 reader is ready for opt-in Stage 5D integration. Recommended
+policy is zero optional bytes for constrained launch-only use, 80 B for a
+low-memory interactive first page, and 5,808 B for Games interactive
+typing/paging. No default migration was made.
 
 ## Catalogue v2 Stage 4F / 5A.1 / 5B — 30 December 2026
 

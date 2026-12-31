@@ -126,6 +126,120 @@ For a launch followed by one simple query, zero cache remains adequate; for an
 interactive paging/typing session, the explicit 11,616-byte ceiling is the
 measured candidate setup to consider after application integration.
 
+## Stage 5C.1 through 5C.4 final qualification
+
+### Reporting and fixture safety
+
+The reviewed test no longer removes either command-line source catalogue. It
+creates uniquely named owned copies, opens and removes those copies, and Python
+verification compares source hashes before/after with a read-only v2 source.
+The staging tool rejects existing destinations and colliding input basenames.
+
+The summariser converts raw 64-bit ticks once into microseconds, labels the
+unit explicitly, rejects duplicate/incomplete pairs and impossible tick words,
+and validates query mode/text/hits. A zero-hit display has no denominator and
+is rendered N/A, never as a fabricated one-row value. Independent fixtures
+cover one second, one millisecond, 125 microseconds, low-word rollover,
+non-unit operations and invalid denominators. Current commands:
+
+```bat
+python -m unittest tests.test_search_benchmark_summary -v
+python tools\summarize_search_benchmark.py RAW.jsonl --format query-csv
+```
+
+Historical raw query values were microseconds, but several handovers had
+presented them as milliseconds. Correct reproductions from the reviewed
+six-pair raw report are 0.112 ms v1/0.060 ms original-v2 blank, 0.386/0.269 ms
+Contains `Lotus`, and 0.00139/0.00254 ms Starts. Open and READY figures in the
+earlier report already used milliseconds and were not rescaled.
+
+### Blank browse and cache selection
+
+Blank query total now reads `title_count` once; a blank page copies consecutive
+ordinals and performs no title scan, exception merge or candidate allocation.
+A blank candidate list is never considered complete narrowing input. The
+original post-blank regression is gone even when cache storage exists.
+
+Budget selection is strict and query/page remain allocation-free:
+
+| Games budget | Selected result storage | Native use |
+|---:|---|---|
+| 0 | exhaustive | no optional bytes |
+| 80 | first 20 32-bit ordinals | low-memory first page |
+| 363/400 | one bit per title (363 B) | correct, slower sparse Starts pages |
+| 5,808 | all 2,904 16-bit ordinals | preferred complete interactive list |
+| 11,616 | still 5,808 actual | caller ceiling, no silent 32-bit use |
+
+The final A600 Games medians were:
+
+| Policy | blank query | Starts Lotus query | Contains Lotus query | Contains first index page |
+|---|---:|---:|---:|---:|
+| original v2 / 0 B | 60.718 ms | 2.341 ms | 267.825 ms | 143.306 ms |
+| final v2 / 0 B | 0.070 ms | 2.575 ms | 295.802 ms | 144.927 ms |
+| final v2 / 80 B | 0.070 ms | 2.370 ms | 270.917 ms | 0.076 ms |
+| final v2 / 5,808 B | 0.073 ms | 2.373 ms | 270.686 ms | 0.078 ms |
+
+The 80-byte result window is therefore recommended for low memory. The packed
+complete list is recommended for typing/paging sessions because later appended
+Starts queries narrow stored complete results (for `Lotu` to `Lotus`,
+0.401/0.303 ms native in the 5,808 B trial). The 363-byte bitmap was rejected
+for sparse paging despite correctness.
+
+### Ordinary open
+
+Prefix keys, boundaries and final title extent are now proved during the
+existing title traversal rather than by a second complete title walk. The
+release Games/Demos open-phase median changed from 1309.497/351.034 ms to
+1279.724/327.806 ms. The prefix phase changed 107.279/30.740 ms to
+1.327/0.901 ms; definitions, facts, extensions and archive token checks remain
+complete. All repaired-CRC mutation and allocation-failure suites pass.
+
+No normalised title copy, extension index, deferred semantic validation or
+trusted-local installation path was added. Contains counting remains about
+271–296 ms for Games because exhaustive resident spelling checks remain complete;
+no matcher rewrite was retained without a measured native gain.
+
+### Native final evidence
+
+The final physical campaign used Workbench: on the registered 68040/FPU A600,
+AmigaOS 3.2, with 65,536 B requested in each job's launching shell. The
+compact runner sampled 107 comparisons per pack, 535 native paired cases
+total, all with zero failures. The turn was released; no restart, crash,
+filesystem damage or new abandoned job occurred. Historical job 57 remained
+untouched and had no matching process.
+
+Final no-cache paired medians were:
+
+| Pack | v1/v2 READY ms | v1/v2 first page ms | v1/v2 open ms | v1/v2 prepare ms |
+|---|---:|---:|---:|---:|
+| Games | 1,562.293 / 1,264.841 | 1,677.018 / 1,266.129 | 1,170.821 / 1,264.636 | 393.474 / 0.142 |
+| Demos | 1,599.045 / 322.206 | 1,633.004 / 323.434 | 1,501.046 / 322.001 | 96.779 / 0.145 |
+
+Six-sample final Games v2 c0 READY was 1218.828–1352.648 ms; c80 was
+1218.280–1292.593 ms. Demos c0 READY was 321.078–378.272 ms (one isolated
+slow sample); c80 was 320.556–323.393 ms. The c5808 Demos/Games timing medians
+were 322.076/1322.228 ms READY, so packed storage is justified by paging and
+typing, not by open speed.
+
+Profile evidence: Games v2 c0/c80/c5808 peaks were 330,879/330,879/332,422
+bytes, largest request 94,242 bytes, 12/13/13 resident blocks and zero
+post-close blocks. Optional payload consumption is 0/80/5,808 bytes;
+single-high-water changes do not equal consumed bytes. Demos v2 c0 was 81,688
+bytes peak, 24,332 largest and zero live after close.
+
+The final release benchmark was
+`0e626f9584056653535a4ee06dafb756667c0d51dda674fbf182571ac2e810a6`; open
+phase was
+`d821b1994882a59cf45950fa23bcd883e9687824074446007c7565ba57f42776`; compact
+test was
+`e6f1a7cc3405ade6c6195be2bf8a85eb54e9e629bbe496c8b7c4f8129b4305d8`; profile
+benchmark was
+`d2515b2dba80f1c6c01c38d06d0e624e8d56a69c14aeb28325fcd42f1e75bbf5`.
+The reader-only CLI read back as
+`a5c583c9e47a3df92eaa58a813c7126558a17161a90d8f071299d7e632386bef`.
+Original release comparison remained the reviewed
+`4b0ffcb406eb4fd5babae8cd8e7c3b33691f0b589cbc1028fa84274765de74e4`.
+
 ## Limits
 
 Original 68000 execution, 2 MiB configurations, stack minimum, fragmentation
@@ -133,3 +247,8 @@ and production original-68000 timings remain unproven. The A600 result is an
 expanded 68040/FPU result only. The benchmark profile is separate from release
 timing. No ranking, compatibility filtering, GUI, download or application
 migration was added.
+
+This final v2 implementation is ready for opt-in Stage 5D integration. The
+highest-value next step is an interactive cache-policy surface that selects
+zero, 80 or the complete packed list explicitly; startup/open, validation and
+search correctness are now independently qualified.

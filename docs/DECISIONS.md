@@ -19,10 +19,14 @@ title-sized index, extension index or first-query structural validation is
 added. A sparse v2 exception table is already sufficient and is not rebuilt at
 session setup.
 
-Optional candidate storage is the only title-sized acceleration and remains
-bounded by the explicit cache budget. Failure falls back to a complete resident
-scan. Query/page paths perform no file I/O or allocation. A reader session
-never owns catalogue lifetime, and close order remains session then catalogue.
+Optional candidate storage is bounded by the explicit cache budget. The
+smallest useful policy retains up to 20 32-bit initial candidates in 80 bytes;
+larger representable catalogues can use a one-bit/title set or a complete packed
+16-bit list. A complete 2,904-title Games set consumes 5,808 bytes rather than
+11,616. Partial coverage is never treated as a complete narrowing source.
+Failure falls back to a complete resident scan. Query/page paths perform no
+file I/O or allocation. A reader session never owns catalogue lifetime, and
+close order remains session then catalogue.
 
 Benchmark timing records the direct open-to-session boundary rather than a sum
 of unrelated medians. First observed warm-up records precede semantic
@@ -30,11 +34,24 @@ pre-warming; measured pairs alternate AB/BA and keep raw reads after close.
 Resident and post-close memory are distinct. Opt-in open diagnosis is compiled
 out of ordinary readers and reports CRC as N/A for ordinary open.
 
-No production index or reader optimisation was retained solely because v2
-ordinary Games open lost to v1. Stage 5B.1 showed that v2's much smaller
-session preparation wins READY and first result, while preserving structural
-validation. The 11,616-byte cache is evidence for a later integration choice,
-not a default migration.
+Blank query total comes directly from `title_count` and blank pages map match
+positions directly to directory ordinals. A blank candidate list is not filled
+and cannot be used for incremental narrowing. This removed a 60.718 ms Games
+query and the 129 ms post-blank regression at 11,616 B in the reviewed native
+campaign.
+
+Retain the Stage 5C open optimisation: prefix-directory boundaries are checked
+while the title section is already traversed, eliminating a second complete
+title walk. Six native phase pairs reduced Games open 1309.497 to 1279.724 ms
+and Demos 351.034 to 327.806 ms while the mutation/cancellation/full-verify
+contract remained green. Do not defer semantic validation, add trust by
+installation identity, or retain a normalised stream/extension index.
+
+The 80-byte first-page list is the low-memory policy. The complete 5,808-byte
+packed list is the interactive policy where typing/paging matters. Zero bytes
+remains the constrained launch-only policy. The 363-byte bitmap was correct but
+slower for sparse Starts paging and is not selected for that workload. These
+are Stage 5D choices, not a default migration.
 
 ## Catalogue v2 Stage 5B resident boundary
 

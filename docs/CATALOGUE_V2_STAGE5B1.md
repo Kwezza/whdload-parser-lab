@@ -180,6 +180,23 @@ Rejected:
 - moving structural validation into first query;
 - any production search change justified only by the expanded 68040 result.
 
+## Stage 5C follow-up correction
+
+The earlier 5B.1 candidate/open figures remain valid historical evidence, but
+the query report's unit labels were wrong: raw query values are microseconds.
+The corrected Games historical values are 0.112/0.060 ms blank,
+0.386/0.269 ms Contains and 0.00140/0.00254 ms Starts (v1/original v2).
+The new reporting tests render zero-hit display denominators as N/A and refuse
+duplicate or incomplete pairs.
+
+Stage 5C did retain one production open change after direct native phase
+evidence: prefix boundary validation was folded into the title traversal.
+Games open phase fell 1309.497→1279.724 ms and Demos 351.034→327.806 ms. The
+selected open still performs all structural, prefix, exception, definition,
+fact, extension and archive checks. This supersedes the old blanket rejection
+of reader changes; the rejected deferred/noncritical validation strategy remains
+rejected.
+
 Exhaustive controls matched AUTO and parity on Games and Demos. For ordinary
 use, AUTO is correct and measurably faster for the selected boundaries. The
 benchmark remains selectable, not a default application change.

@@ -21,7 +21,10 @@ returned by catalogue accessors remain borrowed until catalogue close.
 failure for optional state also leaves correct exhaustive search available.
 Essential session allocation failure is reported as `WHDF_CAT_MEMORY`.
 
-Blank input is an ordered full browse. A raw input longer than 256 bytes or
+Blank input is an ordered full browse. V2 gets its total from the resident
+title count and maps requested page positions directly to title ordinals; it
+does not fill or traverse an all-title candidate list. A raw input longer
+than 256 bytes or
 containing NUL is invalid. A nonblank input that contains only ignored
 separators is invalid rather than becoming an accidental full browse.
 
@@ -94,8 +97,11 @@ Search setup derives two resident lists before the first query:
 
 Spaces in ordinary display formatting do not create duplicate search work.
 If either optional list cannot be allocated, `AUTO` falls back to a complete
-resident scan. A separate complete-candidate cache is enabled only when
-`cache_budget` can hold one 32-bit title index per group; zero keeps uncached
+resident scan. Optional result storage is selected from the exact caller
+budget: a partial 32-bit prefix window can retain the first page (80 bytes
+holds 20 indices), a complete bitmap uses one bit per title, and a
+representable complete list uses 16-bit indices (5,808 bytes for Games).
+Truncated prefix coverage is never a narrowing source. Zero keeps uncached
 operation.
 
 For the current Games catalogue there are 2,904 groups and 2,161 display
