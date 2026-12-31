@@ -5,6 +5,14 @@ Milestone 6 title search/browsing are implemented on the memory/logging/job
 foundation. Profiles, ranking and selection have not started.
 The active development branch is `rewrite/whdfetch`.
 
+## Stage 5E initial emulation — 31 December 2026
+
+WinUAE6804 with 2 MiB Chip and no Fast RAM passed v2 browsing across all
+five packs, including reload under pressure. Single Games runs took
+15–17 s to first output and 5–7 s for Contains Lotus. See the
+[initial trial](CATALOGUE_V2_STAGE5E.md) for memory failures and limits.
+Hardware and minimum-stack qualification remain open.
+
 ## Stage 5D resident browsing — 31 December 2026
 
 The new reader-only `catalogue_browse` runs v1 by default. For interactive
