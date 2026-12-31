@@ -3,6 +3,39 @@
 The preparation decisions below are historical. The memory-foundation decision
 and jobs-foundation decisions at the end record the newly authorised scope.
 
+## Catalogue v2 Stage 5B.1 / 5C resident search
+
+Keep v2 search as a sibling opt-in API. Parameterising v1 search would mix its
+title-index prefix directory, display views and preparation ownership with
+v2's section-byte offsets, validated prefix exceptions and literal display
+descriptors. The shared public mode/options/continuation types preserve one
+contract without exposing v2 through the v1 handle.
+
+AUTO may narrow Starts-with and Exact only through validated resident metadata:
+v2 byte ranges are binary-searched into title ordinals, section-10 exceptions
+are merged in directory order, and actual normalised spelling confirms every
+candidate. Contains remains exhaustive. No mandatory normalised stream,
+title-sized index, extension index or first-query structural validation is
+added. A sparse v2 exception table is already sufficient and is not rebuilt at
+session setup.
+
+Optional candidate storage is the only title-sized acceleration and remains
+bounded by the explicit cache budget. Failure falls back to a complete resident
+scan. Query/page paths perform no file I/O or allocation. A reader session
+never owns catalogue lifetime, and close order remains session then catalogue.
+
+Benchmark timing records the direct open-to-session boundary rather than a sum
+of unrelated medians. First observed warm-up records precede semantic
+pre-warming; measured pairs alternate AB/BA and keep raw reads after close.
+Resident and post-close memory are distinct. Opt-in open diagnosis is compiled
+out of ordinary readers and reports CRC as N/A for ordinary open.
+
+No production index or reader optimisation was retained solely because v2
+ordinary Games open lost to v1. Stage 5B.1 showed that v2's much smaller
+session preparation wins READY and first result, while preserving structural
+validation. The 11,616-byte cache is evidence for a later integration choice,
+not a default migration.
+
 ## Catalogue v2 Stage 5B resident boundary
 
 Expose only typed read-only views and caller-owned reconstruction buffers over

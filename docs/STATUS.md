@@ -5,6 +5,32 @@ Milestone 6 title search/browsing are implemented on the memory/logging/job
 foundation. Profiles, ranking and selection have not started.
 The active development branch is `rewrite/whdfetch`.
 
+## Catalogue v2 Stage 5B.1 / 5C — 31 December 2026
+
+Resident format-v2 title search is implemented as a separate opt-in API and
+reader-only CLI. The v1 API/default commands are unchanged. AUTO uses v2 prefix
+byte ranges and section-10 exceptions; Contains has a correct exhaustive
+fallback. No format, writer, normalised catalogue copy or permanent search
+index was added.
+
+Host release/profile/debug and original-68000 cross-builds pass 12,670 paired
+all-title/mode v1/v2 comparisons plus 38 edge cases and deterministic random
+coverage. The physical A600 passed 75 compact all-pack paired cases, 75 native
+CLI/error/lifecycle queries, cancellation, no-cache fallback and all five
+AUTO benchmark corpora. Raw evidence and final executable readbacks are under
+the ignored Stage 5B.1 campaign directory.
+
+On the expanded A600, no-cache median READY was 1.596/1.352 s for Games
+(v1/v2) and 1.545/0.343 s for Demos. First usable page was 1.712/1.415 s and
+1.578/0.361 s. Games v2 still opens 14% slower, but v2 preparation avoids the
+392 ms v1 setup; Demos v1's definition/fact validation dominates even on RAM.
+See [CATALOGUE_V2_STAGE5B1.md](CATALOGUE_V2_STAGE5B1.md) and
+[CATALOGUE_V2_STAGE5C.md](CATALOGUE_V2_STAGE5C.md).
+
+This is expanded-68040/FPU, OS 3.2 evidence. Original 68000 execution, a 2 MiB
+configuration, fragmented memory and a proved minimum stack remain pending.
+Defaults and application integration are intentionally unchanged.
+
 ## Catalogue v2 Stage 4F / 5A.1 / 5B — 30 December 2026
 
 The new physical A600 campaign passed all five final 68000 writer outputs at

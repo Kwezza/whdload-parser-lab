@@ -145,3 +145,44 @@ Its three passes each open one search session. The general-purpose
 
 The A500+ release benchmark is an original-speed 68000 performance result, not
 a 2 MB memory-qualification result.
+
+## Format-v2 resident search
+
+Stage 5C provides the opt-in `include/search_v2.h` API and
+`catalogue_search_v2` CLI. They use the same `WHDF_SearchMode`,
+`WHDF_SearchOptions`, continuation and title-row types as v1 but borrow a
+`WHDF_CatalogueV2`. A v2 session is closed before its catalogue.
+
+The v2 AUTO path uses the prepared prefix byte ranges and section-10 sparse
+exceptions already resident in the validated v2 image. Prefix byte offsets
+are converted to title ordinals with checked binary searches; raw and alias
+exception candidates are merged in directory order and verified against actual
+normalised bytes. Contains remains a bounded exhaustive resident scan.
+Exhaustive v2 search is selectable as a test oracle and fallback.
+
+Query and page operations retain the v1 allocation/I/O/cancellation and
+continuation contracts. Genuine alternate spellings are kind-3 literal
+displays. Blank browse, ASCII folding, ignored separators, high bytes,
+pagination and invalid syntax are identical. The reader-only executable links
+no parser, writer, XML, CSV, network or GUI modules.
+
+Commands:
+
+```bat
+make TARGET=host search-v2-test
+make TARGET=host search-compare-benchmark
+make TARGET=amiga amiga-search-v2
+make TARGET=amiga amiga-search-compare-benchmark
+python tools/search_v2_verify.py --help
+python tools/summarize_search_benchmark.py --help
+```
+
+The host verifier compares v1 exhaustive, v1 AUTO, v2 exhaustive, v2 AUTO and
+the independent decoder across all five packs. It reports the first mismatch
+with exact query bytes. The paired native benchmark records direct READY,
+first-result, raw-read, open, prepare, per-query, page, display, browse, close,
+resident/post-close memory and raw EClock ticks.
+
+See [CATALOGUE_V2_STAGE5C.md](CATALOGUE_V2_STAGE5C.md) for the Stage 5C
+contract/results and [CATALOGUE_V2_STAGE5B1.md](CATALOGUE_V2_STAGE5B1.md)
+for A600 timing and diagnosis.
