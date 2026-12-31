@@ -5,6 +5,13 @@ Milestone 6 title search/browsing are implemented on the memory/logging/job
 foundation. Profiles, ranking and selection have not started.
 The active development branch is `rewrite/whdfetch`.
 
+## Stage 5E.1 Fast RAM search diagnosis — 31 December 2026
+
+On WinUAE6804 with 8 MiB Fast, the 80-byte page avoided a second scan.
+Games Contains Lotus still took 4.28 s to count. An experimental folded
+text scan took 0.67 s after substantial preparation. No shipping engine
+or format changes. See [the profiling report](CATALOGUE_V2_STAGE5E1.md).
+
 ## Stage 5E initial emulation — 31 December 2026
 
 WinUAE6804 with 2 MiB Chip and no Fast RAM passed v2 browsing across all

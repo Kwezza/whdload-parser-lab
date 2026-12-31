@@ -270,3 +270,11 @@ endif
 
 verify regression:
 	$(PYTHON) tools/verify.py verify
+
+.PHONY: search-cost
+search-cost: $(BUILD)/search_cost$(EXT)
+
+$(BUILD)/benchmarks/search_cost.o: src/catalogue/search_v2.c
+
+$(BUILD)/search_cost$(EXT): $(CATALOGUE_READER_V2) $(BUILD)/benchmarks/search_cost.o
+	$(CC) $(LDFLAGS) $^ -o $@
