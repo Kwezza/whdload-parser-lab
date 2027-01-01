@@ -114,6 +114,22 @@ edit(
 
 terms = TERMS + ["ISHAR3", "AMBERMOON", "SOCCERKID", "ACEBALL", "1869"]
 with (out / "inputs.h").open("w") as f:
+    if selector:
+        from selector_profiles import main
+
+        # Only single-predicate neighbours may share the five-map fast path.
+        for name, delta in dict(
+            main={},
+            english=dict(languages="En"),
+            priority=dict(order="CLVMER"),
+            low=dict(mode=1),
+            pal=dict(pal=1),
+            ecs=dict(level=2),
+            uncapped=dict(ceiling=0),
+        ).items():
+            if profiles[name] != main._replace(**delta):
+                raise ValueError(f"Update selector map predicate for {name}")
+            print(f"#define LANE_{name.upper()} {list(profiles).index(name)}", file=f)
     print("static Profile cases[] = {", file=f)
     for p in profiles.values():
         if selector:

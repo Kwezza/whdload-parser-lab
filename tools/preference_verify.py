@@ -69,7 +69,8 @@ def reasons(oracle):
                 )
                 yield (
                     f"WHY {item['id']} {mask} {0 if mask else rank} "
-                    f"{int(item['assumed_english'])}"
+                    f"{int(item['assumed_english'])} {int(item['assumed_pal'])} "
+                    f"{int(item['review'])}"
                 )
         return
     flags = dict(
@@ -94,7 +95,7 @@ def reasons(oracle):
 def host(path, exe):
     digest = sha256(path.read_bytes()).digest()
     oracle = Oracle(path)
-    for method, index, dense in [
+    configs = [
         (0, 0, 0),
         (0, 4, 0),
         (1, 0, 0),
@@ -104,9 +105,15 @@ def host(path, exe):
         (3, 4, 0),
         (1, 4, 1),
         (2, 1, 1),
-    ]:
+    ]
+    if selector:
+        configs += [(4, 4, 0), (3, 0, 0)]
+    for method, index, dense in configs:
+        zero = selector and method == 3 and index == 0
         for size in (1, 10, 20):
             args = [exe, path, str(method), str(index), str(dense), str(size)]
+            if zero:
+                args.append("0")
             proc = subprocess.run(args, stdout=subprocess.PIPE)
             if proc.returncode:
                 raise ValueError((args, proc.stdout[-300:]))
@@ -142,13 +149,17 @@ def host(path, exe):
                     count += 1
                 elif not line.startswith(("MEM ", "READY ", "CLOSE ", "DONE")):
                     raise ValueError(line)
-            if method and len(oracle.first) > 1:
+            if method and not zero and len(oracle.first) > 1:
                 assert retries == ([1, 0] if "debug" in str(exe) else [0])
-            if method == 3 and size == 20 and "debug" in str(exe):
+            if (
+                (index == 4 if selector else method == 3)
+                and size == 20
+                and "debug" in str(exe)
+            ):
                 assert next(explanations, None) is None
             assert changes == len(profiles) - 1 and count >= 65 and line == "DONE"
     assert sha256(path.read_bytes()).digest() == digest
-    print(path.name, "27 passes", flush=True)
+    print(path.name, 3 * len(configs), "passes", flush=True)
 
 
 def guest_sample(path, oracle, method, index, dense):
@@ -180,7 +191,7 @@ def guest_sample(path, oracle, method, index, dense):
     switches = [] if p < 0 else [0, 1, 0, 2, 0, 3]
     if selector:
         labels += ["L", "L"]
-        if method == 1:
+        if method in (1, 4):
             switches += [0, 4, 0, 5, 0, 6, 0, 7, 8, 9]
     seq = labels + ["ISHAR3"] * len(switches)
     seen, changes = 0, 0
@@ -257,7 +268,7 @@ def guest(root, partial):
     (root / "results.json").write_text(json.dumps(results, indent=2))
     with (root / "summary.tsv").open("w") as f:
         print("cache", "metric", "n", "median", "min", "max", sep="\t", file=f)
-        for cache in ((3, 2) if selector else (1, 2)):
+        for cache in (() if "maps" in results else (3, 2) if selector else (1, 2)):
             data = [results[f"p{cache}{i}"] for i in range(6)]
             for metric in data[0]:
                 values = [r[metric] for r in data]
@@ -285,11 +296,15 @@ if __name__ == "__main__":
     parser.add_argument("--host", type=Path)
     parser.add_argument("--partial", action="store_true")
     parser.add_argument("--selector", action="store_true")
+    parser.add_argument("--probe", action="store_true")
     args = parser.parse_args()
-    if args.selector:
+    if args.selector or args.probe:
         selector = True
         from selector_reference import inventory, profiles, select
         from selector_guest import runs
+
+        if args.probe:
+            from selector_guest import probe_runs as runs
     if args.host:
         paths = sorted(args.root.glob("*.v2.cat"))
         if not paths:

@@ -264,15 +264,39 @@ static int change(int p, int method, int compact, UL stop)
 {
     UL i, n = info.title_count, bytes = (n + 7) / 8, count = 0;
     Profile old = profile;
-    Byte *block = NULL, *bits = NULL, *planes = NULL;
+    Byte *block = NULL, *bits = NULL;
+#ifdef SELECTOR
+    static UL populations[5];
+    static int bundled;
+    int slot = method == 4 ? map_slot(p) : -1;
+    UL staged[5] = {0};
+    UL need = cache_bytes(method, slot, n);
+#else
+    Byte *planes = NULL;
+#endif
     unsigned short *ids = NULL, *dense = NULL;
     static Byte *owned;
-    if (p == active && !stop)
-        return 1;
-    /* Priority alone preserves membership for a bitmap-only cache. */
 #ifdef SELECTOR
+    /* A failed allocation left this lane usable on demand. Permit retry. */
+    if (p == active && !stop && (bitmap || !method || p < 0))
+#else
+    if (p == active && !stop)
+#endif
+        return 1;
+#ifdef SELECTOR
+    /* Map tables are borrowed slices of owned, never separately freed. */
+    if (bundled && slot >= 0 && !stop) {
+        bitmap = owned + bytes * slot;
+        members = populations[slot];
+        active = p;
+        profile = cases[p];
+        invalidate_query(session);
+        blank_rank = blank_pos = 0;
+        return 1;
+    }
+    /* Rank-only transitions reuse membership. Discard cached winners. */
     if ((method == 1 || method == 3) && bitmap && !stop &&
-        ((p == 2 || p == 5) ? active == 0 : p == 0 && (active == 2 || active == 5))) {
+        (map_slot(p)==0 && map_slot(active)==0)) {
         if (winners)
             memset(winners, 0, 2 * n);
 #else
@@ -287,13 +311,14 @@ static int change(int p, int method, int compact, UL stop)
     }
     if (p >= 0 && method) {
 #ifdef SELECTOR
-        block = whdf_calloc(1, bytes + (method >= 2 ? 2 * n : 0));
+        if (need <= cache_limit)
+            block = whdf_calloc(1, need);
 #else
         block = whdf_calloc(1, bytes + (method >= 2 ? 2 * n : 0) +
                                    (method == 3 ? 6 * stride : 0));
 #endif
         if (block) {
-            if (method >= 2)
+            if (method == 2 || method == 3)
                 ids = (unsigned short *)block;
             bits = block + (ids ? 2 * n : 0);
 #ifndef SELECTOR
@@ -304,6 +329,29 @@ static int change(int p, int method, int compact, UL stop)
     }
     if (p >= 0)
         profile = cases[p];
+#ifdef SELECTOR
+    if (bits && slot >= 0) {
+        profile = cases[LANE_MAIN];
+        for (i=0; i<n; ++i) {
+            unsigned k, flags;
+            if (stop && i==stop) {
+                profile=old;
+                whdf_free(block);
+                return 0;
+            }
+            flags = neighbouring_maps(i);
+            for (k=0;k<5;++k)
+                if (flags & (1U<<k)) {
+                    bits[k*bytes + (i>>3)] |= 1U << (i&7);
+                    ++staged[k];
+                }
+        }
+        profile=cases[p];
+        memcpy(populations, staged, sizeof(staged));
+        bits += bytes * slot;
+        count = populations[slot];
+    } else
+#endif
     if (bits) {
         for (i = 0; i < n; ++i) {
             UL id;
@@ -313,16 +361,12 @@ static int change(int p, int method, int compact, UL stop)
                 return 0;
             }
 #ifdef SELECTOR
-            id = method == 2 ? resolve(i, NULL) : member(i);
-            (void)planes;
+            id = method == 2 ? resolve(i) : member(i);
+            if (ids && method == 2 && id != NONE)
+                ids[i] = (unsigned short)(id + 1);
 #else
             id = resolve(i, planes);
-#endif
             if (ids)
-#ifdef SELECTOR
-                if (method == 2 && id != NONE)
-                    ids[i] = (unsigned short)(id + 1);
-#else
                 ids[i] = (unsigned short)id;
 #endif
             if (id != NONE) {
@@ -332,7 +376,10 @@ static int change(int p, int method, int compact, UL stop)
         }
         if (compact && count) {
             UL j = 0;
-            dense = whdf_malloc(2 * count);
+#ifdef SELECTOR
+            if (need + 2 * count <= cache_limit)
+#endif
+                dense = whdf_malloc(2 * count);
             if (dense)
                 for (i = 0; i < n; ++i)
                     if (bits[i >> 3] & (1U << (i & 7)))
@@ -346,6 +393,9 @@ static int change(int p, int method, int compact, UL stop)
     }
     whdf_free(mapping);
     whdf_free(owned);
+#ifdef SELECTOR
+    bundled = bits && slot >= 0;
+#endif
     owned = block;
     mapping = dense;
     bitmap = bits;
@@ -471,7 +521,11 @@ static size_t deny_read(void *opaque, void *buf, size_t size, size_t n, FILE *fi
 static void reasons(int method, int kind)
 {
     UL i;
+#ifdef SELECTOR
+    if (!audit || method < 0 || kind != 4 || page_size != 20)
+#else
     if (!audit || method != 3 || kind != 4 || page_size != 20)
+#endif
         return;
     for (i = 0; i < info.variant_count; ++i) {
 #ifdef SELECTOR
@@ -482,13 +536,21 @@ static void reasons(int method, int kind)
 #endif
         WHDF_CatalogueV2VariantView v;
         OK(whdf_catalogue_v2_variant(cat, i, &v));
+#ifdef SELECTOR
+        printf("WHY %lu %u %lu %d %d %d\n", i, a.reason, a.reason ? 0UL : a.rank,
+               !v.language_mask && !(a.f.conflict & 2),
+               !a.f.video && !(a.f.conflict & 1), a.f.label == 15360);
+#else
         printf("WHY %lu %u %lu %d\n", i, a.reason, a.reason ? 0UL : a.rank,
                !v.language_mask);
+#endif
     }
 }
 #endif
 
-/* Arguments: catalogue, method (-1 unfiltered), index, dense, audit page. */
+/* Arguments: catalogue, method (-1 unfiltered), index, dense, audit page.
+ * Selector adds an optional per-generation byte ceiling. Methods 0..4
+ * are demand, bitmap, eager, lazy and neighbouring maps respectively. */
 int main(int argc, char **argv)
 {
     WHDF_SearchOptions options;
@@ -507,15 +569,30 @@ int main(int argc, char **argv)
     WHDF_MemoryStats stats;
     UL allocations;
 #endif
+#ifdef SELECTOR
+    CHECK(argc == 6 || argc == 7);
+    if (argc == 7)
+        cache_limit = strtoul(argv[6], NULL, 10);
+#else
     CHECK(argc == 6);
+#endif
     method = atoi(argv[2]);
     kind = atoi(argv[3]);
     compact = atoi(argv[4]);
     audit = atoi(argv[5]);
+#ifdef SELECTOR
+    CHECK(method >= -1 && method <= 4 && (kind == 0 || kind == 1 || kind == 4));
+    CHECK(!compact || (method == 1 || method == 2));
+#else
     CHECK(method >= -1 && method <= 3 && (kind == 0 || kind == 1 || kind == 4));
+#endif
     CHECK(audit >= 0 && audit <= 20);
     if (audit)
         page_size = audit;
+#ifdef SELECTOR
+    if (!cache_limit)
+        compact = 0;
+#endif
     if (audit && !method && !kind)
         policy.optional_byte_ceiling = 0;
     budget = kind == 4 ? 81920UL : kind ? 16384UL : 0;
@@ -589,7 +666,7 @@ int main(int argc, char **argv)
         size_t n;
 #ifdef SELECTOR
         limit = audit ? sizeof(cases)/sizeof(cases[0]) :
-                method == 1 ? sizeof(changes)/sizeof(changes[0]) : 7;
+                (method == 1 || method == 4) ? sizeof(changes)/sizeof(changes[0]) : 7;
         for (i = 1; i < limit; ++i) {
 #else
         for (i = 1; i < (int)(audit ? sizeof(cases) / sizeof(cases[0])
@@ -608,6 +685,9 @@ int main(int argc, char **argv)
             ready = now();
             printf("CHANGE %d %lu %lu %lu %lu\n", p, built - start, ready - built,
                    members, (UL)ix.bytes);
+#if defined(SELECTOR) && (WHDF_MEMDEBUG || WHDF_MEMPROFILE)
+            allocations = whdf_mem_stats().allocations;
+#endif
             if (audit) {
 #if WHDF_MEMDEBUG
                 reasons(method, kind);
@@ -617,7 +697,15 @@ int main(int argc, char **argv)
                 query("L", 1, 0);
             } else
                 query("ISHAR3", 1, 0);
+#if defined(SELECTOR) && (WHDF_MEMDEBUG || WHDF_MEMPROFILE)
+            CHECK(whdf_mem_stats().allocations == allocations);
+#endif
         }
+#ifdef SELECTOR
+        if (audit && cache_limit < cache_bytes(method, method == 4 ? 0 : -1, info.title_count))
+            CHECK(!winners && (!bitmap || method == 4));
+        else
+#endif
         if (audit && method && info.title_count > 1) {
             OK(whdf_search_v2_continue_first(session, &stale));
             CHECK(!change(0, method, compact, 1));
@@ -630,6 +718,11 @@ int main(int argc, char **argv)
             CHECK(!bitmap);
             puts("RETRY 1");
             query("", 1, 0);
+#ifdef SELECTOR
+            CHECK(change(1, method, compact, 0));
+            CHECK(bitmap);
+            query("", 1, 0);
+#endif
 #endif
             CHECK(change(0, method, compact, 0));
             CHECK(bitmap);
