@@ -148,6 +148,25 @@ def failure_checks(client, output, mode):
     run([client, output / "Games.v2.cat"], b"", expected=20)
     run([client, "--v2", output / "Games.v1.cat"], b"", expected=20)
     run([client, "--unknown"], b"", expected=20)
+    games = output / "Games.v2.cat"
+    for flags in (["--v2", "--index", "chars"], ["--v2", "--index-budget", 1],
+                  ["--index", "both", "--index-budget", 81920],
+                  ["--v2", "--index", "invalid", "--index-budget", 1]):
+        run([client, *flags, games], expected=20)
+    script = b"mode contains\nquery LO\nnext\nquit\n"
+    args = [client, "--v2", "--cache-policy", "page", "--cache", 80]
+    baseline, _ = run([*args, games], script)
+    for budget, selected in ((1, 0), (81920, 4)):
+        report = output / f"index-{budget}.jsonl"
+        actual, _ = run([*args, "--index", "both", "--index-budget", budget,
+                         "--timing-file", report, games], script)
+        data = list(map(json.loads, report.read_bytes().splitlines()))
+        index, = (row for row in data if row["type"] == "index")
+        storage, = (row for row in data if row["type"] == "storage")
+        if (actual != baseline or index["selected"] != selected
+                or index["bytes"] > budget or bool(index["bytes"]) != bool(selected)
+                or bool(index["fallback"]) == bool(selected) or storage["payload"] != 80):
+            raise RuntimeError("incorrect index selection, fallback or cache budget")
     # Reports must never truncate an existing input, even via a path alias.
     original = output / "Games.v1.cat"
     before = original.read_bytes()
@@ -271,11 +290,14 @@ def check_edit_pages(client, output, pack, decoded):
         script.append(b"quit")
         for policy, budget in (("disabled", 0), ("page", 80),
                                ("bitmap", 363), ("packed", 5808)):
-            actual, _ = run([client, "--v2", "--cache-policy", policy,
-                             "--cache", budget, "--page-size", size,
-                             output / f"{pack}.v2.cat"], b"\n".join(script) + b"\n")
-            if actual.splitlines()[1:] != lines:
-                raise RuntimeError(f"edit replay mismatch: {pack} {policy} {size}")
+            for kind in (None, "chars", "pairs", "text", "both"):
+                flags = ["--index", kind, "--index-budget", 131072] if kind else []
+                actual, _ = run([client, "--v2", "--cache-policy", policy,
+                                 "--cache", budget, "--page-size", size, *flags,
+                                 output / f"{pack}.v2.cat"], b"\n".join(script) + b"\n")
+                if actual.splitlines()[1:] != lines:
+                    raise RuntimeError(
+                        f"edit replay mismatch: {pack} {policy} {size} {kind}")
 
 
 def main(client, writer_v2, writer_v1, mode):

@@ -846,8 +846,49 @@ static void cancel_edits(const WHDF_CatalogueV2 *cat, WHDF_SearchV2Session *ref)
 
 /* Exercise complete, partial and absent storage, including a page that
  * straddles the cached prefix. Reject old tokens even on equivalent edits. */
+static void index_lifecycle(const WHDF_CatalogueV2 *cat, WHDF_SearchV2Index kind)
+{
+    WHDF_SearchV2IndexInfo info;
+    WHDF_SearchV2Session *s = NULL;
+    WHDF_SearchOptions options;
+    CancelControl control = {0, 1};
+    size_t bytes;
+    memset(&options, 0, sizeof(options));
+    options.control.context = &control;
+    options.control.cancelled = cancelled;
+    CHECK(whdf_search_v2_open(cat, &options, &s) == WHDF_CAT_OK);
+    if (!s)
+        return;
+    CHECK(whdf_search_v2_prepare_index(s, kind, 131072, &info)
+          == WHDF_CAT_CANCELLED);
+    control.cancel_at = ULONG_MAX;
+#if WHDF_MEMDEBUG
+    {
+        int i;
+        for (i = 0; i < (kind == WHDF_INDEX_TEXT ? 2 : 3); ++i) {
+            whdf_mem_fail_after(i, 0);
+            CHECK(whdf_search_v2_prepare_index(s, kind, 131072, &info)
+                  == WHDF_CAT_OK);
+            whdf_mem_clear_failure();
+            CHECK(!info.selected && !info.bytes && info.fallback == WHDF_CAT_MEMORY);
+        }
+    }
+#endif
+    CHECK(whdf_search_v2_prepare_index(s, kind, 131072, &info) == WHDF_CAT_OK);
+    CHECK(info.selected == kind && info.bytes);
+    bytes = info.bytes;
+    CHECK(whdf_search_v2_prepare_index(s, kind, bytes, &info) == WHDF_CAT_ARGUMENT);
+    whdf_search_v2_close(&s);
+    CHECK(whdf_search_v2_open(cat, NULL, &s) == WHDF_CAT_OK);
+    CHECK(whdf_search_v2_prepare_index(s, kind, bytes - 1, &info) == WHDF_CAT_OK);
+    CHECK(!info.selected && !info.bytes && info.fallback == WHDF_CAT_MEMORY);
+    CHECK(whdf_search_v2_prepare_index(s, kind, bytes, &info) == WHDF_CAT_OK);
+    CHECK(info.selected == kind && info.bytes == bytes);
+    whdf_search_v2_close(&s);
+}
+
 static void edit_history(const WHDF_CatalogueV2 *cat,
-                         WHDF_SearchV2Session *ref)
+                         WHDF_SearchV2Session *ref, WHDF_SearchV2Index kind)
 {
     static const char *edits[] = {
         "L", "l- ", "LO", "LOT", "LOTU", "LOTUS", "lo-tus", "LOTU",
@@ -872,6 +913,11 @@ static void edit_history(const WHDF_CatalogueV2 *cat,
               == WHDF_CAT_OK);
         if (!s)
             continue;
+        if (kind) {
+            WHDF_SearchV2IndexInfo info;
+            CHECK(whdf_search_v2_prepare_index(s, kind, 131072, &info)
+                  == WHDF_CAT_OK && info.selected == kind);
+        }
         for (mode = WHDF_SEARCH_STARTS_WITH; mode <= WHDF_SEARCH_EXACT;
              mode = (WHDF_SearchMode)(mode + 1)) {
             for (i = 0; i < sizeof(edits) / sizeof(edits[0]); ++i) {
@@ -1031,7 +1077,14 @@ int main(int argc, char **argv)
             compact_cases(catalogue, automatic, reference);
         else {
             differential_cases(catalogue, automatic, reference);
-            edit_history(catalogue, reference);
+            {
+                int k;
+                for (k = WHDF_INDEX_NONE; k <= WHDF_INDEX_BOTH; ++k) {
+                    if (k)
+                        index_lifecycle(catalogue, (WHDF_SearchV2Index)k);
+                    edit_history(catalogue, reference, (WHDF_SearchV2Index)k);
+                }
+            }
             cancel_edits(catalogue, reference);
         }
         guards_and_sessions(automatic, reference);
