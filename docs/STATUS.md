@@ -5,6 +5,16 @@ Milestone 6 title search/browsing are implemented on the memory/logging/job
 foundation. Production profiles, ranking and selection remain deferred.
 The active development branch is `rewrite/whdfetch`.
 
+## 5E.1G.1 | 1 January 2027
+
+[Ordinary open profiling](CATALOGUE_V2_STAGE5E1G1.md) isolated the v2
+reader from search setup. Four WinUAE6804 release pairs measured median
+first Games open of 16.88 s plain and 17.00 s observed. Resident checks
+took 16.53 s, section reads 0.46 s. Both memory builds peaked at 330,883
+project bytes and cleaned up. Host reader and offline search comparisons
+passed on all five packs. Next is 5E.1G.2, precomputed index trials.
+The current reader alone exceeds the READY target. Defaults unchanged.
+
 ## 5E.1F.3 | 1 January 2027
 
 The [selector robustness and cache trial](CATALOGUE_V2_STAGE5E1F3.md)

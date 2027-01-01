@@ -677,3 +677,13 @@ required another pass on priority reversal. Preserve the uncertainty
 distinction, since no Games variant supplied complete requirements.
 Keep production selection deferred and default budgets unchanged.
 See the [measurements and limits](CATALOGUE_V2_STAGE5E1F.md).
+
+## 5E.1G.1 | Preserve ordinary open validation
+
+Keep full CRC verification separate from ordinary open. Retain structural
+rejection and offline residency. The [Games profile](CATALOGUE_V2_STAGE5E1G1.md)
+attributes roughly 97% of observed open to resident validation. On this
+configuration, changing file buffering offers little leverage. Measure
+duplicate title decoding and variant traversal before changing validation.
+Budget any precomputed index validation within startup and retain the
+runtime fallback. No format or reader optimisation was adopted.

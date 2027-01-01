@@ -8,11 +8,11 @@ Use this file in the repository root to hand work between chats. The repository 
 |---|---|
 | Updated | 1 January 2027 |
 | Branch | rewrite/whdfetch |
-| Last completed | 5E.1F.3 — selector safeguards and paired cache trial, 07ed6e2 and 7824f48 |
+| Last completed | 5E.1G.1 — ordinary open profiling, b43ed9e |
 | Active work | None in progress. Production integration deferred. |
-| Next task | **5E.1G.1 — profile open, file access and validation** |
+| Next task | **5E.1G.2 — compare precomputed and runtime search indexes** |
 | Blockers | None known for the isolated experiment. Production selection remains deferred. |
-| Main performance issue | One-map median READY 50.19 s. Open 16.21 s and index preparation 26.45 s. |
+| Main performance issue | One-map READY 50.19 s, index preparation 26.45 s. Separate reader trial 16.88 s plain, validation 16.53 s observed. |
 
 ## Start a new chat
 
@@ -66,17 +66,29 @@ Original scope. Read the [previous handover](WHDFetch_HANDOVER_5E1F1.md) and joi
 - [x] Verify with the independent oracle, five real packs and synthetic cases. Preserve old raw data under build/e1f and build/e1f1. Use a fresh directory such as build/e1f3.
 - [x] Record findings in docs/CATALOGUE_V2_STAGE5E1F3.md, including revisions, commands, raw evidence location, limitations and recommendation. Update this sheet. Leave startup redesign to 5E.1G.
 
-## Next | 5E.1G.1 — profile open, file access and validation
+## Completed | 5E.1G.1 — profile open, file access and validation
 
 Use the [5E.1F.3 report](docs/CATALOGUE_V2_STAGE5E1F3.md) for commands
 and the method 3 baseline. Use a fresh ignored build/e1g1 directory.
 Keep this step diagnostic. Preserve malformed-input rejection, catalogue
 bytes, resident offline operation, memory tracking and production defaults.
 
-- [ ] Separate file access, allocation, reading, integrity and structural validation inside open. Account for overlapping intervals and instrumentation overhead.
-- [ ] Compare uninstrumented and instrumented builds on equivalent inputs. Check all five packs, corruption cases, cleanup, allocation failure and unchanged query results.
-- [ ] Measure Games on WinUAE6804 using the working agreement. Separate cold launches from repeated work. Report sample counts, ranges, peaks and limitations.
-- [ ] Document avoidable work and recommendations. Leave precomputed indexes and profile restoration to later stages. Update status, decisions and this sheet.
+- [x] Separate file access, allocation, reading, integrity and structural validation inside open. Account for overlapping intervals and instrumentation overhead.
+- [x] Compare uninstrumented and instrumented builds on equivalent inputs. Check all five packs, corruption cases, cleanup, allocation failure and unchanged query results.
+- [x] Measure Games on WinUAE6804 using the working agreement. Separate cold launches from repeated work. Report sample counts, ranges, peaks and limitations.
+- [x] Document avoidable work and recommendations. Leave precomputed indexes and profile restoration to later stages. Update status, decisions and this sheet.
+
+## Next | 5E.1G.2 — precomputed search indexes
+
+Read the [open trial](docs/CATALOGUE_V2_STAGE5E1G1.md) and
+[optional index report](docs/CATALOGUE_V2_STAGE5E1E.md). Use a fresh
+ignored build/e1g2. Keep the experiment isolated and retain the one-map
+lazy baseline. Defer profile restoration and production changes.
+
+- [ ] Compare precomputed search indexes with runtime construction. Measure storage, validation, load time, memory, READY and query parity.
+- [ ] Check missing, stale, damaged and incompatible data, allocation failure, cleanup and safe fallback. Preserve validated resident offline browsing.
+- [ ] Compare all five packs on host and Games on WinUAE6804. Account for ordinary open separately. Recommend a format strategy from evidence.
+- [ ] Record commands, results and limitations. Update status, decisions and this sheet.
 
 Targets remain under 10 s READY, 2 s initial evaluation, 100 ms cached switches, 50 ms typical counts and 250 ms worst tested counts.
 
@@ -87,8 +99,8 @@ The following order is proposed. Revise it as evidence changes. Earlier notes us
 | State | Stage | Outcome sought |
 |---|---|---|
 | Done | 5E.1F.3 | [Selector safeguards and combined cache trial](docs/CATALOGUE_V2_STAGE5E1F3.md). |
-| Next | 5E.1G.1 | Profile open, file access and validation separately. Identify avoidable work and preserve malformed-input rejection. |
-| Planned | 5E.1G.2 | Test precomputed search indexes against runtime construction. Measure storage, validation, load time, stale-data rejection and fallback. Decide format strategy only after evidence. |
+| Done | 5E.1G.1 | [Open and validation profile](docs/CATALOGUE_V2_STAGE5E1G1.md). |
+| Next | 5E.1G.2 | Test precomputed search indexes against runtime construction. Measure storage, validation, load time, stale-data rejection and fallback. Decide format strategy only after evidence. |
 | Planned | 5E.1G.3 | Reduce initial compatibility evaluation and profile restoration costs. Compare selective updates and recent-profile caching if justified. |
 | Planned | 5E.1H | Final comparative qualification of shortlisted options. Cover low memory, fragmentation, cancellation, stack, full result parity and reproducible 68000 timings. Flag untested configurations. |
 | Deferred | Production milestone 6 | Once authorised, integrate profile binding, explanations, selection, manual alternatives and owned plans. Confirm settings and defaults with evidence. |
@@ -118,6 +130,20 @@ worst count 352.69 ms. Arbitrary switches still cost seconds. Retain one
 bitmap plus lazy winners. Oversized groups can be slow and vocabulary
 changes require review. No constrained hardware qualification. WinUAE
 was restored to paused after releasing the turn. Next 5E.1G.1.
+
+**1 January 2027 | 5E.1G.1 complete.** Baseline 0d8d285, implementation
+b43ed9e. [Commands, timings and limitations](docs/CATALOGUE_V2_STAGE5E1G1.md).
+make verify twice, two summary tests, five packs, corruption, allocation
+failure and 13,130 search comparisons per reader and host mode passed.
+Four alternating WinUAE6804 pairs, two tracked launches and a separate
+call probe passed. Both build/e1g1/native and build/e1g1/probe manifests
+verified with python tools/open_trial.py (add --probe for the latter).
+Median first open 16.88 s plain, 17.00 s observed including 16.53 s
+resident validation. Peak 330,883 bytes, zero live after close. No CRC
+in ordinary open. Preserve validation and investigate repeated walks later.
+First turn expired during the unattended job. Use 600 s on rerun.
+Turn released, pause restored. No cold-media or hardware qualification.
+Next 5E.1G.2.
 
 ### Copy for each subsequent session
 
