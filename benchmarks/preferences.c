@@ -24,6 +24,14 @@ static struct timerequest request;
 #define NONE 65535UL
 typedef unsigned long UL;
 typedef unsigned char Byte;
+#ifdef SELECTOR
+typedef struct {
+    unsigned level;
+    UL chip, fast, other, cpu;
+    const char *languages, *order;
+    int strict, pal, mode, ceiling, platform, edition, exclude_de;
+} Profile;
+#else
 typedef struct {
     unsigned int chipset;
     UL chip, fast;
@@ -31,6 +39,7 @@ typedef struct {
     UL cpu;
     int reverse, strict, pal;
 } Profile;
+#endif
 #include "inputs.h"
 
 static WHDF_CatalogueV2 *cat;
@@ -94,10 +103,12 @@ static UL now(void)
 #endif
 }
 
+#ifndef SELECTOR
 typedef struct {
     UL id, size, rank;
     unsigned int version, reason;
 } Choice;
+#endif
 
 /* Compare numeric components independently of punctuation and leading zeroes. */
 static UL component(const Byte *s, unsigned int n, unsigned int *i)
@@ -120,6 +131,9 @@ static void archive(UL title, UL id, Byte *buf)
     buf[n] = 0;
 }
 
+#ifdef SELECTOR
+#include "selector.h"
+#else
 static int better(UL title, Choice a, Choice b)
 {
     const Byte *x = NULL, *y = NULL;
@@ -242,6 +256,8 @@ static UL resolve(UL title, Byte *planes)
 }
 static UL winner(UL title) { return winners ? winners[title] : resolve(title, NULL); }
 
+#endif
+
 /* Stage one complete generation. The allocation begins with aligned u16s.
  * Cancellation leaves the old query and index usable. */
 static int change(int p, int method, int compact, UL stop)
@@ -254,8 +270,15 @@ static int change(int p, int method, int compact, UL stop)
     if (p == active && !stop)
         return 1;
     /* Priority alone preserves membership for a bitmap-only cache. */
+#ifdef SELECTOR
+    if ((method == 1 || method == 3) && bitmap && !stop &&
+        ((p == 2 || p == 5) ? active == 0 : p == 0 && (active == 2 || active == 5))) {
+        if (winners)
+            memset(winners, 0, 2 * n);
+#else
     if (method == 1 && bitmap && !stop &&
         ((p == 2 && active == 0) || (p == 0 && active == 2))) {
+#endif
         profile = cases[p];
         active = p;
         invalidate_query(session);
@@ -263,14 +286,20 @@ static int change(int p, int method, int compact, UL stop)
         return 1;
     }
     if (p >= 0 && method) {
+#ifdef SELECTOR
+        block = whdf_calloc(1, bytes + (method >= 2 ? 2 * n : 0));
+#else
         block = whdf_calloc(1, bytes + (method >= 2 ? 2 * n : 0) +
                                    (method == 3 ? 6 * stride : 0));
+#endif
         if (block) {
             if (method >= 2)
                 ids = (unsigned short *)block;
             bits = block + (ids ? 2 * n : 0);
+#ifndef SELECTOR
             if (method == 3)
                 planes = bits + bytes;
+#endif
         }
     }
     if (p >= 0)
@@ -283,9 +312,19 @@ static int change(int p, int method, int compact, UL stop)
                 whdf_free(block);
                 return 0;
             }
+#ifdef SELECTOR
+            id = method == 2 ? resolve(i, NULL) : member(i);
+            (void)planes;
+#else
             id = resolve(i, planes);
+#endif
             if (ids)
+#ifdef SELECTOR
+                if (method == 2 && id != NONE)
+                    ids[i] = (unsigned short)(id + 1);
+#else
                 ids[i] = (unsigned short)id;
+#endif
             if (id != NONE) {
                 bits[i >> 3] |= 1U << (i & 7);
                 ++count;
@@ -435,7 +474,12 @@ static void reasons(int method, int kind)
     if (!audit || method != 3 || kind != 4 || page_size != 20)
         return;
     for (i = 0; i < info.variant_count; ++i) {
+#ifdef SELECTOR
+        Choice a;
+        evaluate(i, &a);
+#else
         Choice a = evaluate(i);
+#endif
         WHDF_CatalogueV2VariantView v;
         OK(whdf_catalogue_v2_variant(cat, i, &v));
         printf("WHY %lu %u %lu %d\n", i, a.reason, a.reason ? 0UL : a.rank,
@@ -453,7 +497,12 @@ int main(int argc, char **argv)
     WHDF_SearchV2IndexInfo ix;
     int method, kind, compact, i, p;
     UL start, opened, built, ready, budget;
+#ifdef SELECTOR
+    int changes[] = {0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 8, 9};
+    int limit;
+#else
     int changes[] = {0, 0, 1, 0, 2, 0, 3};
+#endif
 #if WHDF_MEMDEBUG || WHDF_MEMPROFILE
     WHDF_MemoryStats stats;
     UL allocations;
@@ -495,6 +544,9 @@ int main(int argc, char **argv)
     }
 #endif
     opened = now();
+#ifdef SELECTOR
+    bind();
+#endif
     CHECK(change(method < 0 ? -1 : 0, method, compact, 0));
     built = now();
 #if WHDF_MEMDEBUG
@@ -522,6 +574,12 @@ int main(int argc, char **argv)
     reasons(method, kind);
 #endif
     exercise();
+#ifdef SELECTOR
+    if (!audit) {
+        query("L", 1, 0);
+        query("L", 1, 0);
+    }
+#endif
 #if WHDF_MEMDEBUG || WHDF_MEMPROFILE
     stats = whdf_mem_stats();
     CHECK(stats.allocations == allocations);
@@ -529,9 +587,15 @@ int main(int argc, char **argv)
     if (method >= 0) {
         WHDF_SearchContinuation stale;
         size_t n;
+#ifdef SELECTOR
+        limit = audit ? sizeof(cases)/sizeof(cases[0]) :
+                method == 1 ? sizeof(changes)/sizeof(changes[0]) : 7;
+        for (i = 1; i < limit; ++i) {
+#else
         for (i = 1; i < (int)(audit ? sizeof(cases) / sizeof(cases[0])
                                     : sizeof(changes) / sizeof(changes[0]));
              ++i) {
+#endif
             p = audit ? i : changes[i];
             OK(whdf_search_v2_continue_first(session, &stale));
             if (audit)

@@ -4,7 +4,12 @@ from pathlib import Path
 from preference_reference import profiles
 from search_indexes import TERMS
 
-out = Path("build/e1f")
+import sys
+
+selector = sys.argv[1:] == ["selector"]
+if selector:
+    from selector_profiles import profiles
+out = Path("build/e1f1" if selector else "build/e1f")
 out.mkdir(exist_ok=True)
 src = Path("src/catalogue")
 
@@ -111,6 +116,18 @@ terms = TERMS + ["ISHAR3", "AMBERMOON", "SOCCERKID", "ACEBALL", "1869"]
 with (out / "inputs.h").open("w") as f:
     print("static Profile cases[] = {", file=f)
     for p in profiles.values():
+        if selector:
+            assert sorted(p.order) == sorted("LVCMER")
+            tokens = p.languages.split(",")
+            assert "Any" not in tokens[:-1]
+            codes = {"Fr": "F", "De": "D", "En": "E", "Any": "*"}
+            lang = "".join(codes[t] for t in tokens)
+            print(
+                '{%d,%dUL,%dUL,%dUL,%dUL,"%s","%s",%d,%d,%d,%d,%d,%d,%d},'
+                % p._replace(languages=lang),
+                file=f,
+            )
+            continue
         print('{%d,%dUL,%dUL,"%s",%dUL,%d,%d,%d},' % p, file=f)
     print("};\nstatic const char *terms[] = {", file=f)
     for t in terms:

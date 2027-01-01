@@ -14,6 +14,7 @@ from preference_reference import inventory, profiles, select
 from preference_guest import runs
 from search_indexes import TERMS
 
+selector = False
 extra = ["ISHAR3", "AMBERMOON", "SOCCERKID", "ACEBALL", "1869"]
 edits = ["-", "L", "next", "LO", "LOT", "LOTU", "LOTUS", "LOTU", "LOT"]
 
@@ -48,6 +49,29 @@ class Oracle:
 
 
 def reasons(oracle):
+    if selector:
+        from selector_reference import flags
+
+        for profile in profiles.values():
+            log = []
+            select(oracle.groups, profile, log)
+            for item in log:
+                mask = 0
+                for error in item["rejected"]:
+                    mask |= flags[error]
+                r = item["ranks"]
+                rank = (
+                    item["uncertain"] * 256
+                    + r["L"] * 32
+                    + r["V"] * 8
+                    + r["C"] * 2
+                    + r["E"]
+                )
+                yield (
+                    f"WHY {item['id']} {mask} {0 if mask else rank} "
+                    f"{int(item['assumed_english'])}"
+                )
+        return
     flags = dict(
         chipset=1, cpu=2, chip=4, fast=4, total=4, NTSC=8, language=16, uncertain=16
     )
@@ -154,6 +178,10 @@ def guest_sample(path, oracle, method, index, dense):
     rows = []
     labels = TERMS + extra + edits
     switches = [] if p < 0 else [0, 1, 0, 2, 0, 3]
+    if selector:
+        labels += ["L", "L"]
+        if method == 1:
+            switches += [0, 4, 0, 5, 0, 6, 0, 7, 8, 9]
     seq = labels + ["ISHAR3"] * len(switches)
     seen, changes = 0, 0
     for line in lines[1:-1]:
@@ -229,7 +257,7 @@ def guest(root, partial):
     (root / "results.json").write_text(json.dumps(results, indent=2))
     with (root / "summary.tsv").open("w") as f:
         print("cache", "metric", "n", "median", "min", "max", sep="\t", file=f)
-        for cache in (1, 2):
+        for cache in ((3, 2) if selector else (1, 2)):
             data = [results[f"p{cache}{i}"] for i in range(6)]
             for metric in data[0]:
                 values = [r[metric] for r in data]
@@ -256,7 +284,12 @@ if __name__ == "__main__":
     parser.add_argument("root", type=Path)
     parser.add_argument("--host", type=Path)
     parser.add_argument("--partial", action="store_true")
+    parser.add_argument("--selector", action="store_true")
     args = parser.parse_args()
+    if args.selector:
+        selector = True
+        from selector_reference import inventory, profiles, select
+        from selector_guest import runs
     if args.host:
         paths = sorted(args.root.glob("*.v2.cat"))
         if not paths:
