@@ -8,11 +8,11 @@ Use this file in the repository root to hand work between chats. The repository 
 |---|---|
 | Updated | 1 January 2027 |
 | Branch | rewrite/whdfetch |
-| Last completed | 5E.1G.1 — ordinary open profiling, b43ed9e |
+| Last completed | 5E.1G.1A — validation trial, 97bd17a |
 | Active work | None in progress. Production integration deferred. |
-| Next task | **5E.1G.1A — implement and measure faster resident validation** |
-| Blockers | None known for the isolated experiment. Production selection remains deferred. |
-| Main performance issue | One-map READY 50.19 s, index preparation 26.45 s. Separate reader trial 16.88 s plain, validation 16.53 s observed. |
+| Next task | **5E.1G.2 — precomputed search indexes** |
+| Blockers | None known for the isolated experiment. |
+| Main performance issue | Plain method 3 READY 49.34 s, index 26.26 s. Candidate READY 48.65 s within variation. |
 
 ## Start a new chat
 
@@ -128,20 +128,20 @@ that stage or an existing queue row. Avoid opening a new study for each idea.
    the exact approval needed in the handover. This rule grants no new
    production, format or publishing authority.
 
-## Next | 5E.1G.1A — implement and measure faster resident validation
+## Completed | 5E.1G.1A — implement and measure faster resident validation
 
 The [open trial](docs/CATALOGUE_V2_STAGE5E1G1.md) found that ordinary
 open alone exceeds the READY target. Act on that result before adding
 index validation. Use fresh ignored build/e1g1a and an isolated reader
 candidate. Preserve the production reader, catalogue bytes and defaults.
 
-- [ ] Trace repeated title work back to the catalogue writer and record layout. Identify what can be computed once and what the reader must independently verify. Use that comparison to guide the reader trial and route any format proposal through the forward queue.
-- [ ] Establish a matched plain-reader baseline. Implement reuse of the raw title prefix and test whether the second title-header walk can be reduced safely. Measure the changes separately where practical.
-- [ ] Preserve all structural checks, error handling, cancellation, bounded allocations and offline queries. Compare all five packs, malformed images, allocation failure, cleanup and query parity. Run make verify.
-- [ ] Compare uninstrumented builds on WinUAE6804 with alternating paired Games launches. Record first and repeat ranges, peak bytes and end-to-end READY with the same method 3 workload. Use phase timers only to explain differences.
-- [ ] Keep a tested candidate only for a repeatable gain beyond run variation without correctness or memory regressions. Record the commit, before/after results and integration decision. If it fails, document why and retain the baseline.
+- [x] Trace repeated title work back to the catalogue writer and record layout. Identify what can be computed once and what the reader must independently verify. Use that comparison to guide the reader trial and route any format proposal through the forward queue.
+- [x] Establish a matched plain-reader baseline. Implement reuse of the raw title prefix and test whether the second title-header walk can be reduced safely. Measure the changes separately where practical.
+- [x] Preserve all structural checks, error handling, cancellation, bounded allocations and offline queries. Compare all five packs, malformed images, allocation failure, cleanup and query parity. Run make verify.
+- [x] Compare uninstrumented builds on WinUAE6804 with alternating paired Games launches. Record first and repeat ranges, peak bytes and end-to-end READY with the same method 3 workload. Use phase timers only to explain differences.
+- [x] Keep a tested candidate only for a repeatable gain beyond run variation without correctness or memory regressions. Record the commit, before/after results and integration decision. If it fails, document why and retain the baseline.
 
-## Planned | 5E.1G.2 — precomputed search indexes
+## Next | 5E.1G.2 — precomputed search indexes
 
 Read the [open trial](docs/CATALOGUE_V2_STAGE5E1G1.md) and
 [optional index report](docs/CATALOGUE_V2_STAGE5E1E.md). Use a fresh
@@ -163,8 +163,8 @@ The following order is proposed. Revise it as evidence changes. Earlier notes us
 |---|---|---|
 | Done | 5E.1F.3 | [Selector safeguards and combined cache trial](docs/CATALOGUE_V2_STAGE5E1F3.md). |
 | Done | 5E.1G.1 | [Open and validation profile](docs/CATALOGUE_V2_STAGE5E1G1.md). |
-| Next | 5E.1G.1A | Reduce repeated title work and verify the effect on ordinary open and READY. |
-| Planned | 5E.1G.2 | Test precomputed search indexes against runtime construction. Measure storage, validation, load time, stale-data rejection and fallback. Decide format strategy only after evidence. |
+| Done | 5E.1G.1A | [Validation trial](docs/CATALOGUE_V2_STAGE5E1G1A.md). Retain plain reader. Revisit at 5E.1H only if validation remains dominant. |
+| Next | 5E.1G.2 | Test precomputed search indexes against runtime construction. Measure storage, validation, load time, stale-data rejection and fallback. Decide format strategy only after evidence. |
 | Planned | 5E.1G.3 | Reduce initial compatibility evaluation and profile restoration costs. Compare selective updates and recent-profile caching if justified. |
 | Conditional | Reader and index integration | When a candidate qualifies, seek any required approval for that specific change. Integrate and rerun parity, failure and READY checks before claiming delivery. Record unresolved approvals at qualification. |
 | Planned | 5E.1H | Final comparative qualification of shortlisted options. Cover low memory, fragmentation, cancellation, stack, full result parity and reproducible 68000 timings. Flag untested configurations. |
@@ -219,6 +219,18 @@ Index construction remains assigned to 5E.1G.2 and initial evaluation to
 **1 January 2027 | Whole-engine optimisation.** Added a standing rule to
 consider where work belongs across the database lifecycle. Applied it to
 5E.1G.1A. The next task and production boundaries remain unchanged.
+
+**1 January 2027 | 5E.1G.1A complete.** Baseline efb3b31, isolated
+implementation 97bd17a. [Commands and evidence](docs/CATALOGUE_V2_STAGE5E1G1A.md)
+in build/e1g1a. make verify, five packs, corruption, cancellation, allocation
+failure and 13,130 offline comparisons per reader per host mode passed.
+WinUAE6804 Games first open 15.90 to 14.57 s, repeat 16.08 to 15.55 s.
+Method 3 READY 49.34 to 48.65 s with one slower pair. Unchanged peaks
+330,883 and 418,904 bytes, clean closes. python tools/validation_results.py
+verified parity and manifest. Turn expired, give confirmed free, pause
+restored. No physical qualification. Reject adoption given variation.
+5E.1H would need stronger pairs and explicit reader integration approval.
+Next 5E.1G.2 with plain reader and one-map lazy baseline.
 
 ### Copy for each subsequent session
 

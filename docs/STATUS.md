@@ -5,6 +5,13 @@ Milestone 6 title search/browsing are implemented on the memory/logging/job
 foundation. Production profiles, ranking and selection remain deferred.
 The active development branch is `rewrite/whdfetch`.
 
+## 5E.1G.1A | 1 January 2027
+
+The [validation trial](CATALOGUE_V2_STAGE5E1G1A.md) passed host and
+WinUAE6804 parity and cleanup. Median Games first open fell from 15.90
+to 14.57 s. Method 3 READY moved from 49.34 to 48.65 s within variation.
+Keep the working reader unchanged for 5E.1G.2 precomputed indexes.
+
 ## 5E.1G.1 | 1 January 2027
 
 [Ordinary open profiling](CATALOGUE_V2_STAGE5E1G1.md) isolated the v2

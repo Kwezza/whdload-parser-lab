@@ -3,6 +3,14 @@
 The preparation decisions below are historical. The memory-foundation decision
 and jobs-foundation decisions at the end record the newly authorised scope.
 
+## 5E.1G.1A | 1 January 2027
+
+Keep the plain reader for 5E.1G.2. The [offset reuse trial](CATALOGUE_V2_STAGE5E1G1A.md)
+avoids redundant decoding without extra memory or writer changes, but
+repeat and READY gains were inconsistent. Reconsider in 5E.1H only if
+validation remains a leading cost and more pairs establish a reliable
+gain. Production integration requires explicit approval.
+
 ## Selector safeguards and five-map trial | 1 January 2027
 
 For the [private benchmark](CATALOGUE_V2_STAGE5E1F3.md), bind reviewed
