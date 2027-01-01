@@ -52,6 +52,7 @@ binaries; it does not execute them remotely. Outputs are isolated under
 - [Parser, definitions, audit reports and limitations](docs/PARSER.md)
 - [Catalogue format, resident reader and recovery](docs/CATALOGUE.md)
 - [Resident title search, browsing and CLI](docs/SEARCH.md)
+- [Optional local Contains index](docs/SEARCH.md#precompute-on-the-windows-host)
 - [Decisions and legacy retrieval](docs/DECISIONS.md)
 - [Agent instructions](AGENTS.md)
 - [Reference fixture hashes](docs/REFERENCE_FIXTURES.json)

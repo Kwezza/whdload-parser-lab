@@ -8,11 +8,11 @@ Use this file in the repository root to hand work between chats. The repository 
 |---|---|
 | Updated | 1 January 2027 |
 | Branch | rewrite/whdfetch |
-| Last completed | 5E.1H - [comparative qualification](docs/CATALOGUE_V2_STAGE5E1H.md), ef2c6be |
-| Active work | None. Production unchanged. |
-| Next task | **Decision on optional local index integration**. Obtain explicit approval before implementation. |
-| Blockers | Production index lifecycle and loader require approval. Selector and reader optimisations remain separate. |
-| Main performance issue | Games READY medians 49.21 s runtime, 30.27 s loaded, 27.53 s refined. Open still dominates and cached switches can exceed 100 ms. |
+| Last completed | 5E.1I - [optional local index integration](docs/CATALOGUE_V2_STAGE5E1I.md), f91a336 and 02cbb03 |
+| Active work | None. Opt-in file loading delivered. Selector integration remains separate. |
+| Next task | **5E.1J - isolated reader retest on the integrated file path** |
+| Blockers | None for the retest. Reader and selector integration require separate approval. |
+| Main performance issue | Games browser READY median 40.105 s runtime index, 22.313 s file, 13.895 s missing-file scan (one run). Open and session still take 16.46-16.58 s with file. |
 
 ## Start a new chat
 
@@ -178,6 +178,26 @@ build/e1h. Keep production, catalogue bytes and defaults unchanged.
 
 [Qualification report](docs/CATALOGUE_V2_STAGE5E1H.md). No production changes.
 
+## Completed | 5E.1I - optional local index integration
+
+Approved by the user on 1 January 2027. [Report](docs/CATALOGUE_V2_STAGE5E1I.md)
+and [usage](docs/SEARCH.md#precompute-on-the-windows-host).
+
+- [x] Generate after grouping, bind catalogue and search rules, independently verify postings and atomically replace each companion on the host.
+- [x] Add opt-in cancellable project I/O and bounded loading to v2 AUTO and catalogue_browse. Preserve v2, defaults and resident fallback. No selector changes.
+- [x] Test five packs, damage, stale pack switching, cancellation, allocation limits, simulated slow reads and cleanup. Run paired production browser launches on WinUAE6804.
+
+## Next | 5E.1J - isolated reader retest
+
+Use a fresh ignored build/e1j. Read the [previous validation results](docs/CATALOGUE_V2_STAGE5E1G1A.md)
+and [production index report](docs/CATALOGUE_V2_STAGE5E1I.md).
+Keep production reader, search rules, defaults, index lifecycle and selector unchanged.
+
+- [ ] Compare plain and private validated prefix/offset reuse with the same production --index file browser replay. Confirm actual file selection and full transcript parity.
+- [ ] Check all five packs, malformed input, cancellation, memory failure and cleanup. Run make verify.
+- [ ] Run longer alternating paired Games launches on a quiet WinUAE6804. Record READY, open/session, index, peaks, variation and any pauses. Compare first and repeat samples.
+- [ ] Retain the plain reader unless gains repeat beyond variation. Document the decision and request separate approval before production reader changes.
+
 ## Forward queue
 
 The following order is proposed. Revise it as evidence changes. Earlier notes used 5E.1F for qualification. That label now belongs to the completed compatibility experiment.
@@ -190,8 +210,8 @@ The following order is proposed. Revise it as evidence changes. Earlier notes us
 | Done | 5E.1G.2 | [Precomputed index trial](docs/CATALOGUE_V2_STAGE5E1G2.md). Shortlist optional file for 5E.1H. |
 | Done | 5E.1G.3 | [Refined membership and returns](docs/CATALOGUE_V2_STAGE5E1G3.md) shortlisted for qualification. |
 | Done | 5E.1H | [Three-arm qualification](docs/CATALOGUE_V2_STAGE5E1H.md). Retain plain reader. Recommend optional local index first. |
-| Next | Optional local index decision | Seek explicit approval for opt-in generation after grouping, version and normalisation binding, independent install checks, atomic replacement, cancellable project I/O and validation, bounded loader and offline scan fallback. Preserve v2 and defaults. Require parity, pressure, damage, cancellation, slow-storage and paired READY checks. No publishing. |
-| Deferred | Reader optimisation | If open still dominates on the chosen load path, retest prefix and validated offset reuse in longer quiet pairs. Separate approval before integration. |
+| Done | 5E.1I | [Optional local index delivered](docs/CATALOGUE_V2_STAGE5E1I.md). Preserve scanning by default. |
+| Next | 5E.1J | Isolated reader retest on integrated file path. Separate approval before reader integration. |
 | Deferred | Refined selector | Require separate approval for private reader access, membership policy, snapshot ownership, invalidation and fallback. Investigate recurring stalls with separate allocation, copy and invalidation timing before adoption. |
 | Deferred | Production milestone 6 | Once authorised, integrate profile binding, explanations, selection, manual alternatives and owned plans. Confirm settings and defaults with evidence. |
 | Deferred | Release and extensions | Reconcile outstanding importer, recovery and constrained-machine checks against the specification. Package and validate before separately scoped UI, publishing or installed-state work. |
@@ -313,3 +333,15 @@ only. Turn released. READY medians 49.21 / 30.27 / 27.53 s and peaks
 418904 / 418904 / 419267 bytes. Lane 4 return 9.10 ms, another tracked
 return 190.47 ms. No physical or native constrained qualification.
 Production unchanged. Next decision is explicit optional index approval.
+
+**1 January 2027 | 5E.1I complete.** Baseline 2578107, implementation
+f91a336, tests 02cbb03. [Commands, evidence and limitations](docs/CATALOGUE_V2_STAGE5E1I.md)
+in build/e1i. Adopted opt-in host installation and production browser
+loading. make verify, make index-test release/debug and python
+tools/index_guest.py check twice passed. Five packs, corrupt and stale
+files, pressure, cancellation, delayed reads and atomic replacement
+failures checked. Seven WinUAE6804 transcripts matched scanning. Games
+browser READY 40.105 to 22.313 s median versus runtime indexing. Tracked
+peaks 406482 bytes, clean closes. Missing file 13.895 s READY, slower
+Contains queries. No physical or native low-memory qualification. Turn
+expired, confirmed free on give. No selector integration. Next 5E.1J.

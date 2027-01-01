@@ -292,7 +292,7 @@ V2 AUTO accepts a separate index ceiling. For example, on Games try
 
 Use both switches together. Without them the browser skips preparation.
 The additional allocation lasts until close or a pack switch. Opening a
-new pack builds its own index. Preparation blocks READY and can take
+new pack prepares its own index or loads its companion. Preparation blocks READY and can take
 seconds. The timing file records index_prepare and an index record with
 requested and selected enum values, ceiling, allocated bytes and fallback.
 A fallback leaves the result cache intact and uses normal search.
@@ -303,6 +303,7 @@ A fallback leaves the result cache intact and uses normal search.
 | pairs | 2 | A list or bitmap per adjacent pair. Single characters use the normal scan |
 | text | 3 | Length-prefixed folded spellings, each at most 255 source bytes |
 | both | 4 | Character and pair postings with a shared alphabet |
+| file | 4 | Load the same combined postings from a verified local WIX2 file |
 
 Call whdf_search_v2_prepare_index after opening an AUTO session and
 before its first query. Check the return code and info.selected. Zero
@@ -312,3 +313,36 @@ The byte ceiling includes index metadata, directories, alignment and
 payload allocated through the project API. Allocator overhead, the
 session itself and the result cache are separate. See the
 [5E.1E measurements](CATALOGUE_V2_STAGE5E1E.md).
+
+### Precompute on the Windows host
+
+After building and verifying the final v2 catalogue, run these commands
+from the checkout. Replace the example path with the active catalogue.
+
+~~~powershell
+make index-check build/host/release/catalogue_browse.exe
+python tools/install_index.py build/Games.v2.cat
+build/host/release/catalogue_browse.exe --v2 --index file --index-budget 81920 build/Games.v2.cat
+~~~
+
+The installer appends .wix to the complete filename and replaces that
+companion only after an independent check. Supply multiple catalogue
+paths to install one companion per pack. Regenerate after replacing a
+catalogue or changing search rules. Keep the files together, including
+when copying to Amiga storage. Only load trusted local output. The CRC
+detects accidental damage and does not authenticate third-party files.
+
+On the Amiga use the same browser arguments. An index costs extra
+startup time and RAM compared with scanning. It helps repeated Contains
+queries. Omit both index switches for normal scanning. The browser
+reports file and runtime combined indexes as kind 4. Check selected,
+bytes and fallback in a fresh --timing-file. A missing, stale, corrupt
+or over-budget file leaves resident scanning available. The browser
+never rebuilds a rejected file automatically.
+
+For API clients call whdf_search_v2_load_index with the full companion
+path and separate byte ceiling after AUTO open and before any query.
+A cancellation returns WHDF_CAT_CANCELLED. Other optional load failures
+return WHDF_CAT_OK with info.selected zero and a reason in info.fallback.
+Close the session before its borrowed catalogue. See
+[format, verification and measurements](CATALOGUE_V2_STAGE5E1I.md).

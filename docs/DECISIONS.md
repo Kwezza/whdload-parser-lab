@@ -727,3 +727,15 @@ opt-in local generation from final title order pending explicit lifecycle
 and loader approval. Keep v2 and defaults unchanged. Preserve the plain
 reader. Defer refined selector integration pending separate approval and
 switch latency checks. The experiment did not qualify native low memory.
+
+## 1 January 2027 | Adopt verified local WIX2 as an opt-in
+
+User approval covers the [companion lifecycle and loader](CATALOGUE_V2_STAGE5E1I.md).
+Generate from final v2 titles on the host. Require comparison against
+independently built C postings before atomic replacement. Verify the
+catalogue binding, search revision, title fingerprint and wire layout
+on load. Trust only locally verified files. A rejected file leaves
+resident scanning available. Keep default scanning for lower startup
+cost and small packs. Both file launches beat runtime construction at
+unchanged peak. Retest validated reader reuse separately. No selector,
+network, publishing or catalogue format changes.

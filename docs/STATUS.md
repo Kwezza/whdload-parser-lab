@@ -5,6 +5,16 @@ Milestone 6 title search/browsing are implemented on the memory/logging/job
 foundation. Production profiles, ranking and selection remain deferred.
 The active development branch is `rewrite/whdfetch`.
 
+## 5E.1I | 1 January 2027
+
+[Optional WIX2 installation and loading](CATALOGUE_V2_STAGE5E1I.md)
+are implemented for [explicit v2 browsing](SEARCH.md#precompute-on-the-windows-host).
+Five host packs and seven WinUAE6804 Games launches passed. Median
+production READY fell from 40.105 s with runtime construction to 22.313 s
+with the file at the same 406482-byte tracked peak. Default scanning
+and v2 catalogue bytes are unchanged. Reader retest next. Selector
+integration remains deferred.
+
 ## 5E.1H | 1 January 2027
 
 [Qualification](CATALOGUE_V2_STAGE5E1H.md) passed full five-pack parity,

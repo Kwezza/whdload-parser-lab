@@ -517,6 +517,8 @@ Format visible rows on demand. Do not reconstruct every display title or archive
 
 ### Incremental searching and optional caches
 
+- V2 may use a verified local [WIX2 companion](CATALOGUE_V2_STAGE5E1I.md) for Contains. Keep generation and loading opt-in, bind the final title section and search rules, and preserve offline scanning if it is absent or rejected. Keep catalogue bytes and default search unchanged.
+
 - For `L → Lo → Lot → Lotu → Lotus`, retain the current ordered range and narrow it as the user types. Reuse a previous result set only when it is complete and the new query can only remove results. Exact-match extensions, backspace, edits, mode changes and altered normalisation may require a fresh lookup. Never narrow from the visible page alone.
 - For Contains, optionally keep a bounded list of matching title offsets or a bitset. If space runs out, scan the resident directory again. Handle very large variant groups by bounded iteration and repeated in-memory passes.
 - Optional extras include normalised search keys, preformatted display rows, per-profile compatibility and winning variant caches, and additional resident packs. Invalidate on relevant catalogue, profile, hardware, display or query changes. A failed optional allocation must only affect speed. Compare cached and uncached results and explanations.
