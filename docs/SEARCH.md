@@ -283,3 +283,32 @@ The public whdf_search_v2_open_policy takes the ceiling from its policy,
 overriding options.cache_budget. Call whdf_search_v2_storage_info to inspect
 the selected strategy, capacity, payload and fallback. Use a fresh private
 path for `--timing-file`. See [Stage 5D](CATALOGUE_V2_STAGE5D.md).
+
+## Optional resident Contains indexes
+
+V2 AUTO accepts a separate index ceiling. For example, on Games try
+
+    catalogue_browse --v2 --cache-policy page --cache 80 --index chars --index-budget 16384 Games.v2.cat
+
+Use both switches together. Without them the browser skips preparation.
+The additional allocation lasts until close or a pack switch. Opening a
+new pack builds its own index. Preparation blocks READY and can take
+seconds. The timing file records index_prepare and an index record with
+requested and selected enum values, ceiling, allocated bytes and fallback.
+A fallback leaves the result cache intact and uses normal search.
+
+| Switch value | Enum value | What the session stores |
+|---|---:|---|
+| chars | 1 | One title bitmap per observed folded character |
+| pairs | 2 | A list or bitmap per adjacent pair. Single characters use the normal scan |
+| text | 3 | Length-prefixed folded spellings, each at most 255 source bytes |
+| both | 4 | Character and pair postings with a shared alphabet |
+
+Call whdf_search_v2_prepare_index after opening an AUTO session and
+before its first query. Check the return code and info.selected. Zero
+means no index. Inspect info.fallback for unsupported sizes or allocation
+failure. Cancellation discards the partial build and allows a retry.
+The byte ceiling includes index metadata, directories, alignment and
+payload allocated through the project API. Allocator overhead, the
+session itself and the result cache are separate. See the
+[5E.1E measurements](CATALOGUE_V2_STAGE5E1E.md).

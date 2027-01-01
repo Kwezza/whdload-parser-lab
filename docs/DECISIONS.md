@@ -596,3 +596,13 @@ conservative heuristic between measured Games cases, not a calibrated
 machine constant. Keep the explicit 80-byte page recommendation, zero
 optional bytes by default and the existing database format. See the
 [5E.1D report](CATALOGUE_V2_STAGE5E1D.md).
+
+## 5E.1E | Keep Contains indexes optional and private to a session
+
+Leave both optional budgets at zero by default. Building postings before
+READY can cost more than all searches in a short session. Offer a separate
+explicit ceiling so a failed build cannot displace the chosen page cache.
+Keep the validated v2 catalogue immutable. Store title ordinals in pack
+order, deduplicate per title and reset adjacency at spelling boundaries.
+Verify longer queries against a single spelling. See the
+[comparison and limitations](CATALOGUE_V2_STAGE5E1E.md).

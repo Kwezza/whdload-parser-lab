@@ -5,6 +5,16 @@ Milestone 6 title search/browsing are implemented on the memory/logging/job
 foundation. Profiles, ranking and selection have not started.
 The active development branch is `rewrite/whdfetch`.
 
+## Stage 5E.1E resident Contains indexes | 1 January 2027
+
+V2 AUTO now offers separately budgeted character maps, pair postings,
+folded text and combined maps and postings. Defaults and database bytes
+are unchanged. Combined Games indexing used 79,816 extra bytes and took
+25 to 28 seconds to prepare on expanded WinUAE6804. Median typed L count
+fell from 1,219 to 7.4 ms across six sequences per build. See the
+[comparison and reproduction steps](CATALOGUE_V2_STAGE5E1E.md).
+Stage 5E.1F comparative qualification remains open.
+
 ## Stage 5E.1D resident edits and paging — 31 December 2026
 
 V2 AUTO now reuses equivalent queries, resumes forward pages and keeps
