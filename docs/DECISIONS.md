@@ -3,6 +3,20 @@
 The preparation decisions below are historical. The memory-foundation decision
 and jobs-foundation decisions at the end record the newly authorised scope.
 
+## V2 variant selection policy | 1 January 2027
+
+Adopt the [ordered selection rules](SPECIFICATION.md#compatibility-and-ranking).
+The 5E.1F driver remains a historical benchmark. Missing language and
+video mean assumed English and PAL for selection. Unknown memory stays
+unknown. Keep confirmed requirements, optional filename ceilings and
+preferences distinct. LowMem can increase Chip demand even when total
+demand falls. Compare memory alternatives within equivalent releases.
+
+A separate database based on WHDLoad website information is a possible
+later-version feature only. Before treating an entry as authoritative,
+verify the archive identity and the exact slave and configuration it
+launches. A matching game title or version alone is insufficient.
+
 ## V2 selection will resolve hardware evidence in one place | 1 January 2027
 
 The [Games inventory](VARIANT_SELECTION.md) found memory information for

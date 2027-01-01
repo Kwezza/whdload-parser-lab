@@ -1,8 +1,8 @@
 # WHDFetch variant selection and memory requirements
 
-Research note and design proposal, 1 January 2027. Baseline 9bceb0e on
-rewrite/whdfetch. This records the community conventions and proposed
-selection behaviour for review. Production behaviour is unchanged.
+Research note and selection policy, 1 January 2027. Baseline 9bceb0e on
+rewrite/whdfetch. This records the community conventions and agreed
+selection policy. See the [V2 selection contract](SPECIFICATION.md#compatibility-and-ranking). Production behaviour is unchanged.
 
 **Select one appropriate archive per catalogue title by default.** Keep
 unknown requirements eligible, explain known conflicts and let users inspect
@@ -106,7 +106,7 @@ Expansion memory does not automatically imply a Fast-only requirement.
 System overhead, fragmentation, free memory and preload options also affect
 launch. Compressed download size is a poor guide to RAM demand.
 
-## Proposed selection rules
+## Agreed selection rules
 
 1. **Interpret tags without changing the source.** Assume English only for
    absent language and PAL only for absent video. Explicit values take
@@ -123,8 +123,8 @@ launch. Compressed download size is a poor guide to RAM demand.
    excluded languages, editions and platforms such as CD32 or CDTV. Allow
    unrelated languages only with an explicit fallback. If nothing survives,
    explain the omission. Never combine evidence from different archives.
-4. **Rank survivors in user order.** Try language, video, chipset, memory,
-   edition and version as an initial order. The first difference decides.
+4. **Rank survivors in user order.** Default to language, video, chipset,
+   memory, edition and version. Allow reordering. The first difference decides.
    Compare memory within equivalent versions, languages, platforms, media
    and editions. Prefer the standard edition unless requested otherwise.
    Resolve ties by newest numeric version, smaller download, exact filename
@@ -140,7 +140,7 @@ Enable it initially and explain these exclusions as label-based decisions.
 Never infer a specific pool from a bare number or treat equality as proof
 of fit. Verified requirements take priority over filename guesses.
 
-| Preference | Proposed behaviour among eligible alternatives |
+| Preference | Behaviour among eligible alternatives |
 |---|---|
 | Automatic | On 1 MiB or 2 MiB without Fast RAM favour reduced builds. On expanded machines favour regular or suitable full-featured builds. |
 | Prefer Low Memory | Favour LowMem or the smaller of comparable numeric alternatives. |
@@ -172,7 +172,12 @@ missing siblings, conflicting tags and combinations with no single match.
 
 ## Improving evidence later
 
-Start with the 87 affected groups. On the PC, match archive name and CRC
+A separate requirements database is a possible later-version feature.
+V2 uses only resident catalogue evidence and embedded definitions. It
+does not fetch, generate, read or require supplementary data.
+
+A later version could use published WHDLoad website information. Start
+with the 87 affected groups. On the PC, match archive name and CRC
 to the exact slave and version launched. Record Chip and expansion requests,
 hardware flags, source and exceptions in reviewed supplementary metadata.
 Keep unmatched cases unknown. Distinguish installer evidence from successful

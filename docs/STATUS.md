@@ -8,8 +8,10 @@ The active development branch is `rewrite/whdfetch`.
 ## Variant selection design | 1 January 2027
 
 [Research](VARIANT_SELECTION.md) and the [resolver decision](DECISIONS.md)
-document how future selection can use catalogue evidence offline. This is
-a design change only. Supplementary requirements remain outside V2.
+record the [agreed V2 selection rules](SPECIFICATION.md#compatibility-and-ranking).
+Production selection remains deferred. The 5E.1F results describe the
+earlier experimental policy. A separate WHDLoad requirements database
+is outside V2.
 
 ## Stage 5E.1F isolated preference experiment | 1 January 2027
 
