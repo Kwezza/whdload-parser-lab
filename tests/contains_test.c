@@ -126,10 +126,20 @@ int main(int argc, char **argv)
     WHDF_SearchV2Session *s = NULL;
     WHDF_SearchV2StoragePolicy policy = {WHDF_SEARCH_V2_STORAGE_PACKED, 5808};
     int ok = boundaries();
-    if (argc == 2)
+    if (argc == 2 || argc == 3) {
         ok = ok && whdf_catalogue_v2_open(argv[1], &cat) == WHDF_CAT_OK &&
              whdf_search_v2_open_policy(cat, NULL, &policy, NULL, &s)
-                 == WHDF_CAT_OK && replay(cat, s);
+                 == WHDF_CAT_OK;
+        if (ok && argc == 3) {
+            WHDF_SearchV2IndexInfo info;
+            WHDF_SearchV2Index kind = !strcmp(argv[2], "chars") ?
+                WHDF_INDEX_CHARS : !strcmp(argv[2], "pairs") ?
+                WHDF_INDEX_PAIRS : WHDF_INDEX_TEXT;
+            ok = whdf_search_v2_prepare_index(s, kind, 131072UL, &info)
+                     == WHDF_CAT_OK && info.selected == kind;
+        }
+        ok = ok && replay(cat, s);
+    }
     whdf_search_v2_close(&s);
     whdf_catalogue_v2_close(&cat);
     puts(ok ? "PASS" : "FAIL");

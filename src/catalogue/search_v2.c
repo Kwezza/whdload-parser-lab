@@ -21,6 +21,7 @@ struct WHDF_SearchV2Session {
     const WHDF_CatalogueV2 *catalogue;
     WHDF_CatalogueControl control;
     void *candidate_storage;
+    struct TitleIndex *index;
     unsigned long candidate_count, candidate_capacity;
     size_t candidate_bytes;
     unsigned char query[WHDF_SEARCH_TEXT_CAP];
@@ -703,6 +704,11 @@ static WHDF_CatalogueCode scan_accelerated(
     return WHDF_CAT_OK;
 }
 
+/* The standalone diagnostics also compile this translation unit. */
+static int candidate_hit(const WHDF_SearchV2Session *search,
+                         const unsigned char *titles, unsigned long index);
+#include "contains_index.h"
+
 static WHDF_CatalogueCode scan(
     WHDF_SearchV2Session *search, unsigned long skip,
     WHDF_SearchRow *rows, size_t capacity, int complete,
@@ -711,6 +717,9 @@ static WHDF_CatalogueCode scan(
     if (search->accelerated && search->mode != WHDF_SEARCH_CONTAINS)
         return scan_accelerated(search, skip, rows, capacity, complete,
                                 produced, matched, store);
+    if (search->index && (search->index->kind != WHDF_INDEX_PAIRS ||
+                          search->query_length > 1))
+        return scan_index(search, skip, rows, capacity, produced, matched, store);
     if (MATCH_TRIAL && search->accelerated)
         return scan_titles(search, skip, rows, capacity, complete,
                            produced, matched, store);
@@ -959,6 +968,7 @@ void whdf_search_v2_close(WHDF_SearchV2Session **search)
     if (search && *search) {
         WHDF_SearchV2Session *value = *search;
         *search = NULL;
+        free_index(value->index);
         whdf_free(value->candidate_storage);
         whdf_free(value);
     }

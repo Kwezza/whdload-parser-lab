@@ -9,6 +9,28 @@
 
 typedef struct WHDF_SearchV2Session WHDF_SearchV2Session;
 
+/* Optional resident Contains accelerators. The index ceiling is separate
+ * from result storage and includes all index-owned project allocations. */
+typedef enum WHDF_SearchV2Index {
+    WHDF_INDEX_NONE = 0,
+    WHDF_INDEX_CHARS,
+    WHDF_INDEX_PAIRS,
+    WHDF_INDEX_TEXT
+} WHDF_SearchV2Index;
+
+typedef struct WHDF_SearchV2IndexInfo {
+    WHDF_SearchV2Index selected;
+    size_t bytes;
+    WHDF_CatalogueCode fallback;
+} WHDF_SearchV2IndexInfo;
+
+/* Call once after opening an AUTO session, before the first query.
+ * Insufficient space or unsupported dimensions leave normal scanning
+ * available and report the reason in info. A cancelled build can retry. */
+WHDF_CatalogueCode whdf_search_v2_prepare_index(
+    WHDF_SearchV2Session *search, WHDF_SearchV2Index kind,
+    size_t ceiling, WHDF_SearchV2IndexInfo *info);
+
 typedef enum WHDF_SearchV2StorageStrategy {
     WHDF_SEARCH_V2_STORAGE_AUTO = 0,
     WHDF_SEARCH_V2_STORAGE_DISABLED,

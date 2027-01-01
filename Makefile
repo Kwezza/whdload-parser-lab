@@ -310,3 +310,7 @@ $(BUILD)/tests/contains_test.o: src/catalogue/search_v2.c src/catalogue/title_sp
 
 $(BUILD)/contains_test$(EXT): $(CATALOGUE_READER_V2) $(BUILD)/tests/contains_test.o $(MATCH_OBJECT)
 	$(CC) $(LDFLAGS) $^ -o $@
+
+# Private index code is shared by the engine and direct-include diagnostics.
+$(BUILD)/src/catalogue/search_v2.o $(BUILD)/benchmarks/search_pairs.o $(BUILD)/benchmarks/search_cost.o $(BUILD)/tests/contains_test.o: src/catalogue/contains_index.h include/search_v2.h
+$(BUILD)/src/cli/catalogue_browse.o $(BUILD)/tests/search_v2_test.o: include/search_v2.h

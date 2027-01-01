@@ -54,7 +54,9 @@ typedef struct BrowseClient {
     WHDF_SearchContinuation continuation;
     WHDF_SearchRow rows[BROWSE_PAGE_MAX];
     unsigned long matches;
-    size_t cache_budget;
+    size_t cache_budget, index_budget;
+    WHDF_SearchV2Index index_kind;
+    WHDF_SearchV2IndexInfo index_info;
     WHDF_SearchV2StoragePolicy v2_policy;
     WHDF_SearchV2StorageInfo storage;
 #if WHDF_MEMDEBUG
@@ -291,6 +293,14 @@ static int timing_storage(BrowseClient *client)
 {
     if (!client->timing_enabled || !client->v2)
         return 1;
+    if (client->index_kind && fprintf(client->timing_stream,
+            "{\"type\":\"index\",\"requested\":%d,\"selected\":%d,"
+            "\"ceiling\":%lu,\"bytes\":%lu,\"fallback\":%d}\n",
+            (int)client->index_kind, (int)client->index_info.selected,
+            (unsigned long)client->index_budget,
+            (unsigned long)client->index_info.bytes,
+            (int)client->index_info.fallback) < 0)
+        return 0;
     return fprintf(
         client->timing_stream,
         "{\"type\":\"storage\",\"requested\":%d,\"selected\":%d,"
@@ -591,6 +601,13 @@ static int open_catalogue(BrowseClient *client, const char *path)
             code = whdf_search_v2_open_policy(
                 client->catalogue_v2, &options, &client->v2_policy,
                 &client->storage, &client->search_v2);
+            if (code == WHDF_CAT_OK && client->index_kind) {
+                BrowseInstant start = browse_clock_now();
+                code = whdf_search_v2_prepare_index(client->search_v2,
+                    client->index_kind, client->index_budget, &client->index_info);
+                if (!timing_record(client, "index_prepare", start, 1))
+                    code = WHDF_CAT_IO;
+            }
 #if WHDF_MEMDEBUG
             if (client->fail_search_set)
                 whdf_mem_clear_failure();
@@ -862,6 +879,7 @@ static int usage(void)
             "usage: catalogue_browse [--v2] [--page-size 1..20] "
             "[--cache 0..2147483647] "
             "[--cache-policy auto|disabled|page|packed|bitmap] "
+            "[--index chars|pairs|text --index-budget bytes] "
             "[--timing-file file.jsonl] file.cat\n"
             "commands: query <literal>, mode starts|contains|exact, clear, "
             "next, restart, inspect <row>, pack <name-or-file>, quit\n");
@@ -872,7 +890,7 @@ int main(int argc, char **argv)
 {
     BrowseClient client;
     const char *path = NULL, *timing_path = NULL;
-    int index, status;
+    int index, status, have_index_budget = 0;
     memset(&client, 0, sizeof(client));
     client.page_size = 20;
     client.v2_policy.strategy = WHDF_SEARCH_V2_STORAGE_AUTO;
@@ -895,6 +913,21 @@ int main(int argc, char **argv)
                    parse_storage(argv[++index],
                                  &client.v2_policy.strategy)) {
             ;
+        } else if (!strcmp(argv[index], "--index") && index + 1 < argc) {
+            const char *kind = argv[++index];
+            if (!strcmp(kind, "chars"))
+                client.index_kind = WHDF_INDEX_CHARS;
+            else if (!strcmp(kind, "pairs"))
+                client.index_kind = WHDF_INDEX_PAIRS;
+            else if (!strcmp(kind, "text"))
+                client.index_kind = WHDF_INDEX_TEXT;
+            else
+                return usage();
+        } else if (!strcmp(argv[index], "--index-budget") &&
+                   index + 1 < argc &&
+                   parse_unsigned(argv[++index], 0x7fffffffUL,
+                                  &client.index_budget)) {
+            have_index_budget = 1;
         } else if (!strcmp(argv[index], "--timing-file") &&
                    index + 1 < argc) {
             timing_path = argv[++index];
@@ -913,7 +946,8 @@ int main(int argc, char **argv)
             return usage();
         }
     }
-    if (!path ||
+    if (!path || !!client.index_kind != have_index_budget ||
+        (!client.v2 && client.index_kind) ||
         (!client.v2 && client.v2_policy.strategy !=
                          WHDF_SEARCH_V2_STORAGE_AUTO))
         return usage();
