@@ -10,7 +10,7 @@ Use this file in the repository root to hand work between chats. The repository 
 | Branch | rewrite/whdfetch |
 | Last completed | 5E.1G.1 — ordinary open profiling, b43ed9e |
 | Active work | None in progress. Production integration deferred. |
-| Next task | **5E.1G.2 — compare precomputed and runtime search indexes** |
+| Next task | **5E.1G.1A — implement and measure faster resident validation** |
 | Blockers | None known for the isolated experiment. Production selection remains deferred. |
 | Main performance issue | One-map READY 50.19 s, index preparation 26.45 s. Separate reader trial 16.88 s plain, validation 16.53 s observed. |
 
@@ -78,7 +78,48 @@ bytes, resident offline operation, memory tracking and production defaults.
 - [x] Measure Games on WinUAE6804 using the working agreement. Separate cold launches from repeated work. Report sample counts, ranges, peaks and limitations.
 - [x] Document avoidable work and recommendations. Leave precomputed indexes and profile restoration to later stages. Update status, decisions and this sheet.
 
-## Next | 5E.1G.2 — precomputed search indexes
+## Turning findings into working improvements
+
+Use the forward queue as the single list of work. Prioritise correctness
+and data safety, then measured impact on the targets below, implementation
+risk and dependencies. Keep one active stage. Group related findings into
+that stage or an existing queue row. Avoid opening a new study for each idea.
+
+1. Start with the last accepted build. Record its commit, a reproducible
+   baseline and the behaviour or cost to improve. State what would make
+   the change worth keeping and which regressions would rule it out.
+2. For an improvement task, implement a candidate and test it against that
+   baseline. A report alone cannot close it. If diagnosis was the whole
+   task, assign its actionable findings before choosing the next task.
+3. Give each material finding one outcome in its stage entry. **Adopted**
+   requires a commit in the intended working path, regression tests and
+   evidence. **Rejected** needs a reason. **Deferred** needs a specific
+   trigger and destination stage. For a **blocked** change name the
+   dependency or permission needed. Keep minor ideas in the report.
+4. Carry accepted changes into subsequent builds and rerun the combined
+   workload. Record actual READY, memory and correctness alongside phase
+   timings. Never add savings from separate trials or count experimental
+   results as production gains. If evidence is inconclusive, retain the
+   baseline and identify what new evidence would justify another attempt.
+5. Where integration is already authorised, include it and its verification
+   in scope. Otherwise retain a reproducible candidate and put a specific
+   integration decision in the queue before unrelated feature work. State
+   the exact approval needed in the handover. This rule grants no new
+   production, format or publishing authority.
+
+## Next | 5E.1G.1A — implement and measure faster resident validation
+
+The [open trial](docs/CATALOGUE_V2_STAGE5E1G1.md) found that ordinary
+open alone exceeds the READY target. Act on that result before adding
+index validation. Use fresh ignored build/e1g1a and an isolated reader
+candidate. Preserve the production reader, catalogue bytes and defaults.
+
+- [ ] Establish a matched plain-reader baseline. Implement reuse of the raw title prefix and test whether the second title-header walk can be reduced safely. Measure the changes separately where practical.
+- [ ] Preserve all structural checks, error handling, cancellation, bounded allocations and offline queries. Compare all five packs, malformed images, allocation failure, cleanup and query parity. Run make verify.
+- [ ] Compare uninstrumented builds on WinUAE6804 with alternating paired Games launches. Record first and repeat ranges, peak bytes and end-to-end READY with the same method 3 workload. Use phase timers only to explain differences.
+- [ ] Keep a tested candidate only for a repeatable gain beyond run variation without correctness or memory regressions. Record the commit, before/after results and integration decision. If it fails, document why and retain the baseline.
+
+## Planned | 5E.1G.2 — precomputed search indexes
 
 Read the [open trial](docs/CATALOGUE_V2_STAGE5E1G1.md) and
 [optional index report](docs/CATALOGUE_V2_STAGE5E1E.md). Use a fresh
@@ -87,7 +128,7 @@ lazy baseline. Defer profile restoration and production changes.
 
 - [ ] Compare precomputed search indexes with runtime construction. Measure storage, validation, load time, memory, READY and query parity.
 - [ ] Check missing, stale, damaged and incompatible data, allocation failure, cleanup and safe fallback. Preserve validated resident offline browsing.
-- [ ] Compare all five packs on host and Games on WinUAE6804. Account for ordinary open separately. Recommend a format strategy from evidence.
+- [ ] Compare all five packs on host and Games on WinUAE6804. Account for ordinary open separately. Implement a loadable candidate, compare whole-startup results and record the adoption or rejection decision before proposing a format change.
 - [ ] Record commands, results and limitations. Update status, decisions and this sheet.
 
 Targets remain under 10 s READY, 2 s initial evaluation, 100 ms cached switches, 50 ms typical counts and 250 ms worst tested counts.
@@ -100,8 +141,10 @@ The following order is proposed. Revise it as evidence changes. Earlier notes us
 |---|---|---|
 | Done | 5E.1F.3 | [Selector safeguards and combined cache trial](docs/CATALOGUE_V2_STAGE5E1F3.md). |
 | Done | 5E.1G.1 | [Open and validation profile](docs/CATALOGUE_V2_STAGE5E1G1.md). |
-| Next | 5E.1G.2 | Test precomputed search indexes against runtime construction. Measure storage, validation, load time, stale-data rejection and fallback. Decide format strategy only after evidence. |
+| Next | 5E.1G.1A | Reduce repeated title work and verify the effect on ordinary open and READY. |
+| Planned | 5E.1G.2 | Test precomputed search indexes against runtime construction. Measure storage, validation, load time, stale-data rejection and fallback. Decide format strategy only after evidence. |
 | Planned | 5E.1G.3 | Reduce initial compatibility evaluation and profile restoration costs. Compare selective updates and recent-profile caching if justified. |
+| Conditional | Reader and index integration | When a candidate qualifies, seek any required approval for that specific change. Integrate and rerun parity, failure and READY checks before claiming delivery. Record unresolved approvals at qualification. |
 | Planned | 5E.1H | Final comparative qualification of shortlisted options. Cover low memory, fragmentation, cancellation, stack, full result parity and reproducible 68000 timings. Flag untested configurations. |
 | Deferred | Production milestone 6 | Once authorised, integrate profile binding, explanations, selection, manual alternatives and owned plans. Confirm settings and defaults with evidence. |
 | Deferred | Release and extensions | Reconcile outstanding importer, recovery and constrained-machine checks against the specification. Package and validate before separately scoped UI, publishing or installed-state work. |
@@ -113,7 +156,7 @@ The following order is proposed. Revise it as evidence changes. Earlier notes us
 2. Append a dated entry below. Link the report, record implementation commits, evidence paths, commands and pass/fail outcomes. Include regressions, untested cases and decisions still open.
 3. Update docs/STATUS.md and relevant technical reports. Record durable decisions in docs/DECISIONS.md. Keep generated evidence out of Git.
 4. Check links, git diff --check and git status -sb. Commit focused local changes including the sheet. Reference the preceding implementation commit rather than trying to include the sheet's own commit hash.
-5. Tell the user what changed, what remains and which task to start next. Refresh any requested download copy from the repository version.
+5. Distinguish delivered changes from experiments. Report the before/after result or state that the working build is unchanged. Tell the user what changed, what remains and which task to start next. Refresh any requested download copy from the repository version.
 
 ### Progress log
 
@@ -145,12 +188,20 @@ First turn expired during the unattended job. Use 600 s on rerun.
 Turn released, pause restored. No cold-media or hardware qualification.
 Next 5E.1G.2.
 
+**1 January 2027 | Planning revision after 5E.1G.1.** Added implementation
+and adoption checks. 5E.1G.1A now precedes 5E.1G.2. Defer file buffering
+work unless a new storage profile shows I/O is material at qualification.
+Index construction remains assigned to 5E.1G.2 and initial evaluation to
+5E.1G.3. Documentation only. No new speedup or production change.
+
 ### Copy for each subsequent session
 
 ~~~text
 Date and stage | Complete / In progress / Blocked
 Baseline and implementation commits |
-Changes and decisions |
+Working build and candidate commits |
+Before and after, including combined READY and memory where relevant |
+Findings adopted, rejected, deferred or blocked, with reasons and destination |
 Checks run, results and measurements |
 Report and raw evidence |
 Remaining risks or blockers |
