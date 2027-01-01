@@ -34,6 +34,27 @@ git status -sb
 git log -8 --oneline
 ~~~
 
+### Whole-engine optimisation principle
+
+Apply this principle to every task. Trace the cost or limitation through
+the database lifecycle, from source import and parsing through catalogue
+creation, file layout, loading, validation, indexing, search and selection.
+Consider where the work belongs. In particular, ask whether the writer
+can compute something once or arrange records so the 68000 does less work
+on every open or query. Revisit earlier design decisions when evidence
+supports a better approach.
+
+Compare credible alternatives against the same workload. Weigh one-time
+build time and memory, catalogue size and compatibility against recurring
+startup time, peak Amiga memory and query latency. Record why the chosen
+approach benefits the complete system. Preserve runtime checks needed to
+reject damaged or incompatible data, validated offline use and safe fallback.
+
+Implement the best supported option within the authorised stage. If it
+requires a wider writer, format or production change, identify the exact
+change, compatibility plan, evidence and approval needed in the forward
+queue. Keep the current format and defaults until a change is authorised.
+
 ## Completed work and evidence
 
 Earlier groundwork included the parser and editable definitions, v1 catalogue, v2 writer and resident reader, independent reference checks, 5D scripted browsing and 5E/5E.1 performance diagnosis. See [project history](docs/STATUS.md) and [68000 research](docs/SEARCH_68000_RESEARCH.md). Later experimental results below include work completed in follow-on sessions and reviewed here.
@@ -114,6 +135,7 @@ open alone exceeds the READY target. Act on that result before adding
 index validation. Use fresh ignored build/e1g1a and an isolated reader
 candidate. Preserve the production reader, catalogue bytes and defaults.
 
+- [ ] Trace repeated title work back to the catalogue writer and record layout. Identify what can be computed once and what the reader must independently verify. Use that comparison to guide the reader trial and route any format proposal through the forward queue.
 - [ ] Establish a matched plain-reader baseline. Implement reuse of the raw title prefix and test whether the second title-header walk can be reduced safely. Measure the changes separately where practical.
 - [ ] Preserve all structural checks, error handling, cancellation, bounded allocations and offline queries. Compare all five packs, malformed images, allocation failure, cleanup and query parity. Run make verify.
 - [ ] Compare uninstrumented builds on WinUAE6804 with alternating paired Games launches. Record first and repeat ranges, peak bytes and end-to-end READY with the same method 3 workload. Use phase timers only to explain differences.
@@ -193,6 +215,10 @@ and adoption checks. 5E.1G.1A now precedes 5E.1G.2. Defer file buffering
 work unless a new storage profile shows I/O is material at qualification.
 Index construction remains assigned to 5E.1G.2 and initial evaluation to
 5E.1G.3. Documentation only. No new speedup or production change.
+
+**1 January 2027 | Whole-engine optimisation.** Added a standing rule to
+consider where work belongs across the database lifecycle. Applied it to
+5E.1G.1A. The next task and production boundaries remain unchanged.
 
 ### Copy for each subsequent session
 
