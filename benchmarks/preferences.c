@@ -564,6 +564,9 @@ int main(int argc, char **argv)
 #ifdef SELECTOR
     int changes[] = {0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 8, 9};
     int limit;
+#if WHDF_MEMDEBUG
+    int recovery = argc == 7 && !strcmp(argv[6], "retry");
+#endif
 #else
     int changes[] = {0, 0, 1, 0, 2, 0, 3};
 #endif
@@ -573,8 +576,12 @@ int main(int argc, char **argv)
 #endif
 #ifdef SELECTOR
     CHECK(argc == 6 || argc == 7);
-    if (argc == 7)
-        cache_limit = strtoul(argv[6], NULL, 10);
+    if (argc == 7) {
+#if WHDF_MEMDEBUG
+        if (!recovery)
+#endif
+            cache_limit = strtoul(argv[6], NULL, 10);
+    }
 #else
     CHECK(argc == 6);
 #endif
@@ -675,6 +682,29 @@ int main(int argc, char **argv)
 #if WHDF_MEMDEBUG || WHDF_MEMPROFILE
     stats = whdf_mem_stats();
     CHECK(stats.allocations == allocations);
+#endif
+#if defined(SELECTOR) && WHDF_MEMDEBUG
+    /* Measure a failed replacement, uncached page and same-lane retry
+     * separately from the paired release launches. Lane 7 is unbundled. */
+    if (recovery) {
+        CHECK(!audit && (method == 3 || method == 5) && winners);
+        for (i = 0; i < 3; ++i) {
+            p = i == 2 ? LANE_MAIN : 7;
+            if (!i)
+                whdf_mem_fail_after(0, 0);
+            start = now();
+            CHECK(change(p, method, 0, 0));
+            built = now();
+            whdf_mem_clear_failure();
+            CHECK((bitmap != NULL) == (i != 0));
+            CHECK((winners != NULL) == (i != 0));
+            printf("RECOVER %d %lu %lu\n", p, built - start, members);
+            allocations = whdf_mem_stats().allocations;
+            query("ISHAR3", 1, 0);
+            CHECK(whdf_mem_stats().allocations == allocations);
+        }
+        method = -1;
+    }
 #endif
     if (method >= 0) {
         WHDF_SearchContinuation stale;

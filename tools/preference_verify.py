@@ -14,7 +14,7 @@ from preference_reference import inventory, profiles, select
 from preference_guest import runs
 from search_indexes import TERMS
 
-selector = combined = False
+selector = combined = retry = False
 extra = ["ISHAR3", "AMBERMOON", "SOCCERKID", "ACEBALL", "1869"]
 edits = ["-", "L", "next", "LO", "LOT", "LOTU", "LOTUS", "LOTU", "LOT"]
 
@@ -195,12 +195,20 @@ def guest_sample(path, oracle, method, index, dense):
         labels += ["L", "L"]
         if combined or method in (1, 4):
             switches += [0, 4, 0, 5, 0, 6, 0, 7, 8, 9]
+    if retry:
+        switches = [7, 7, 0]
     seq = labels + ["ISHAR3"] * len(switches)
     seen, changes = 0, 0
     for line in lines[1:-1]:
         tag, *fields = line.split()
         if tag == "R":
             rows.append(tuple(map(int, fields[:2])))
+        elif retry and tag == "RECOVER":
+            p, ticks, n = map(int, fields)
+            assert p == switches[changes] and seen == len(labels) + changes
+            assert n == (len(oracle.wins[p]) if changes else 0)
+            record(f"switch{changes}.", [ticks], "profile")
+            changes += 1
         elif tag == "CHANGE":
             p, cold, reindex, n, size = map(int, fields)
             assert p == switches[changes] and seen == len(labels) + changes
@@ -279,6 +287,8 @@ def guest(root, partial):
     with (root / "summary.tsv").open("w") as f:
         print("cache", "metric", "n", "median", "min", "max", sep="\t", file=f)
         caches = () if "maps" in results else (3, 2) if selector else (1, 2)
+        if retry:
+            caches = ()
         for cache in ((3, 5) if combined else caches):
             data = [results[f"p{cache}{i}"] for i in range(6)]
             for metric in data[0]:
@@ -309,14 +319,18 @@ if __name__ == "__main__":
     parser.add_argument("--selector", action="store_true")
     parser.add_argument("--probe", action="store_true")
     parser.add_argument("--combined", action="store_true")
+    parser.add_argument("--retry", action="store_true")
     args = parser.parse_args()
+    retry = args.retry
     combined = args.combined
-    if args.selector or args.probe or combined:
+    if args.selector or args.probe or combined or retry:
         selector = True
         from selector_reference import inventory, profiles, select
         from selector_guest import runs
 
-        if combined:
+        if retry:
+            from selector_guest import retry_runs as runs
+        elif combined:
             from selector_guest import combined_runs as runs
         elif args.probe:
             from selector_guest import probe_runs as runs

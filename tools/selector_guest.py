@@ -34,9 +34,17 @@ for k in (3, 5):
     combined_runs[f"mem{k}"] = (k, 4, 0)
 
 
+retry_runs = {"mem3": (3, 4, 0), "mem5": (5, 4, 0)}
+
+
 def stage(root, campaign=runs):
     root.mkdir()
-    for mode, name in (("release", "pr"), ("profile", "pm")):
+    binaries = (("release", "pr"), ("profile", "pm"))
+    options = (8192,) if campaign is combined_runs else ()
+    if campaign is retry_runs:
+        binaries = (("debug", "pm"),)
+        options = ("retry",)
+    for mode, name in binaries:
         shutil.copyfile(Path("build/amiga") / mode / "selector", root / name)
     shutil.copyfile(root.parent / "Games.v2.cat", root / "games")
     with (root / "run").open("w", newline="\n") as f:
@@ -53,7 +61,7 @@ def stage(root, campaign=runs):
                 "games",
                 *args,
                 0,
-                *((8192,) if campaign is combined_runs else ()),
+                *options,
                 file=f,
             )
         print("Avail >done", file=f)
@@ -61,4 +69,6 @@ def stage(root, campaign=runs):
 
 if __name__ == "__main__":
     campaign = probe_runs if "--probe" in sys.argv else runs
-    stage(Path(sys.argv[1]), combined_runs if "--combined" in sys.argv else campaign)
+    if "--combined" in sys.argv:
+        campaign = combined_runs
+    stage(Path(sys.argv[1]), retry_runs if "--retry" in sys.argv else campaign)
