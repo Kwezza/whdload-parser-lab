@@ -36,6 +36,7 @@ flags = dict(
 
 def inventory(path):
     d, groups = old.inventory(path)
+    extensions = {e["offset"]: e["payload"] for e in d["extensions"]["rows"]}
     languages = {
         1 << (x["id"] - 1): x["description"].decode("latin1")
         for x in d["definitions"]
@@ -45,6 +46,10 @@ def inventory(path):
         for r in group:
             a = d["archives"][r["id"]]
             facts = r["evidence"]
+            payload = extensions.get(d["variants"][r["id"]]["extension_offset"], b"")
+            # The earlier trace omits occurrence counts. Keep them in the
+            # multiset so coalesced repetitions remain distinguishable.
+            counts = [old.u16(payload, i + 11) for i in range(6, len(payload), 13)]
             conflicts = {x[0] for x in facts if x[5]}
             clean = [x for x in facts if not x[5]]
             if len({x[1] for x in clean if x[0] == 9}) > 1:
@@ -96,9 +101,12 @@ def inventory(path):
                     r["version"],
                     r["mask"],
                     tuple(
-                        tuple(x)
-                        for x in facts
-                        if x[0] not in (8, 23) and not (x[0] == 6 and x[-1] == low)
+                        sorted(
+                            (*x, count)
+                            for x, count in zip(facts, counts, strict=True)
+                            if x[0] not in (8, 23)
+                            and not (x[0] == 6 and x[-1] == low)
+                        )
                     ),
                 ),
             )

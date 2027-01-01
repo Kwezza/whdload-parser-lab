@@ -25,6 +25,15 @@ probe_runs = dict(
 )
 
 
+# The explicit byte ceiling requests the full switch sequence for lazy.
+combined_runs = {"warm": (5, 4, 0)}
+for i in range(6):
+    for k in ((3, 5) if i % 2 == 0 else (5, 3)):
+        combined_runs[f"p{k}{i}"] = (k, 4, 0)
+for k in (3, 5):
+    combined_runs[f"mem{k}"] = (k, 4, 0)
+
+
 def stage(root, campaign=runs):
     root.mkdir()
     for mode, name in (("release", "pr"), ("profile", "pm")):
@@ -44,10 +53,12 @@ def stage(root, campaign=runs):
                 "games",
                 *args,
                 0,
+                *((8192,) if campaign is combined_runs else ()),
                 file=f,
             )
         print("Avail >done", file=f)
 
 
 if __name__ == "__main__":
-    stage(Path(sys.argv[1]), probe_runs if "--probe" in sys.argv else runs)
+    campaign = probe_runs if "--probe" in sys.argv else runs
+    stage(Path(sys.argv[1]), combined_runs if "--combined" in sys.argv else campaign)

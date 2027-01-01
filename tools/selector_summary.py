@@ -10,11 +10,11 @@ def report(root):
     data = json.loads((root / "results.json").read_text())
     pairs = "p30" in data
     if pairs:
-        for method in (2, 3):
+        for method in ((3, 5) if "p50" in data else (2, 3)):
             trials = [data[f"p{method}{i}"] for i in range(6)]
-            print("eager" if method == 2 else "lazy")
+            print({2: "eager", 3: "lazy", 5: "maps + lazy"}[method])
             keys = ["open", "filter", "prepare", "ready", "fresh"]
-            keys += [f"switch{i}.profile" for i in range(6)]
+            keys += [f"switch{i}.profile" for i in range(16 if "p50" in data else 6)]
             for i in (0, 21, 22, 23, 30, 31):
                 keys.extend(
                     f"q{i}.{k}"

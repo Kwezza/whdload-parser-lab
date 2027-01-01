@@ -9,7 +9,7 @@ import sys
 selector = sys.argv[1:] == ["selector"]
 if selector:
     from selector_profiles import profiles
-out = Path("build/e1f1" if selector else "build/e1f")
+out = Path("build/e1f3" if selector else "build/e1f")
 out.mkdir(exist_ok=True)
 src = Path("src/catalogue")
 

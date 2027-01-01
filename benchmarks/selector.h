@@ -22,42 +22,82 @@ typedef struct {
 static unsigned en, fr, de, aga, ecs, ocs, pal, ntsc, lowmem, cd32;
 static Choice group[64];
 
-/* V2 stores descriptions and IDs but no token strings. Bind local references
- * once. Missing vocabulary has no explicit matches on a sparse image. */
-static void bind(void)
+/* Closed vocabulary for the fields interpreted by this experiment.
+ * Sparse packs may omit entries. References are local to this image.
+ * A new spelling needs explicit review, even for an unranked value. */
+static int bind(void)
 {
-    unsigned i;
+    static const struct {
+        unsigned field;
+        const char *name;
+        unsigned *target;
+    } terms[] = {
+        {0, "English", &en},
+        {0, "German", &de},
+        {0, "French", &fr},
+        {0, "Croatian", NULL},
+        {0, "Czech", NULL},
+        {0, "Danish", NULL},
+        {0, "Dutch", NULL},
+        {0, "Finnish", NULL},
+        {0, "Greek", NULL},
+        {0, "Italian", NULL},
+        {0, "Polish", NULL},
+        {0, "Spanish", NULL},
+        {0, "Swedish", NULL},
+        {1, "Advanced Graphics Architecture", &aga},
+        {1, "Enhanced Chip Set", &ecs},
+        {1, "Original Chip Set", &ocs},
+        {2, "Commodore CD32", &cd32},
+        {2, "Arcadia Systems", NULL},
+        {2, "C.D. Express Cubo CD32", NULL},
+        {2, "Commodore CDTV", NULL},
+        {2, "Grand Products Up Scope", NULL},
+        {6, "Designed for low memory systems", &lowmem},
+        {6, "AVI", NULL},
+        {6, "Aminet", NULL},
+        {6, "Censored", NULL},
+        {6, "Kernal Version", NULL},
+        {6, "NONAGA", NULL},
+        {6, "No Intro", NULL},
+        {6, "No Movie", NULL},
+        {6, "Uncensored", NULL},
+        {9, "NTSC 60Hz", &ntsc},
+        {9, "PAL", &pal},
+        {9, "Synthetic PAL", &pal},
+    };
+    Byte seen[sizeof(terms) / sizeof(terms[0])];
+    unsigned i, k, used = 0;
     WHDF_CatalogueV2DefinitionView d;
+    memset(seen, 0, sizeof(seen));
+    en = fr = de = aga = ecs = ocs = pal = ntsc = lowmem = cd32 = 0;
     for (i = 1; i <= whdf_catalogue_v2_definition_count(cat); ++i) {
+        unsigned value = i;
         OK(whdf_catalogue_v2_definition(cat, i, &d));
-#define IS(fieldno, s)                                                                 \
-    (d.field == (fieldno) && d.description_length == sizeof(s) - 1 &&                  \
-     !memcmp(d.description, s, sizeof(s) - 1))
-        if (d.field == 0 && d.external_id && d.external_id <= 16) {
-            unsigned bit = 1U << (d.external_id - 1);
-            if (IS(0, "English"))
-                en = bit;
-            if (IS(0, "German"))
-                de = bit;
-            if (IS(0, "French"))
-                fr = bit;
+        if (d.field != 0 && d.field != 1 && d.field != 2 && d.field != 6 && d.field != 9)
+            continue;
+        if (!d.field) {
+            if (!d.external_id || d.external_id > 16)
+                return 0;
+            value = 1U << (d.external_id - 1);
+            if (used & value)
+                return 0;
+            used |= value;
         }
-        if (IS(1, "Advanced Graphics Architecture"))
-            aga = i;
-        if (IS(1, "Enhanced Chip Set"))
-            ecs = i;
-        if (IS(1, "Original Chip Set"))
-            ocs = i;
-        if (IS(9, "NTSC 60Hz"))
-            ntsc = i;
-        if (IS(9, "PAL") || IS(9, "Synthetic PAL"))
-            pal = i;
-        if (IS(6, "Designed for low memory systems"))
-            lowmem = i;
-        if (IS(2, "Commodore CD32"))
-            cd32 = i;
-#undef IS
+        for (k = 0; k < sizeof(seen); ++k)
+            if (terms[k].field == d.field && strlen(terms[k].name) == d.description_length &&
+                !memcmp(terms[k].name, d.description, d.description_length))
+                break;
+        if (k == sizeof(seen) || seen[k])
+            return 0;
+        seen[k] = 1;
+        if (terms[k].target) {
+            if (*terms[k].target)
+                return 0;
+            *terms[k].target = value;
+        }
     }
+    return 1;
 }
 
 /* Keep the complete evidence stream (including strength and conflicts).
@@ -172,7 +212,7 @@ static void evaluate(UL id, Choice *a)
     a->rank = a->unknown * 256 + a->lang * 32 + a->video * 8 + a->chip * 2 + a->edition;
 }
 
-/* Compare all retained features conservatively in stored order. */
+/* Skip memory and archive identity when comparing siblings. */
 static const Byte *feature(Facts *f, unsigned *i)
 {
     while (*i < f->count) {
@@ -183,18 +223,30 @@ static const Byte *feature(Facts *f, unsigned *i)
     }
     return NULL;
 }
+/* Multiset equality without temporary storage. Compare multiplicities
+ * for each retained fact and reject any additional facts by total count. */
 static int same(Facts *a, Facts *b)
 {
-    unsigned i = 0, j = 0;
+    unsigned i = 0, j = 0, left = 0, right = 0;
+    const Byte *x, *y;
     if (a->mask != b->mask || a->v.version_index != b->v.version_index)
         return 0;
-    for (;;) {
-        const Byte *x = feature(a, &i), *y = feature(b, &j);
-        if (!x || !y)
-            return x == y;
-        if (memcmp(x, y, 13))
+    while ((x = feature(a, &i)) != NULL) {
+        unsigned u = 0, v = 0;
+        ++left;
+        j = 0;
+        while ((y = feature(a, &j)) != NULL)
+            u += !memcmp(x, y, 13);
+        j = 0;
+        while ((y = feature(b, &j)) != NULL)
+            v += !memcmp(x, y, 13);
+        if (u != v)
             return 0;
     }
+    j = 0;
+    while (feature(b, &j))
+        ++right;
+    return left == right;
 }
 static int newer(unsigned u, unsigned v)
 {
@@ -272,6 +324,16 @@ static UL member(UL title)
     return NONE;
 }
 
+/* Only an equally certain equivalent sibling can displace a candidate. */
+static int dominates(Choice *a, Choice *b, unsigned reduced)
+{
+    Facts *x = &a->f, *y = &b->f;
+    return a->unknown == b->unknown &&
+           (x->low != y->low ? y->low == reduced
+                             : reduced && y->label && y->label < x->label) &&
+           same(x, y);
+}
+
 /* Eliminate dominated siblings before global ranking. An unlabelled entry
  * cannot bridge two numeric alternatives into a non-transitive ordering. */
 static UL resolve(UL title)
@@ -284,23 +346,40 @@ static UL resolve(UL title)
     unsigned reduced = profile.mode == LOW || (profile.mode == AUTO && !profile.fast &&
                                                profile.chip + profile.other <= 2048);
     OK(whdf_catalogue_v2_title(cat, title, &t));
-    CHECK(t.variant_count <= 64);
+    /* Large groups stream through three scratch slots. Re-evaluate
+     * resident siblings instead of allocating during a page request. */
+    if (t.variant_count > 64) {
+        for (i = 0; i < t.variant_count; ++i) {
+            evaluate(t.first_variant + i, group);
+            if (group[0].reason)
+                continue;
+            if (profile.mode != IGNORE) {
+                for (j = 0; j < t.variant_count; ++j) {
+                    if (i == j)
+                        continue;
+                    evaluate(t.first_variant + j, group + 1);
+                    if (!group[1].reason && dominates(group, group + 1, reduced))
+                        break;
+                }
+                if (j < t.variant_count)
+                    continue;
+            }
+            if (!n || ahead(title, group, group + 2)) {
+                group[2] = group[0];
+                n = 1;
+            }
+        }
+        return n ? group[2].id : NONE;
+    }
     for (i = 0; i < t.variant_count; i++) {
         evaluate(t.first_variant + i, &group[n]);
         if (!group[n].reason)
             n++;
     }
     for (i = 0; i < n; i++) {
-        Choice *a = &group[i];
-        Facts *x = &a->f;
         if (profile.mode != IGNORE) {
             for (j = 0; j < n; j++) {
-                Facts *y = &group[j].f;
-                if (i == j || a->unknown != group[j].unknown)
-                    continue;
-                if ((x->low != y->low ? y->low == reduced
-                                      : reduced && y->label && y->label < x->label) &&
-                    same(x, y))
+                if (i != j && dominates(group + i, group + j, reduced))
                     break;
             }
             if (j < n)
@@ -363,8 +442,8 @@ static UL cache_bytes(int method, int slot, UL n)
 {
     UL bytes = (n + 7) / 8;
     if (slot >= 0)
-        return 5 * bytes;
-    if (method == 2 || method == 3)
+        return 5 * bytes + (method == 5 ? 2 * n : 0);
+    if (method == 2 || method == 3 || method == 5)
         return bytes + 2 * n;
     return bytes;
 }

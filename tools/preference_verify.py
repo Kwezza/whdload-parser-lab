@@ -14,7 +14,7 @@ from preference_reference import inventory, profiles, select
 from preference_guest import runs
 from search_indexes import TERMS
 
-selector = False
+selector = combined = False
 extra = ["ISHAR3", "AMBERMOON", "SOCCERKID", "ACEBALL", "1869"]
 edits = ["-", "L", "next", "LO", "LOT", "LOTU", "LOTUS", "LOTU", "LOT"]
 
@@ -108,8 +108,10 @@ def host(path, exe):
     ]
     if selector:
         configs += [(4, 4, 0), (3, 0, 0)]
+    if combined:
+        configs += [(5, 4, 0), (5, 0, 0)]
     for method, index, dense in configs:
-        zero = selector and method == 3 and index == 0
+        zero = selector and method in (3, 5) and index == 0
         for size in (1, 10, 20):
             args = [exe, path, str(method), str(index), str(dense), str(size)]
             if zero:
@@ -191,7 +193,7 @@ def guest_sample(path, oracle, method, index, dense):
     switches = [] if p < 0 else [0, 1, 0, 2, 0, 3]
     if selector:
         labels += ["L", "L"]
-        if method in (1, 4):
+        if combined or method in (1, 4):
             switches += [0, 4, 0, 5, 0, 6, 0, 7, 8, 9]
     seq = labels + ["ISHAR3"] * len(switches)
     seen, changes = 0, 0
@@ -219,6 +221,14 @@ def guest_sample(path, oracle, method, index, dense):
                 i, j = rows[0]
                 name = oracle.names[oracle.first[i] if p < 0 else j]
             assert name == " ".join(fields[7:]), (path, term, name, fields[7:])
+            # Pin the first two Games pages independently of the oracle.
+            # vbcc -O2 previously returned an interior Facts pointer here.
+            if combined and seen < 2:
+                title, archive, filename = (
+                    (1, 1, "1000Miglia_v1.2.lha"),
+                    (22, 28, "7Colors_v1.1_0956.lha"),
+                )[seen]
+                assert rows[0] == (title, archive) and name == filename, path
             assert sum(map(int, times[:3])) <= int(times[3])
             record(f"q{seen}.", times, "count page winners flush inspect")
             rows = []
@@ -268,7 +278,8 @@ def guest(root, partial):
     (root / "results.json").write_text(json.dumps(results, indent=2))
     with (root / "summary.tsv").open("w") as f:
         print("cache", "metric", "n", "median", "min", "max", sep="\t", file=f)
-        for cache in (() if "maps" in results else (3, 2) if selector else (1, 2)):
+        caches = () if "maps" in results else (3, 2) if selector else (1, 2)
+        for cache in ((3, 5) if combined else caches):
             data = [results[f"p{cache}{i}"] for i in range(6)]
             for metric in data[0]:
                 values = [r[metric] for r in data]
@@ -297,13 +308,17 @@ if __name__ == "__main__":
     parser.add_argument("--partial", action="store_true")
     parser.add_argument("--selector", action="store_true")
     parser.add_argument("--probe", action="store_true")
+    parser.add_argument("--combined", action="store_true")
     args = parser.parse_args()
-    if args.selector or args.probe:
+    combined = args.combined
+    if args.selector or args.probe or combined:
         selector = True
         from selector_reference import inventory, profiles, select
         from selector_guest import runs
 
-        if args.probe:
+        if combined:
+            from selector_guest import combined_runs as runs
+        elif args.probe:
             from selector_guest import probe_runs as runs
     if args.host:
         paths = sorted(args.root.glob("*.v2.cat"))

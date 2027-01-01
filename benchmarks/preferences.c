@@ -268,7 +268,7 @@ static int change(int p, int method, int compact, UL stop)
 #ifdef SELECTOR
     static UL populations[5];
     static int bundled;
-    int slot = method == 4 ? map_slot(p) : -1;
+    int slot = method >= 4 ? map_slot(p) : -1;
     UL staged[5] = {0};
     UL need = cache_bytes(method, slot, n);
 #else
@@ -286,7 +286,9 @@ static int change(int p, int method, int compact, UL stop)
 #ifdef SELECTOR
     /* Map tables are borrowed slices of owned, never separately freed. */
     if (bundled && slot >= 0 && !stop) {
-        bitmap = owned + bytes * slot;
+        if (winners)
+            memset(winners, 0, 2 * n);
+        bitmap = owned + (winners ? 2 * n : 0) + bytes * slot;
         members = populations[slot];
         active = p;
         profile = cases[p];
@@ -318,7 +320,7 @@ static int change(int p, int method, int compact, UL stop)
                                    (method == 3 ? 6 * stride : 0));
 #endif
         if (block) {
-            if (method == 2 || method == 3)
+            if (method == 2 || method == 3 || method == 5)
                 ids = (unsigned short *)block;
             bits = block + (ids ? 2 * n : 0);
 #ifndef SELECTOR
@@ -549,8 +551,8 @@ static void reasons(int method, int kind)
 #endif
 
 /* Arguments: catalogue, method (-1 unfiltered), index, dense, audit page.
- * Selector adds an optional per-generation byte ceiling. Methods 0..4
- * are demand, bitmap, eager, lazy and neighbouring maps respectively. */
+ * Selector adds an optional per-generation byte ceiling. Methods 0..5
+ * are demand, bitmap, eager, lazy, maps and maps with lazy winners. */
 int main(int argc, char **argv)
 {
     WHDF_SearchOptions options;
@@ -581,7 +583,7 @@ int main(int argc, char **argv)
     compact = atoi(argv[4]);
     audit = atoi(argv[5]);
 #ifdef SELECTOR
-    CHECK(method >= -1 && method <= 4 && (kind == 0 || kind == 1 || kind == 4));
+    CHECK(method >= -1 && method <= 5 && (kind == 0 || kind == 1 || kind == 4));
     CHECK(!compact || (method == 1 || method == 2));
 #else
     CHECK(method >= -1 && method <= 3 && (kind == 0 || kind == 1 || kind == 4));
@@ -622,7 +624,20 @@ int main(int argc, char **argv)
 #endif
     opened = now();
 #ifdef SELECTOR
-    bind();
+    if (!bind()) {
+        puts("Unsupported or ambiguous selector vocabulary");
+        change(-1, 0, 0, 0);
+        whdf_search_v2_close(&session);
+        whdf_catalogue_v2_close(&cat);
+#if WHDF_MEMDEBUG
+        whdf_catalogue_io_reset();
+#endif
+#if WHDF_PLATFORM_AMIGA
+        CloseDevice((struct IORequest *)&request);
+        DeleteMsgPort(request.tr_node.io_Message.mn_ReplyPort);
+#endif
+        return 10;
+    }
 #endif
     CHECK(change(method < 0 ? -1 : 0, method, compact, 0));
     built = now();
@@ -666,7 +681,7 @@ int main(int argc, char **argv)
         size_t n;
 #ifdef SELECTOR
         limit = audit ? sizeof(cases)/sizeof(cases[0]) :
-                (method == 1 || method == 4) ? sizeof(changes)/sizeof(changes[0]) : 7;
+                (method == 1 || method >= 4 || (method == 3 && argc == 7)) ? sizeof(changes)/sizeof(changes[0]) : 7;
         for (i = 1; i < limit; ++i) {
 #else
         for (i = 1; i < (int)(audit ? sizeof(cases) / sizeof(cases[0])
