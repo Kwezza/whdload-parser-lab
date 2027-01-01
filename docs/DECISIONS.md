@@ -3,6 +3,20 @@
 The preparation decisions below are historical. The memory-foundation decision
 and jobs-foundation decisions at the end record the newly authorised scope.
 
+## Selector safeguards and five-map trial | 1 January 2027
+
+For the [private benchmark](CATALOGUE_V2_STAGE5E1F3.md), bind reviewed
+descriptions within each field and image. Reject ambiguous or unrecognised
+vocabulary in interpreted domains. Sparse absent entries are valid.
+Memory eliminates siblings only inside equivalent families. Non-memory
+fact order carries no preference, while multiplicity remains evidence.
+Use a resident rescan for exceptionally large groups to bound storage.
+
+Keep one bitmap and lazy winners as the experimental baseline. Five maps
+help known changes but add initial work and cannot accelerate arbitrary
+profiles. Neither strategy meets the startup target. No production
+binding, cache default or catalogue change is authorised by this result.
+
 ## Experimental V2 membership and winner storage | 1 January 2027
 
 Retain the shared index and 363-byte Games bitmap as the starting

@@ -5,6 +5,17 @@ Milestone 6 title search/browsing are implemented on the memory/logging/job
 foundation. Production profiles, ranking and selection remain deferred.
 The active development branch is `rewrite/whdfetch`.
 
+## 5E.1F.3 | 1 January 2027
+
+The [selector robustness and cache trial](CATALOGUE_V2_STAGE5E1F3.md)
+passed 858 host comparisons and six alternating WinUAE6804 release pairs.
+Oversized groups now use bounded resident scratch, interpreted vocabulary
+is checked locally and sibling matching preserves fact multiplicities.
+Five maps with lazy winners made covered switches in under 15 ms at
+1,452 additional bytes. Keep one bitmap plus lazy winners for baseline
+measurements. Median READY remained about 50 s. Next is 5E.1G.1,
+separating open, file access and validation. Production remains deferred.
+
 ## 5E.1F.1 and 5E.1F.2 | 1 January 2027
 
 The [isolated selector report](CATALOGUE_V2_STAGE5E1F1.md) records
