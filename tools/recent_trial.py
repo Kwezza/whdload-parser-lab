@@ -8,7 +8,8 @@ import sys
 
 from side_trial import results
 
-root = Path("build/e1g3").resolve()
+build = Path("build").resolve()
+root = build / "e1g3" / "refined"
 
 
 def host():
@@ -21,7 +22,7 @@ def host():
             work.mkdir(parents=True, exist_ok=True)
 
             def run(binary, audit, ceiling, name, **env):
-                exe = root.parent / "host" / mode / (binary + ".exe")
+                exe = build / "host" / mode / (binary + ".exe")
                 data = check_output([exe, pack, "3", "4", "0", audit, ceiling],
                                     cwd=work, env=dict(os.environ, **env))
                 (work / name).write_bytes(data)
@@ -89,4 +90,8 @@ def guest():
 
 
 if __name__ == "__main__":
-    {"host": host, "guest": guest}[sys.argv[1]]()
+    if sys.argv[1] == "pilot":
+        root = root.parent
+        guest()
+    else:
+        {"host": host, "guest": guest}[sys.argv[1]]()

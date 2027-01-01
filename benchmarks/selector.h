@@ -313,7 +313,23 @@ static int ahead(UL title, Choice *a, Choice *b)
 #ifdef RETURN_MAP
 extern const Byte *membership_row(const WHDF_CatalogueV2 *, UL, const Byte **);
 
-/* Without extension facts only language, strict certainty and required
+/* The writer normally emits fields 22 and 23 even on plain variants.
+ * Skip only records extract ignores. Conflicts always use full evaluation. */
+static int plain_variant(UL offset)
+{
+    const Byte *r;
+    unsigned left;
+    if (offset == 0xffffffffUL)
+        return 1;
+    r = preference_record(cat, offset);
+    left = whdf_be16(r);
+    for (r += 6; left; --left, r += 13)
+        if (r[10] || (r[0] != 22 && r[0] != 23))
+            return 0;
+    return 1;
+}
+
+/* Without relevant extension facts only language, strict certainty and required
  * platform can reject. Leave explicit facts and ranking to evaluate. */
 static int plain_member(unsigned mask)
 {
@@ -337,7 +353,7 @@ static UL member(UL title)
     UL id = whdf_be32(row);
     unsigned left = whdf_be16(row + 6);
     for (row = base + 12 * id; left; --left, ++id, row += 12) {
-        if (whdf_be32(row + 8) == 0xffffffffUL) {
+        if (plain_variant(whdf_be32(row + 8))) {
             if (plain_member(whdf_be16(row + 4)))
                 return id;
             continue;

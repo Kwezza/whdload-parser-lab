@@ -1,6 +1,6 @@
 FailAt 10
 Stack 65536
-CD PC:Programming/whdload-catalogue/build/e1g3
+CD PC:Programming/whdload-catalogue/build/e1g3/refined
 restore >b0 games 3 4 0 0 8192
 recent >r0 games 3 4 0 0 8192
 recent >r1 games 3 4 0 0 8192
