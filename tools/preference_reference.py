@@ -91,7 +91,7 @@ def inventory(path):
             )
             if conflict:
                 continue
-            if field == 6:
+            if field == 21:
                 r["edition"] = 1
             if field == 9:
                 r["video"] = value

@@ -174,7 +174,7 @@ static Choice evaluate(UL id)
         f.qualifier = whdf_be16(record + 3);
         f.number = whdf_be32(record + 5);
         f.strength = record[9];
-        if (f.field == 6)
+        if (f.field == 21)
             edition = 1;
         if (f.field == 9 || (f.field == 1 && f.strength == 2)) {
             if (!f.local_definition)
@@ -453,7 +453,7 @@ int main(int argc, char **argv)
     WHDF_SearchV2IndexInfo ix;
     int method, kind, compact, i, p;
     UL start, opened, built, ready, budget;
-    int changes[] = {0, 0, 2, 1, 3, 0};
+    int changes[] = {0, 0, 1, 0, 2, 0, 3};
 #if WHDF_MEMDEBUG || WHDF_MEMPROFILE
     WHDF_MemoryStats stats;
     UL allocations;

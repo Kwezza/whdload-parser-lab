@@ -153,7 +153,7 @@ def guest_sample(path, oracle, method, index, dense):
     p = -1 if method < 0 else 0
     rows = []
     labels = TERMS + extra + edits
-    switches = [] if p < 0 else [0, 2, 1, 3, 0]
+    switches = [] if p < 0 else [0, 1, 0, 2, 0, 3]
     seq = labels + ["ISHAR3"] * len(switches)
     seen, changes = 0, 0
     for line in lines[1:-1]:

@@ -23,6 +23,8 @@ names = [
     "Cpu_v1.0_De_AGA_68040",
     "Video_v1.0_Fr_ECS_NTSC",
     "Video_v1.0_Fr_ECS_PAL",
+    "Edition_v2.0_AltVersion",
+    "Edition_v1.0",
     "Numeric_v1.9",
     "Numeric_v1.10",
     "Missing_v1.0",
@@ -97,6 +99,7 @@ def build(writer, root):
             )
             for name in ("Hard", "Total", "Fast", "Chip", "Cpu"):
                 assert w[name] == name + "_v1.0_Fr_ECS.lha", w
+            assert w["Edition"] == "Edition_v1.0.lha"
             assert w["Numeric"] == "Numeric_v1.10.lha"
             assert w["Video"] == "Video_v1.0_Fr_ECS_PAL.lha"
             assert "OneOnly" not in w
