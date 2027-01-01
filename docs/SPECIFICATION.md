@@ -555,6 +555,27 @@ Use identical mapping for keys and queries. The model assigns 26 bits to letters
 
 Treat masks as an experiment behind `MaximumCacheKiB`. Scanning 2,904 masks still reads about 11.34 KiB per full pass. Compare end-to-end response including setup and redraw, especially for short queries. Try direct 32-bit offsets first and count a shared offset table only once. Defer narrow offsets unless the saving solves a demonstrated memory problem. On allocation failure or a zero cache budget use the plain resident scan.
 
+### Hardware requirements resolution (planned for V2 selection)
+
+When implementing variant selection, use one internal function to resolve
+the hardware requirements of a single archive. V2 shall read only the
+resident catalogue and its embedded definitions. Reuse the existing
+extraction logic and caller-owned temporary storage where possible.
+
+Preserve unknown versus explicit zero values, evidence strength, conflicts
+and the distinction between Chip, Fast, general expansion and total memory.
+An unspecified memory type remains unspecified. Keep the target machine,
+eligibility checks, user preferences and ranking outside the resolver.
+
+A future resolver may supplement the same result with verified archive
+metadata. Preserve access to the exact archive name, byte length, pack
+and CRC availability and value. Catalogue ordinals are local to one image.
+
+Keep the V2 binary format and search loop unchanged. Require no extra
+catalogue pass, per-variant resident allocation, external file or network
+access. Defer supplementary data generation, storage, loading and merging.
+See [variant selection research](VARIANT_SELECTION.md).
+
 ### Compatibility and ranking
 
 **Profile binding.** Resolve human-readable choices once against embedded definitions. Precompute integer preference tables. Reject unknown tokens with context. Apply exclusions and positive preferences using the same typed values. Provide a trace showing reasons, score components, fallback use and winning archive per group.

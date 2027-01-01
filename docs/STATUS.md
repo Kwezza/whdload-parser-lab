@@ -5,6 +5,12 @@ Milestone 6 title search/browsing are implemented on the memory/logging/job
 foundation. Production profiles, ranking and selection remain deferred.
 The active development branch is `rewrite/whdfetch`.
 
+## Variant selection design | 1 January 2027
+
+[Research](VARIANT_SELECTION.md) and the [resolver decision](DECISIONS.md)
+document how future selection can use catalogue evidence offline. This is
+a design change only. Supplementary requirements remain outside V2.
+
 ## Stage 5E.1F isolated preference experiment | 1 January 2027
 
 The [experiment report](CATALOGUE_V2_STAGE5E1F.md) covers five packs,

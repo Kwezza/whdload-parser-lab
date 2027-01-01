@@ -3,6 +3,24 @@
 The preparation decisions below are historical. The memory-foundation decision
 and jobs-foundation decisions at the end record the newly authorised scope.
 
+## V2 selection will resolve hardware evidence in one place | 1 January 2027
+
+The [Games inventory](VARIANT_SELECTION.md) found memory information for
+149 of 3,973 archives. LowMem distinguishes alternatives but cannot establish
+a minimum. Scattering filename interpretations through ranking would make
+future corrections difficult and risk different answers in preview and
+selection.
+
+Use [one internal resolver](SPECIFICATION.md#hardware-requirements-resolution-planned-for-v2-selection)
+when production selection is built. Reuse the normal extraction step so the
+68000 incurs no extra scan. There is no need to reserve catalogue bytes,
+introduce callbacks or build a loader in V2.
+
+Future supplementary records should be matched to the archive across
+catalogue rebuilds. Check identity and evidence before relying on a match.
+Missing, stale, ambiguous or unusable supplements must leave catalogue-only
+selection available offline, even if the publishing site disappears.
+
 ## Catalogue v2 Stage 5B.1 / 5C resident search
 
 Keep v2 search as a sibling opt-in API. Parameterising v1 search would mix its
