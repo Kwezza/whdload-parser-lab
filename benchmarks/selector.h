@@ -77,8 +77,13 @@ static void extract(UL id, Facts *f) {
     if (field == 22 || field == 23)
       continue;
     ref = whdf_be16(r + 1);
-    if (field == 9)
-      f->video = ref && ref == pal ? 1 : ref && ref == ntsc ? 2 : 3;
+    if (field == 9) {
+      unsigned value = ref && ref == pal ? 1 : ref && ref == ntsc ? 2 : 3;
+      /* Multiple explicit standards can arrive without a conflict bit. */
+      if (f->video && f->video != value)
+        f->conflict |= 1;
+      f->video = value;
+    }
     if (field == 2)
       f->platform = ref && ref == cd32 ? 2 : 1;
     if (field == 21)
@@ -100,7 +105,7 @@ static void extract(UL id, Facts *f) {
       unsigned q = whdf_be16(r + 3);
       UL n = whdf_be32(r + 5);
       if (n && f->label && n != f->label)
-        f->conflict |= 4;
+        f->conflict |= 16; /* Multiple amounts need not contradict pool minima. */
       if (n)
         f->label = n;
       if (q <= 3 && r[9] == 2) {
@@ -110,7 +115,7 @@ static void extract(UL id, Facts *f) {
       }
     }
   }
-  if (f->conflict & 4)
+  if (f->conflict & (4|16))
     f->label = 0;
 }
 
@@ -141,7 +146,7 @@ static void evaluate(UL id, Choice *a) {
   a->video = (f->conflict & 1) || f->video > 1;
   a->edition = f->edition ^ (profile.edition == 2);
   a->unknown =
-      f->conflict || !f->chipset || !f->video || ((f->known & 22) != 22);
+      (f->conflict & 15) || !f->chipset || !f->video || f->video==3 || ((f->known & 22) != 22);
   a->reason = (f->chipset > profile.level) | ((f->cpu > profile.cpu) << 1) |
               (!fits(f, 0) << 2) | ((profile.pal && a->video) << 3) |
               (!profile.languages[i] << 4) |

@@ -47,6 +47,8 @@ def inventory(path):
             facts = r["evidence"]
             conflicts = {x[0] for x in facts if x[5]}
             clean = [x for x in facts if not x[5]]
+            if len({x[1] for x in clean if x[0] == 9}) > 1:
+                conflicts.add(9)
             minima = {}
             for field, _, pool, n, strength, _, name in clean:
                 if strength != 2:
@@ -68,6 +70,8 @@ def inventory(path):
                 name for bit, name in languages.items() if bit & r["mask"]
             ]
             r.update(
+                pack=d["header"]["pack_id"],
+                conflicts=sorted(conflicts),
                 crc=a["crc"],
                 present=a["crc_present"],
                 valid=a["crc_valid"],
@@ -85,8 +89,7 @@ def inventory(path):
                 low=any(x[0] == 6 and x[-1] == low for x in clean),
                 uncertain=bool(
                     conflicts
-                    or len(labels) > 1
-                    or not video
+                    or video not in ("NTSC 60Hz", "PAL", "Synthetic PAL")
                     or not {"cpu", "chipset", "chip", "fast"} <= minima.keys()
                 ),
                 family=(

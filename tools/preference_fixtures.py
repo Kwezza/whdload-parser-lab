@@ -38,7 +38,28 @@ names = [
 ]
 
 
-def build(writer, root):
+def build(writer, root, selector=False):
+    extra = (
+        [
+            "Alone_v1.0_LowMem",
+            "Collision_v1.0_NTSC_PAL",
+            "Zero_v1.0_ECS_68000_CHIP1M_FASTZERO_PAL",
+            "Absent_v1.0_ECS_68000_CHIP1M_PAL",
+            "Singleton_v1.0_FAST8M",
+            "OtherRam_v1.0_OTHER1M",
+            "Multilingual_v1.0_EnFrDe",
+            "Multilingual_v1.0_De",
+            "Tie_v1.0_0020",
+            "Tie_v1.0_0010",
+            "Mixed_v1.0_1MB",
+            "Mixed_v1.0_2MB",
+            "Mixed_v1.0",
+            "EditionMemory_v1.0_LowMem_AltVersion",
+            "EditionMemory_v1.0",
+        ]
+        if selector
+        else []
+    )
     root.mkdir(exist_ok=True)
     with TemporaryDirectory() as tmp:
         defs = Path(tmp) / "defs"
@@ -60,6 +81,14 @@ def build(writer, root):
                     ("Memory", 203, "CHIP3M", 3072, 1),
                     ("Memory", 204, "FAST1M", 1024, 2),
                 ]
+                + (
+                    [
+                        ("Memory", 205, "FASTZERO", 0, 2),
+                        ("Memory", 206, "OTHER1M", 1024, 3),
+                    ]
+                    if selector
+                    else []
+                )
             ):
                 print(
                     f"{field},{id},{token},Synthetic {token},{amount},{pool},required",
@@ -69,8 +98,8 @@ def build(writer, root):
         dat = Path(tmp) / "Fixture.dat"
         for direction in range(2):
             roms = [
-                f'<rom name="{name}.lha" size="{i+1}" crc="00000001"/>'
-                for i, name in enumerate(names)
+                f'<rom name="{name}.lha" size="{50 if name.startswith('Tie_') else i+1}" crc="00000001"/>'
+                for i, name in enumerate(names + extra)
             ]
             if direction:
                 roms.reverse()
@@ -83,6 +112,42 @@ def build(writer, root):
 """ + "\n".join(roms) + "\n</machine></datafile>\n")
             path = root / f"Synthetic{direction}.v2.cat"
             subprocess.run([writer, defs, "Games", dat, path], check=True)
+            if selector:
+                from selector_reference import (
+                    inventory as decode,
+                    select as choose,
+                    profiles,
+                )
+
+                d, groups = decode(path)
+                results = {
+                    k: [d["archives"][j]["name"] for j in choose(groups, p).values()]
+                    for k, p in profiles.items()
+                }
+                rows = {r["name"].split("_")[0]: r for g in groups for r in g}
+                assert rows["Zero"]["minima"]["fast"] == 0
+                assert "fast" not in rows["Absent"]["minima"]
+                assert rows["Collision"]["conflicts"] == [9]
+                assert not rows["Collision"]["assumed_pal"]
+                assert b"Collision_v1.0_NTSC_PAL.lha" not in results["pal"]
+                assert (
+                    b"Zero_v1.0_ECS_68000_CHIP1M_FASTZERO_PAL.lha" in results["strict"]
+                )
+                assert b"Absent_v1.0_ECS_68000_CHIP1M_PAL.lha" not in results["strict"]
+                assert b"OtherRam_v1.0_OTHER1M.lha" not in results["main"]
+                assert b"OtherRam_v1.0_OTHER1M.lha" in results["other"]
+                assert b"Singleton_v1.0_FAST8M.lha" not in results["ignore"]
+                assert b"Alone_v1.0_LowMem.lha" in results["standard"]
+                assert b"Tie_v1.0_0010.lha" in results["main"]
+                assert b"Multilingual_v1.0_EnFrDe.lha" in results["exclude"]
+                assert b"Priority_v1.0_Fr_ECS.lha" in results["main"]
+                assert b"Priority_v1.0_De_AGA.lha" in results["priority"]
+                assert b"Numeric_v1.10.lha" in results["main"]
+                assert not any(n.startswith(b"OneOnly_") for n in results["main"])
+                if direction:
+                    assert results == previous
+                previous = results
+                continue
             d, groups = inventory(path)
 
             def results(p):
@@ -111,4 +176,4 @@ def build(writer, root):
 
 
 if __name__ == "__main__":
-    build(sys.argv[1], Path(sys.argv[2]))
+    build(sys.argv[1], Path(sys.argv[2]), "--selector" in sys.argv[3:])
