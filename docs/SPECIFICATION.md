@@ -562,12 +562,76 @@ Treat masks as an experiment behind `MaximumCacheKiB`. Scanning 2,904 masks stil
 Bind platform, base-hardware and arcade filters independently of runtime compatibility. A user can request all arcade releases compatible with an A600, for example. Show uncertain compatibility explicitly. A change to platform filters invalidates affected result lists and any cached selection made under those filters. Preserve original platform labels and exact archive names in explanations.
 
 1. Check hard requirements even for single-archive groups. Reject confirmed incompatibility before scoring. Label missing or ambiguous requirements as uncertain. Prefer confirmed candidates and let profiles control automatic use of uncertain fallbacks. Explain groups with no eligible variant.
-2. Rank eligible variants using bounded per-field scores. Proposed maxima are language 100, chipset 80, video 40, edition 30, memory suitability 20 and media 10. Extra fallback languages must not increase the category maximum. Never award extra points just for more metadata or greater RAM demand.
+2. For explicit category priority, use the ordered comparison below. Otherwise rank eligible variants using bounded per-field scores. Proposed maxima are language 100, chipset 80, video 40, edition 30, memory suitability 20 and media 10. Extra fallback languages must not increase the category maximum. Never award extra points just for more metadata or greater RAM demand.
 3. Resolve ties deterministically by requested or standard edition, newest applicable numeric version, smaller download, then exact filename and identity. Compare v1.10 after v1.9. Input order must not influence results.
 4. Default to one winner per group. Preserve optional multiple selections for shared collections. Commas express ranked alternatives within a lane. A slash requests separate lanes. Combining `AGA/ECS,OCS` with `En/De` produces four combinations. Suppress duplicate archive output and report overlapping choices.
 5. Return an owned plan with pack, group, exact archive name, exact byte count, CRC32 and availability, reason and destination. It must survive catalogue release. Preview and selection perform no download, extraction or removal.
 
 For the A640 A600, permit suitable OCS/ECS and 68040 builds. Exclude verified AGA or 68060 requirements even when RTG is available. Test a PAL preference, explicit multilingual masks, insufficient Chip RAM despite plentiful Fast RAM and uncertain CPU tags.
+
+#### Ordered preferences and resident filtering (planned)
+
+This proposed single-lane profile illustrates the selection rules. The
+setting names are illustrative. The browser does not yet accept them.
+
+    MaximumRAM=4 MiB
+    Video=PAL,Any
+    Chipset=AGA,ECS,Any
+    Language=Fr,De,En
+    DefaultLanguage=En
+    Priority=Chipset,Language,Video
+
+**Eligibility.** Evaluate all hard constraints on the same archive variant.
+Check the actual CPU, chipset, Chip RAM and Fast RAM as well as the total
+memory ceiling. A preference for AGA cannot enable AGA on an ECS machine.
+Here PAL is preferred. A strict PAL setting would exclude confirmed
+incompatible releases. Apply the uncertainty policy above to missing
+requirements. Never combine French support from one archive with a
+different archive's hardware compatibility.
+
+**Preference order.** Within the same compatibility confidence tier,
+compare the positions in each preference list, best first. The first
+category that differs decides. Later categories cannot outweigh it.
+Use the existing deterministic tie rules when ranks match.
+
+* Try AGA, then ECS, then any remaining eligible chipset. An unspecified
+  chipset can reach the last tier under the uncertainty policy.
+* Try French, then German, then English. For multilingual archives take
+  the first matching preference once. Treat an absent language tag as
+  English for selection and label it as assumed in explanations. Preserve
+  the original mask. An explicit unrelated language never becomes English.
+  Use a trailing Any to admit other languages as a final fallback.
+* With equally confirmed variants, German AGA beats French ECS for the
+  example profile. Swapping the first two priority categories selects
+  French ECS. If German AGA requires 8 MiB, French ECS wins either way
+  on the 4 MiB profile, assuming it meets all other requirements.
+
+**Resident search.** At pack load or profile change, optionally cache a
+winning variant per title per lane. Set a title's eligibility bit only if
+at least one lane has an eligible variant. Intersect this bitmap with
+search candidates before counting and paging, retaining catalogue order.
+For an empty query browse all eligible titles. Retain the original
+spelling checks for approximate index hits. Keep ranking out of the
+keystroke path when the cache is available.
+
+For Games, 2,904 titles take 363 bytes for eligibility and 5,808 bytes
+for one lane of 16-bit winner ordinals with a reserved no-winner value.
+Six optional variant bitmaps (five predicates and their intersection)
+over 3,973 archives add 2,982 bytes. The resulting 9,153 bytes is a
+payload estimate excluding bookkeeping. Use wider ordinals or uncached
+selection if the sentinel would overlap a valid ordinal. Keep all
+profile data session-local and the catalogue format unchanged.
+
+On profile changes invalidate affected winners, filtered counts, pages,
+continuations, edit history and plans. Reuse profile-independent title
+indexes. Publish only complete cache generations. With zero budget or
+allocation failure, evaluate the same rules from resident records.
+
+**Acceptance checks.** Compare cached and uncached winners, explanations,
+counts and ordered pages. Test both priority orders, multilingual and
+untagged releases, a title with no single qualifying variant, and a
+profile change during paging. Measure setup, profile changes and edits
+separately on the 68000 before quoting filtered search timings.
 
 ## 9. Publishing, updates and installed games
 
