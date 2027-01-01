@@ -1,6 +1,9 @@
 """Cross-check full host pages and guest records against independent decoding."""
 
 import argparse
+
+if not __debug__:
+    raise RuntimeError("Run verification without -O")
 from hashlib import sha256
 from pathlib import Path
 from statistics import median
@@ -18,6 +21,7 @@ edits = ["-", "L", "next", "LO", "LOT", "LOTU", "LOTUS", "LOTU", "LOT"]
 class Oracle:
     def __init__(self, path):
         d, groups = inventory(path)
+        self.groups = groups
         self.names = [a["name"].decode("latin1") for a in d["archives"]]
         self.first = [t["first_variant"] for t in d["titles"]]
         self.spellings = [
@@ -43,6 +47,26 @@ class Oracle:
         return self.memo[key]
 
 
+def reasons(oracle):
+    flags = dict(
+        chipset=1, cpu=2, chip=4, fast=4, total=4, NTSC=8, language=16, uncertain=16
+    )
+    for profile in profiles.values():
+        log = []
+        select(oracle.groups, profile, log)
+        for item in log:
+            mask = 0
+            for reason in item["rejected"]:
+                mask |= flags[reason]
+            unknown, first, second, video, edition = item["rank"][:5]
+            rank = (
+                0
+                if mask
+                else unknown * 256 + first * 32 + second * 4 + video * 2 + edition
+            )
+            yield f"WHY {item['id']} {mask} {rank} {int(item['assumed_english'])}"
+
+
 def host(path, exe):
     digest = sha256(path.read_bytes()).digest()
     oracle = Oracle(path)
@@ -63,22 +87,23 @@ def host(path, exe):
             if proc.returncode:
                 raise ValueError((args, proc.stdout[-300:]))
             lines = iter(proc.stdout.decode("latin1").splitlines())
+            explanations = reasons(oracle)
             p = 0
             changes = 0
             count = 0
-            blank = 0
+            retries = []
             for line in lines:
                 if line.startswith("CHANGE "):
                     p = int(line.split()[1])
                     changes += 1
+                elif line.startswith("RETRY "):
+                    p = int(line.split()[1])
+                    retries.append(p)
+                elif line.startswith("WHY "):
+                    expected = next(explanations)
+                    assert line == expected, (args, p, line, expected)
                 elif line.startswith("Q "):
                     _, mode, term, total = line.split()
-                    if p == len(profiles) - 1 and term == "-":
-                        blank += 1
-                        if blank == 3:
-                            p = 1 if "debug" in str(exe) else 0
-                    elif blank == 3 and term == "-":
-                        p = 0
                     expected = oracle.rows(p, term, int(mode))
                     assert int(total) == len(expected), (
                         args,
@@ -93,6 +118,10 @@ def host(path, exe):
                     count += 1
                 elif not line.startswith(("MEM ", "READY ", "CLOSE ", "DONE")):
                     raise ValueError(line)
+            if method and len(oracle.first) > 1:
+                assert retries == ([1, 0] if "debug" in str(exe) else [0])
+            if method == 3 and size == 20 and "debug" in str(exe):
+                assert next(explanations, None) is None
             assert changes == len(profiles) - 1 and count >= 65 and line == "DONE"
     assert sha256(path.read_bytes()).digest() == digest
     print(path.name, "27 passes", flush=True)
@@ -229,7 +258,10 @@ if __name__ == "__main__":
     parser.add_argument("--partial", action="store_true")
     args = parser.parse_args()
     if args.host:
-        for path in sorted(args.root.glob("*.v2.cat")):
+        paths = sorted(args.root.glob("*.v2.cat"))
+        if not paths:
+            parser.error("No v2 packs in directory")
+        for path in paths:
             host(path, args.host)
     else:
         guest(args.root, args.partial)
