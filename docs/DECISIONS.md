@@ -3,6 +3,19 @@
 The preparation decisions below are historical. The memory-foundation decision
 and jobs-foundation decisions at the end record the newly authorised scope.
 
+## Experimental V2 membership and winner storage | 1 January 2027
+
+Retain the shared index and 363-byte Games bitmap as the starting
+point for [further experiments](CATALOGUE_V2_STAGE5E1F1.md).
+Adding 5,808 bytes of lazy winners reduced repeat L lookup to 1.38 ms
+and reached READY first in five of six pairs against eager selection.
+The first L lookup still cost 62.91 ms. In one follow-up, 1,452 extra
+map bytes bought sub-millisecond switches among fixed neighbours at
+1.50 s additional preparation. Uncovered changes still took seconds.
+Keep these options isolated. The initial cost, occasional counts over
+250 ms and unqualified low-memory behaviour leave production decisions
+open. No new catalogue fields or supplementary requirements source.
+
 ## V2 variant selection policy | 1 January 2027
 
 Adopt the [ordered selection rules](SPECIFICATION.md#compatibility-and-ranking).

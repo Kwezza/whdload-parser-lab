@@ -5,6 +5,16 @@ Milestone 6 title search/browsing are implemented on the memory/logging/job
 foundation. Production profiles, ranking and selection remain deferred.
 The active development branch is `rewrite/whdfetch`.
 
+## 5E.1F.1 and 5E.1F.2 | 1 January 2027
+
+The [isolated selector report](CATALOGUE_V2_STAGE5E1F1.md) records
+2,794 Games titles, 53 changed winners and no title loss against 5E.1F.
+All 594 host checks and both WinUAE6804 campaigns passed after two
+discarded failed warm-ups. Median lazy READY was 49.58 s. Cold and
+repeat L winner lookups took 62.91 and 1.38 ms. A five-map trial
+accelerated known switches. Initial evaluation and worst counts still
+miss goals. Production selection and startup changes remain deferred.
+
 ## Variant selection design | 1 January 2027
 
 [Research](VARIANT_SELECTION.md) and the [resolver decision](DECISIONS.md)
