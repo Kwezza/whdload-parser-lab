@@ -1,0 +1,10 @@
+FailAt 10
+Stack 65536
+CD PC:Programming/whdload-catalogue/build/e1g3
+restore >b0 games 3 4 0 0 8192
+recent >r0 games 3 4 0 0 8192
+recent >r1 games 3 4 0 0 8192
+restore >b1 games 3 4 0 0 8192
+mrestore >mb games 3 4 0 0 8192
+mrecent >mr games 3 4 0 0 8192
+Echo >complete DONE

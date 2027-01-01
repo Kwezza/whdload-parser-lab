@@ -310,14 +310,46 @@ static int ahead(UL title, Choice *a, Choice *b)
     return x->crc32 < y->crc32;
 }
 
+#ifdef RETURN_MAP
+extern const Byte *membership_row(const WHDF_CatalogueV2 *, UL, const Byte **);
+
+/* Without extension facts only language, strict certainty and required
+ * platform can reject. Leave explicit facts and ranking to evaluate. */
+static int plain_member(unsigned mask)
+{
+    const char *s = profile.languages;
+    unsigned allowed = mask & ~(profile.exclude_de ? de : 0);
+    if (profile.strict || profile.platform == 2)
+        return 0;
+    for (; *s; ++s)
+        if ((*s == '*' && (allowed || !mask)) || (*s == 'E' && !mask) ||
+            (allowed & (*s == 'F' ? fr : *s == 'D' ? de : en)))
+            return 1;
+    return 0;
+}
+#endif
+
 /* Membership needs just one surviving archive. */
 static UL member(UL title)
 {
+#ifdef RETURN_MAP
+    const Byte *base, *row = membership_row(cat, title, &base);
+    UL id = whdf_be32(row);
+    unsigned left = whdf_be16(row + 6);
+    for (row = base + 12 * id; left; --left, ++id, row += 12) {
+        if (whdf_be32(row + 8) == 0xffffffffUL) {
+            if (plain_member(whdf_be16(row + 4)))
+                return id;
+            continue;
+        }
+        evaluate(id, group);
+#else
     WHDF_CatalogueV2TitleView t;
     UL i;
     OK(whdf_catalogue_v2_title(cat, title, &t));
     for (i = 0; i < t.variant_count; i++) {
         evaluate(t.first_variant + i, group);
+#endif
         if (!group->reason)
             return group->id;
     }

@@ -276,6 +276,19 @@ static int change(int p, int method, int compact, UL stop)
 #endif
     unsigned short *ids = NULL, *dense = NULL;
     static Byte *owned;
+#ifdef RETURN_MAP
+    /* Keep one main membership snapshot only while away from main.
+     * The spare slice shares the active generation's lifetime. */
+    static Byte *saved;
+    static UL saved_count;
+    Byte *keep = NULL;
+    int restore = saved && map_slot(p) == 0 && !stop;
+    if (method == 3 && map_slot(p) != 0 && !stop &&
+        bitmap && map_slot(active) == 0 && need + bytes <= cache_limit) {
+        keep = bitmap;
+        need += bytes;
+    }
+#endif
 #ifdef SELECTOR
     /* A failed allocation left this lane usable on demand. Permit retry. */
     if (p == active && !stop && (bitmap || !method || p < 0))
@@ -354,6 +367,12 @@ static int change(int p, int method, int compact, UL stop)
         count = populations[slot];
     } else
 #endif
+#ifdef RETURN_MAP
+    if (bits && restore) {
+        memcpy(bits, saved, bytes);
+        count = saved_count;
+    } else
+#endif
     if (bits) {
         for (i = 0; i < n; ++i) {
             UL id;
@@ -394,6 +413,16 @@ static int change(int p, int method, int compact, UL stop)
         session->index = NULL;
     }
     whdf_free(mapping);
+#ifdef RETURN_MAP
+    /* Commit only after cancellation points. A failed allocation drops
+     * both maps and the existing demand path handles the new profile. */
+    saved = NULL;
+    if (bits && keep) {
+        saved = bits + bytes;
+        memcpy(saved, keep, bytes);
+        saved_count = members;
+    }
+#endif
     whdf_free(owned);
 #ifdef SELECTOR
     bundled = bits && slot >= 0;
@@ -409,6 +438,23 @@ static int change(int p, int method, int compact, UL stop)
     blank_rank = blank_pos = 0;
     return 1;
 }
+
+#if defined(RETURN_MAP) && WHDF_MEMDEBUG
+/* Compare every bit against full winner selection outside timed work.
+ * Do not populate lazy winner slots before the measured pages. */
+static void check_membership(void)
+{
+    UL i, count = 0;
+    if (!bitmap)
+        return;
+    for (i = 0; i < info.title_count; ++i) {
+        UL id = resolve(i);
+        CHECK(!!eligible(i) == (id != NONE));
+        count += id != NONE;
+    }
+    CHECK(count == members);
+}
+#endif
 
 static WHDF_SearchContinuation token;
 static WHDF_SearchRow rows[20];
@@ -700,6 +746,9 @@ int main(int argc, char **argv)
 #if WHDF_MEMDEBUG
     reasons(method, kind);
 #endif
+#if defined(RETURN_MAP) && WHDF_MEMDEBUG
+    check_membership();
+#endif
     exercise();
 #ifdef SELECTOR
     if (!audit) {
@@ -761,6 +810,9 @@ int main(int argc, char **argv)
 #if defined(SELECTOR) && (WHDF_MEMDEBUG || WHDF_MEMPROFILE)
             allocations = whdf_mem_stats().allocations;
 #endif
+#if defined(RETURN_MAP) && WHDF_MEMDEBUG
+            check_membership();
+#endif
             if (audit) {
 #if WHDF_MEMDEBUG
                 reasons(method, kind);
@@ -803,6 +855,21 @@ int main(int argc, char **argv)
             query("", 1, 0);
         }
     }
+#if defined(RETURN_MAP) && WHDF_MEMDEBUG
+    /* Cancel a return with a saved map, then fail its allocation.
+     * The outgoing lane must survive cancellation and retry must rebuild. */
+    if (audit && bitmap && info.title_count > 1) {
+        CHECK(change(0, method, 0, 0));
+        CHECK(change(1, method, 0, 0));
+        CHECK(!change(0, method, 0, 1) && active == 1);
+        check_membership();
+        whdf_mem_fail_after(0, 0);
+        CHECK(change(0, method, 0, 0) && !bitmap);
+        whdf_mem_clear_failure();
+        CHECK(change(0, method, 0, 0) && bitmap);
+        check_membership();
+    }
+#endif
     change(-1, 0, 0, 0);
     whdf_search_v2_close(&session);
     whdf_catalogue_v2_close(&cat);
