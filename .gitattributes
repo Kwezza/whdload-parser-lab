@@ -18,3 +18,4 @@
 /benchmarks/validation.run text eol=lf
 /benchmarks/side.run text eol=lf
 /benchmarks/recent.run text eol=lf
+/benchmarks/qualify.run text eol=lf
