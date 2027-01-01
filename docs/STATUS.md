@@ -2,8 +2,17 @@
 
 Parser/definitions, the first versioned catalogue/resident reader and
 Milestone 6 title search/browsing are implemented on the memory/logging/job
-foundation. Profiles, ranking and selection have not started.
+foundation. Production profiles, ranking and selection remain deferred.
 The active development branch is `rewrite/whdfetch`.
+
+## Stage 5E.1F isolated preference experiment | 1 January 2027
+
+The [experiment report](CATALOGUE_V2_STAGE5E1F.md) covers five packs,
+synthetic conflicts and six WinUAE6804 pairs. With the shared combined
+index and 363-byte Games bitmap, median fresh counts took 38 ms after
+about 52 s to READY. Every Games variant had uncertain requirements.
+No production integration. Proposed follow-ons are startup optimisation
+in 5E.1G and comparative qualification in 5E.1H.
 
 ## Stage 5E.1E resident Contains indexes | 1 January 2027
 
@@ -13,7 +22,7 @@ are unchanged. Combined Games indexing used 79,816 extra bytes and took
 25 to 28 seconds to prepare on expanded WinUAE6804. Median typed L count
 fell from 1,219 to 7.4 ms across six sequences per build. See the
 [comparison and reproduction steps](CATALOGUE_V2_STAGE5E1E.md).
-Stage 5E.1F comparative qualification remains open.
+Comparative qualification remains open, now proposed as 5E.1H.
 
 ## Stage 5E.1D resident edits and paging — 31 December 2026
 

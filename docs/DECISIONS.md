@@ -606,3 +606,15 @@ Keep the validated v2 catalogue immutable. Store title ordinals in pack
 order, deduplicate per title and reset adjacency at spelling boundaries.
 Verify longer queries against a single spelling. See the
 [comparison and limitations](CATALOGUE_V2_STAGE5E1E.md).
+
+## 5E.1F | Keep the experiment isolated and favour shared title indexes
+
+For future comparisons start with the 363-byte Games eligibility bitmap.
+The combined index took about 26 seconds to build. Restricting it to
+eligible titles increased the combined posting and mapping cost by
+2,952 bytes and incurred another 24 to 27 seconds on membership changes.
+A 5,808-byte winner array saved about 48 ms on a broad L page but
+required another pass on priority reversal. Preserve the uncertainty
+distinction, since no Games variant supplied complete requirements.
+Keep production selection deferred and default budgets unchanged.
+See the [measurements and limits](CATALOGUE_V2_STAGE5E1F.md).
