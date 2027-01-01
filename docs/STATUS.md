@@ -5,11 +5,12 @@ Milestone 6 title search/browsing are implemented on the memory/logging/job
 foundation. Production profiles, ranking and selection remain deferred.
 The active development branch is `rewrite/whdfetch`.
 
-## 5E.1G.2 | Host checkpoint, 1 January 2027
+## 5E.1G.2 | 1 January 2027
 
-[Precomputed index trial](CATALOGUE_V2_STAGE5E1G2.md) passed five packs
-and host failure checks. WinUAE6804 was unreachable. Resume the prepared
-guest campaign before deciding adoption. Production is unchanged.
+The [precomputed index trial](CATALOGUE_V2_STAGE5E1G2.md) passed five
+host packs and six WinUAE6804 launches. Games median READY fell from
+48.51 to 29.55 s at equal tracked peak, adding 79,816 disk bytes.
+Shortlisted for qualification. Production unchanged. Next 5E.1G.3.
 
 ## 5E.1G.1A | 1 January 2027
 

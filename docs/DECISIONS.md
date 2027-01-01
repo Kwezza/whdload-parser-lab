@@ -703,3 +703,10 @@ from v2 while measuring it. The complete title section determines postings
 independently of eligibility. Reject unusable files to resident scanning.
 Small packs can pay more than their catalogue size in extra storage.
 Defer adoption until paired WinUAE6804 results establish whole-startup cost.
+
+## 1 January 2027 | Shortlist optional precomputation
+
+Both [Games pairs](CATALOGUE_V2_STAGE5E1G2.md) saved over 18 seconds
+including validation. Retain the experiment for combined evaluation and
+5E.1H. Keep runtime construction as control and v2 unchanged. Require
+explicit approval before adding a production file lifecycle and loader.

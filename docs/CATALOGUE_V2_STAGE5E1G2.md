@@ -1,4 +1,4 @@
-# 5E.1G.2 | Precomputed Contains index, host checkpoint
+# 5E.1G.2 | Precomputed Contains index, completed trial
 
 1 January 2027. Baseline 8be79b4, trial e79cf2c, LF rule b819497.
 Keep the plain reader and method 3 with one eligibility map, lazy winners
@@ -79,19 +79,53 @@ Copy-Item benchmarks/side.run $d/run
 python tools/side_trial.py
 ~~~
 
-## Resume here
+## Guest reproduction and initial connection issue
 
 WinUAE started paused. The saved 7 MHz configuration specifies a cycle-exact
 68000, 2 MB Chip and 8 MB Fast. Host IPC became unavailable during resume
 attempts. The debugger is unconfigured. Amigent status timed out and no
-turn was taken. Live settings and final pause state remain unconfirmed.
+turn was taken. Live settings were initially unconfirmed.
 No restart attempted. Check for an open emulator menu and resume first.
 
 Confirm live status and take a 1500 s turn through Amigent explicitly
 targeting WinUAE6804. Launch Run >NIL: <NIL: Execute PC:Programming/whdload-catalogue/build/e1g2/run
 via amiga_exec. The LF script sets Stack 65536. Wait on host file
-build/e1g2/complete only. Give back the turn and restore pause.
+build/e1g2/complete only. Give back the turn and preserve the starting emulator state.
 Run python tools/side_results.py twice to check results and manifest.
 Compare both release pairs and tracked closes, query times, index phase,
 ordinary open and total READY. Decide whether the extra storage and
 validation justify qualification before moving to 5E.1G.3.
+
+## WinUAE6804 results, 1 January 2027
+
+Amigent reconnected on retry. Live 68000, no FPU, AmigaOS 3.1,
+2 MB Chip and 8 MB Fast matched the named 7 MHz configuration.
+The emulator was running at retry and was left running. Took a 1500 s
+turn, launched the script above, waited on host files only and gave the
+turn back after DONE. Amigent confirmed no holder. The checker at
+9b66f2e ran twice. All six launches matched the host control including
+48 query records each. All three restores reported a successful load.
+See build/e1g2/results.txt and SHA256SUMS. Times below are seconds.
+
+| Launch | Open and session | Evaluate | Index | READY | Fresh count median / worst ms |
+|---|---:|---:|---:|---:|---:|
+| b0 runtime | 15.85 | 5.87 | 25.15 | 46.87 | 34.18 / 220.84 |
+| r0 load | 17.49 | 6.02 | 4.76 | 28.27 | 22.63 / 195.65 |
+| r1 load | 16.17 | 6.90 | 7.76 | 30.83 | 22.30 / 220.91 |
+| b1 runtime | 16.04 | 7.03 | 27.08 | 50.15 | 22.10 / 220.94 |
+
+Median release READY fell from 48.51 to 29.55 s (39.1%). Median
+index time fell from 26.12 to 6.26 s. Reads took 0.129 and 0.144 s,
+remaining validation and close 4.631 and 7.617 s. The 21 fresh counts
+per launch met the targets. The query engine is shared and timings vary.
+Tracked mb/mr READY was 50.25/28.73 s. Both peaked at 418,904 project
+bytes with largest request 94,242 and zero live at close. Static CRC
+storage and library costs remain outside this measurement.
+
+Shortlist the optional file for 5E.1H. Both orders improved whole startup,
+but two pairs on a host-mounted volume cannot establish cold-media,
+fragmented-memory or physical performance. Open alone exceeds 10 s.
+Keep runtime construction as the working control. For 5E.1G.3 retain
+the load path for combined comparisons. Defer production integration
+pending qualification and approval for writer emission, versioned file
+ownership, install verification and reader fallback. No v2 changes.
