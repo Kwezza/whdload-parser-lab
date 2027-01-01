@@ -32,6 +32,13 @@ WHDF_CatalogueCode whdf_search_v2_prepare_index(
     WHDF_SearchV2Session *search, WHDF_SearchV2Index kind,
     size_t ceiling, WHDF_SearchV2IndexInfo *info);
 
+/* Opt in before the first AUTO query. Use only locally verified WIX2
+ * files. The session owns a successful load and closes the file before
+ * returning. On rejection inspect info->fallback and continue scanning.
+ * Cancellation returns WHDF_CAT_CANCELLED and leaves the session reusable. */
+WHDF_CatalogueCode whdf_search_v2_load_index(WHDF_SearchV2Session *search,
+    const char *path, size_t ceiling, WHDF_SearchV2IndexInfo *info);
+
 typedef enum WHDF_SearchV2StorageStrategy {
     WHDF_SEARCH_V2_STORAGE_AUTO = 0,
     WHDF_SEARCH_V2_STORAGE_DISABLED,

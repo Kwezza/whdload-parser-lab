@@ -55,6 +55,7 @@ typedef struct BrowseClient {
     WHDF_SearchRow rows[BROWSE_PAGE_MAX];
     unsigned long matches;
     size_t cache_budget, index_budget;
+    int index_file;
     WHDF_SearchV2Index index_kind;
     WHDF_SearchV2IndexInfo index_info;
     WHDF_SearchV2StoragePolicy v2_policy;
@@ -603,8 +604,16 @@ static int open_catalogue(BrowseClient *client, const char *path)
                 &client->storage, &client->search_v2);
             if (code == WHDF_CAT_OK && client->index_kind) {
                 BrowseInstant start = browse_clock_now();
-                code = whdf_search_v2_prepare_index(client->search_v2,
-                    client->index_kind, client->index_budget, &client->index_info);
+                if (client->index_file) {
+                    /* Derive a fresh companion for each pack switch. */
+                    char companion[BROWSE_LINE_CAP + 4];
+                    strcpy(companion, path);
+                    strcat(companion, ".wix");
+                    code = whdf_search_v2_load_index(client->search_v2,
+                        companion, client->index_budget, &client->index_info);
+                } else
+                    code = whdf_search_v2_prepare_index(client->search_v2,
+                        client->index_kind, client->index_budget, &client->index_info);
                 if (!timing_record(client, "index_prepare", start, 1))
                     code = WHDF_CAT_IO;
             }
@@ -879,7 +888,7 @@ static int usage(void)
             "usage: catalogue_browse [--v2] [--page-size 1..20] "
             "[--cache 0..2147483647] "
             "[--cache-policy auto|disabled|page|packed|bitmap] "
-            "[--index chars|pairs|text|both --index-budget bytes] "
+            "[--index chars|pairs|text|both|file --index-budget bytes] "
             "[--timing-file file.jsonl] file.cat\n"
             "commands: query <literal>, mode starts|contains|exact, clear, "
             "next, restart, inspect <row>, pack <name-or-file>, quit\n");
@@ -915,13 +924,14 @@ int main(int argc, char **argv)
             ;
         } else if (!strcmp(argv[index], "--index") && index + 1 < argc) {
             const char *kind = argv[++index];
+            client.index_file = !strcmp(kind, "file");
             if (!strcmp(kind, "chars"))
                 client.index_kind = WHDF_INDEX_CHARS;
             else if (!strcmp(kind, "pairs"))
                 client.index_kind = WHDF_INDEX_PAIRS;
             else if (!strcmp(kind, "text"))
                 client.index_kind = WHDF_INDEX_TEXT;
-            else if (!strcmp(kind, "both"))
+            else if (client.index_file || !strcmp(kind, "both"))
                 client.index_kind = WHDF_INDEX_BOTH;
             else
                 return usage();

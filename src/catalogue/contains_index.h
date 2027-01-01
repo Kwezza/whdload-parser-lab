@@ -1,7 +1,7 @@
 /*
  * Private, session-owned v2 Contains indexes. Included by search_v2.c
  * to share the validated reader, cancellation and result emission paths.
- * No index bytes are serialised. Only explicit preparation allocates.
+ * Only explicit preparation or WIX loading allocates an index.
  */
 typedef struct IndexEntry {
     unsigned short count, offset, cursor;

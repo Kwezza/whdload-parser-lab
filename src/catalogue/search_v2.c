@@ -715,6 +715,7 @@ static WHDF_CatalogueCode scan_accelerated(
 static int candidate_hit(const WHDF_SearchV2Session *search,
                          const unsigned char *titles, unsigned long index);
 #include "contains_index.h"
+#include "index_file.h"
 
 static WHDF_CatalogueCode scan(
     WHDF_SearchV2Session *search, unsigned long skip,

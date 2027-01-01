@@ -312,5 +312,19 @@ $(BUILD)/contains_test$(EXT): $(CATALOGUE_READER_V2) $(BUILD)/tests/contains_tes
 	$(CC) $(LDFLAGS) $^ -o $@
 
 # Private index code is shared by the engine and direct-include diagnostics.
-$(BUILD)/src/catalogue/search_v2.o $(BUILD)/benchmarks/search_pairs.o $(BUILD)/benchmarks/search_cost.o $(BUILD)/tests/contains_test.o: src/catalogue/contains_index.h include/search_v2.h
+$(BUILD)/src/catalogue/search_v2.o $(BUILD)/benchmarks/search_pairs.o $(BUILD)/benchmarks/search_cost.o $(BUILD)/tests/contains_test.o: src/catalogue/contains_index.h src/catalogue/index_file.h include/search_v2.h
 $(BUILD)/src/cli/catalogue_browse.o $(BUILD)/tests/search_v2_test.o: include/search_v2.h
+
+# Host-side independent comparison before installing an optional WIX file.
+ifeq ($(TARGET),host)
+.PHONY: index-check
+index-check: $(BUILD)/index_check$(EXT)
+$(BUILD)/src/cli/index_check.o: src/catalogue/search_v2.c src/catalogue/index_file.h src/catalogue/contains_index.h src/catalogue/title_span.h
+$(BUILD)/index_check$(EXT): $(CATALOGUE_READER_V2) $(BUILD)/src/cli/index_check.o
+	$(CC) $(LDFLAGS) $^ -o $@
+$(BUILD)/index_file_test$(EXT): $(SEARCH_V2) $(BUILD)/tests/index_file_test.o
+	$(CC) $(LDFLAGS) $^ -o $@
+.PHONY: index-test
+index-test: index-check $(BUILD)/index_file_test$(EXT) $(CATALOGUE_BROWSE) $(CATALOGUE_BUILD_V2)
+	$(PYTHON) tools/index_verify.py $(BUILD)
+endif
