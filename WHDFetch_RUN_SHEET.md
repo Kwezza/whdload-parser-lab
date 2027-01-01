@@ -9,9 +9,9 @@ Use this file in the repository root to hand work between chats. The repository 
 | Updated | 1 January 2027 |
 | Branch | rewrite/whdfetch |
 | Last completed | 5E.1G.1A — validation trial, 97bd17a |
-| Active work | None in progress. Production integration deferred. |
+| Active work | 5E.1G.2 In progress from 8be79b4. Require faster READY, parity and safe fallback per checklist. Production integration deferred. |
 | Next task | **5E.1G.2 — precomputed search indexes** |
-| Blockers | None known for the isolated experiment. |
+| Blockers | WinUAE6804 unreachable through Amigent. Guest files ready in build/e1g2. |
 | Main performance issue | Plain method 3 READY 49.34 s, index 26.26 s. Candidate READY 48.65 s within variation. |
 
 ## Start a new chat
@@ -141,7 +141,7 @@ candidate. Preserve the production reader, catalogue bytes and defaults.
 - [x] Compare uninstrumented builds on WinUAE6804 with alternating paired Games launches. Record first and repeat ranges, peak bytes and end-to-end READY with the same method 3 workload. Use phase timers only to explain differences.
 - [x] Keep a tested candidate only for a repeatable gain beyond run variation without correctness or memory regressions. Record the commit, before/after results and integration decision. If it fails, document why and retain the baseline.
 
-## Next | 5E.1G.2 — precomputed search indexes
+## In progress | 5E.1G.2 — precomputed search indexes
 
 Read the [open trial](docs/CATALOGUE_V2_STAGE5E1G1.md) and
 [optional index report](docs/CATALOGUE_V2_STAGE5E1E.md). Use a fresh
@@ -149,7 +149,7 @@ ignored build/e1g2. Keep the experiment isolated and retain the one-map
 lazy baseline. Defer profile restoration and production changes.
 
 - [ ] Compare precomputed search indexes with runtime construction. Measure storage, validation, load time, memory, READY and query parity.
-- [ ] Check missing, stale, damaged and incompatible data, allocation failure, cleanup and safe fallback. Preserve validated resident offline browsing.
+- [x] Host release and tracked checks passed. Check missing, stale, damaged and incompatible data, allocation failure, cleanup and safe fallback. Preserve validated resident offline browsing.
 - [ ] Compare all five packs on host and Games on WinUAE6804. Account for ordinary open separately. Implement a loadable candidate, compare whole-startup results and record the adoption or rejection decision before proposing a format change.
 - [ ] Record commands, results and limitations. Update status, decisions and this sheet.
 
@@ -164,7 +164,7 @@ The following order is proposed. Revise it as evidence changes. Earlier notes us
 | Done | 5E.1F.3 | [Selector safeguards and combined cache trial](docs/CATALOGUE_V2_STAGE5E1F3.md). |
 | Done | 5E.1G.1 | [Open and validation profile](docs/CATALOGUE_V2_STAGE5E1G1.md). |
 | Done | 5E.1G.1A | [Validation trial](docs/CATALOGUE_V2_STAGE5E1G1A.md). Retain plain reader. Revisit at 5E.1H only if validation remains dominant. |
-| Next | 5E.1G.2 | Test precomputed search indexes against runtime construction. Measure storage, validation, load time, stale-data rejection and fallback. Decide format strategy only after evidence. |
+| In progress | 5E.1G.2 | [Host checks passed, resume guest runs](docs/CATALOGUE_V2_STAGE5E1G2.md#resume-here). Test precomputed search indexes against runtime construction. Measure storage, validation, load time, stale-data rejection and fallback. Decide format strategy only after evidence. |
 | Planned | 5E.1G.3 | Reduce initial compatibility evaluation and profile restoration costs. Compare selective updates and recent-profile caching if justified. |
 | Conditional | Reader and index integration | When a candidate qualifies, seek any required approval for that specific change. Integrate and rerun parity, failure and READY checks before claiming delivery. Record unresolved approvals at qualification. |
 | Planned | 5E.1H | Final comparative qualification of shortlisted options. Cover low memory, fragmentation, cancellation, stack, full result parity and reproducible 68000 timings. Flag untested configurations. |
@@ -231,6 +231,17 @@ verified parity and manifest. Turn expired, give confirmed free, pause
 restored. No physical qualification. Reject adoption given variation.
 5E.1H would need stronger pairs and explicit reader integration approval.
 Next 5E.1G.2 with plain reader and one-map lazy baseline.
+
+**1 January 2027 | 5E.1G.2 in progress.** Baseline 8be79b4, trial
+e79cf2c and LF rule b819497. [Commands and resume point](docs/CATALOGUE_V2_STAGE5E1G2.md).
+make verify, host release/debug and vbcc release/profile builds passed.
+python tools/side_trial.py passed five packs including fallback and
+allocation failures. Games adds 79,816 bytes, host peak unchanged at
+419,008 bytes. Production unchanged. No new guest timings. Two Amigent
+status attempts timed out, no turn taken. Host control pipe unavailable
+after resume attempts. Pause state unconfirmed. Resume with live status,
+then execute the staged build/e1g2/run and check python tools/side_results.py
+twice. Keep adoption open pending READY and parity. No physical runs or push.
 
 ### Copy for each subsequent session
 

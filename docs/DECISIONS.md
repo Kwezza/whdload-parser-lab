@@ -695,3 +695,11 @@ configuration, changing file buffering offers little leverage. Measure
 duplicate title decoding and variant traversal before changing validation.
 Budget any precomputed index validation within startup and retain the
 runtime fallback. No format or reader optimisation was adopted.
+
+## 1 January 2027 | 5E.1G.2 experiment boundary
+
+Keep the [optional combined index](CATALOGUE_V2_STAGE5E1G2.md) separate
+from v2 while measuring it. The complete title section determines postings
+independently of eligibility. Reject unusable files to resident scanning.
+Small packs can pay more than their catalogue size in extra storage.
+Defer adoption until paired WinUAE6804 results establish whole-startup cost.

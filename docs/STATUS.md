@@ -5,6 +5,12 @@ Milestone 6 title search/browsing are implemented on the memory/logging/job
 foundation. Production profiles, ranking and selection remain deferred.
 The active development branch is `rewrite/whdfetch`.
 
+## 5E.1G.2 | Host checkpoint, 1 January 2027
+
+[Precomputed index trial](CATALOGUE_V2_STAGE5E1G2.md) passed five packs
+and host failure checks. WinUAE6804 was unreachable. Resume the prepared
+guest campaign before deciding adoption. Production is unchanged.
+
 ## 5E.1G.1A | 1 January 2027
 
 The [validation trial](CATALOGUE_V2_STAGE5E1G1A.md) passed host and
