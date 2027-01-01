@@ -8,11 +8,11 @@ Use this file in the repository root to hand work between chats. The repository 
 |---|---|
 | Updated | 1 January 2027 |
 | Branch | rewrite/whdfetch |
-| Last completed | 5E.1G.3 - initial evaluation and profile restoration, ed063a7 and 17fe336 |
-| Active work | None. Refined selector and optional index shortlisted. Production deferred. |
-| Next task | **5E.1H - final comparative qualification** |
-| Blockers | None known for the isolated experiment. |
-| Main performance issue | Games loaded READY median 29.10 s control, 27.28 s refined. Open 14.54-18.43 s. Investigate tracked 2.19 s return. |
+| Last completed | 5E.1H - [comparative qualification](docs/CATALOGUE_V2_STAGE5E1H.md), ef2c6be |
+| Active work | None. Production unchanged. |
+| Next task | **Decision on optional local index integration**. Obtain explicit approval before implementation. |
+| Blockers | Production index lifecycle and loader require approval. Selector and reader optimisations remain separate. |
+| Main performance issue | Games READY medians 49.21 s runtime, 30.27 s loaded, 27.53 s refined. Open still dominates and cached switches can exceed 100 ms. |
 
 ## Start a new chat
 
@@ -165,16 +165,18 @@ reader, one-map lazy control, production defaults and catalogue bytes.
 - [x] Implement an isolated candidate. Check all five packs, profile changes, winners, counts, failure and cleanup. Run make verify.
 - [x] Measure paired Games launches on WinUAE6804 including combined READY with the shortlisted load path. Record adoption decision, risks and evidence.
 
-## Next | 5E.1H - final comparative qualification
+## Completed | 5E.1H - final comparative qualification
 
 Read the [evaluation trial](docs/CATALOGUE_V2_STAGE5E1G3.md) and
 [index results](docs/CATALOGUE_V2_STAGE5E1G2.md). Use fresh ignored
 build/e1h. Keep production, catalogue bytes and defaults unchanged.
 
-- [ ] Compare runtime and loaded one-map controls with the refined loaded selector. Check full result and winner parity across five packs, fallback and stale data.
-- [ ] Exercise low memory, fragmentation, cancellation, allocation failure, stack and cleanup. Flag untested configurations.
-- [ ] Repeat paired Games timings on WinUAE6804. Report READY, peaks, count and switch distributions. Investigate the tracked lane 4 return outlier if repeated.
-- [ ] Record qualification decisions and exact approvals needed for any integration. Do not integrate in this stage.
+- [x] Compare runtime and loaded one-map controls with the refined loaded selector. Check full result and winner parity across five packs, fallback and stale data.
+- [x] Exercise low memory, fragmentation, cancellation, allocation failure, stack and cleanup. Flag untested configurations.
+- [x] Repeat paired Games timings on WinUAE6804. Report READY, peaks, count and switch distributions. Investigate the tracked lane 4 return outlier if repeated.
+- [x] Record qualification decisions and exact approvals needed for any integration. Do not integrate in this stage.
+
+[Qualification report](docs/CATALOGUE_V2_STAGE5E1H.md). No production changes.
 
 ## Forward queue
 
@@ -187,8 +189,10 @@ The following order is proposed. Revise it as evidence changes. Earlier notes us
 | Done | 5E.1G.1A | [Validation trial](docs/CATALOGUE_V2_STAGE5E1G1A.md). Retain plain reader. Revisit at 5E.1H only if validation remains dominant. |
 | Done | 5E.1G.2 | [Precomputed index trial](docs/CATALOGUE_V2_STAGE5E1G2.md). Shortlist optional file for 5E.1H. |
 | Done | 5E.1G.3 | [Refined membership and returns](docs/CATALOGUE_V2_STAGE5E1G3.md) shortlisted for qualification. |
-| Conditional | Reader and index integration | After qualification seek approval for optional index generation, versioning, install verification, replacement and loader fallback. Integrate and rerun parity, failure and READY checks before claiming delivery. Record unresolved approvals at qualification. |
-| Next | 5E.1H | Final comparative qualification of shortlisted options. Cover low memory, fragmentation, cancellation, stack, full result parity and reproducible 68000 timings. Flag untested configurations. |
+| Done | 5E.1H | [Three-arm qualification](docs/CATALOGUE_V2_STAGE5E1H.md). Retain plain reader. Recommend optional local index first. |
+| Next | Optional local index decision | Seek explicit approval for opt-in generation after grouping, version and normalisation binding, independent install checks, atomic replacement, cancellable project I/O and validation, bounded loader and offline scan fallback. Preserve v2 and defaults. Require parity, pressure, damage, cancellation, slow-storage and paired READY checks. No publishing. |
+| Deferred | Reader optimisation | If open still dominates on the chosen load path, retest prefix and validated offset reuse in longer quiet pairs. Separate approval before integration. |
+| Deferred | Refined selector | Require separate approval for private reader access, membership policy, snapshot ownership, invalidation and fallback. Investigate recurring stalls with separate allocation, copy and invalidation timing before adoption. |
 | Deferred | Production milestone 6 | Once authorised, integrate profile binding, explanations, selection, manual alternatives and owned plans. Confirm settings and defaults with evidence. |
 | Deferred | Release and extensions | Reconcile outstanding importer, recovery and constrained-machine checks against the specification. Package and validate before separately scoped UI, publishing or installed-state work. |
 | Later version only | WHDLoad requirements data | Potential verified archive-to-slave evidence from WHDLoad. No website lookup, supplementary database or loader in V2. Distinct from search index experiments. |
@@ -297,3 +301,15 @@ clean tracked closes, turn released. Loaded Games evaluation median
 Peak 418904 to 419267 bytes. Release returns 8.98-12.09 ms, tracked
 outlier 2186.84 ms. No production change. Next 5E.1H before seeking
 approval for reader, optional index lifecycle or selector integration.
+
+**1 January 2027 | 5E.1H complete.** Baseline 1b1f054, harness ef2c6be.
+[Commands, decisions and risks](docs/CATALOGUE_V2_STAGE5E1H.md). Raw build/e1h.
+Initial fixture failed the allocation source check. Corrected the debug
+backend and passed make verify, reader tests and python tools/qualify.py
+host and guest. Five packs, full oracle parity, fallback, cancellation,
+pressure and 64 KiB stack checks passed. Nine WinUAE6804 launches matched.
+Guest manifest verified twice. Interrupted runtime profile used for memory
+only. Turn released. READY medians 49.21 / 30.27 / 27.53 s and peaks
+418904 / 418904 / 419267 bytes. Lane 4 return 9.10 ms, another tracked
+return 190.47 ms. No physical or native constrained qualification.
+Production unchanged. Next decision is explicit optional index approval.

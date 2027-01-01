@@ -5,6 +5,15 @@ Milestone 6 title search/browsing are implemented on the memory/logging/job
 foundation. Production profiles, ranking and selection remain deferred.
 The active development branch is `rewrite/whdfetch`.
 
+## 5E.1H | 1 January 2027
+
+[Qualification](CATALOGUE_V2_STAGE5E1H.md) passed full five-pack parity,
+simulated fragmented and low-memory fallback and nine WinUAE6804 launches.
+Games median READY was 49.21 s runtime, 30.27 s loaded and 27.53 s
+refined. Startup and switch targets remain open. Seek explicit approval
+for the optional local index lifecycle first. Reader and selector changes
+remain separate experiments. No production changes or physical runs.
+
 ## 5E.1G.3 | 1 January 2027
 
 The [refined selector](CATALOGUE_V2_STAGE5E1G3.md) passed five host packs

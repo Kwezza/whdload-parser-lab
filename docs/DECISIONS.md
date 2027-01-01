@@ -718,3 +718,12 @@ evaluation samples and eight release returns for one extra bitmap on
 departure. Keep the loaded control because READY gains varied and a tracked
 switch stalled. Require qualification and explicit approval before exposing
 reader internals or integrating selector caches. Keep settings out of v2.
+
+## 1 January 2027 | Prioritise an optional local index decision
+
+[5E.1H](CATALOGUE_V2_STAGE5E1H.md) found repeatable whole-launch savings
+and correct scan fallback even with a fragmented simulated heap. Recommend
+opt-in local generation from final title order pending explicit lifecycle
+and loader approval. Keep v2 and defaults unchanged. Preserve the plain
+reader. Defer refined selector integration pending separate approval and
+switch latency checks. The experiment did not qualify native low memory.
