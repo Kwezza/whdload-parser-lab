@@ -550,6 +550,10 @@ static void reasons(int method, int kind)
 }
 #endif
 
+#ifdef SIDE
+#include "side.h"
+#endif
+
 /* Arguments: catalogue, method (-1 unfiltered), index, dense, audit page.
  * Selector adds an optional per-generation byte ceiling. Methods 0..5
  * are demand, bitmap, eager, lazy, maps and maps with lazy winners. */
@@ -652,7 +656,28 @@ int main(int argc, char **argv)
     if (audit && kind && !method && page_size == 10)
         whdf_mem_fail_after(0, 0);
 #endif
+#ifdef SIDE
+    CHECK(kind == 4 && method == 3 && !compact);
+#if !WHDF_PLATFORM_AMIGA
+    if (getenv("WRITE_SIDE")) {
+        OK(whdf_search_v2_prepare_index(session, kind, budget, &ix));
+        CHECK(session->index);
+        save_index(&ix);
+    } else
+#endif
+    {
+#if WHDF_MEMDEBUG && !WHDF_PLATFORM_AMIGA
+        if (getenv("FAIL_SIDE"))
+            whdf_mem_fail_after(atoi(getenv("FAIL_SIDE")), 0);
+#endif
+        loaded = restore_index(budget, &ix);
+#if WHDF_MEMDEBUG && !WHDF_PLATFORM_AMIGA
+        whdf_mem_clear_failure();
+#endif
+    }
+#else
     OK(whdf_search_v2_prepare_index(session, kind, budget, &ix));
+#endif
 #if WHDF_MEMDEBUG
     if (audit && kind && !method && page_size == 10) {
         whdf_mem_clear_failure();
@@ -660,6 +685,9 @@ int main(int argc, char **argv)
     }
 #endif
     ready = now();
+#ifdef SIDE
+    printf("SIDE %d %lu %lu\n", loaded, io_ticks, ready - built - io_ticks);
+#endif
     printf("READY %lu %lu %lu %lu %lu %lu %lu %lu %d\n", hz, opened - start,
            built - opened, ready - built, ready - start, (UL)ix.bytes,
            mapping ? 2 * members : 0UL, members, (int)ix.selected);
