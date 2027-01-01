@@ -1,0 +1,235 @@
+"""Cross-check full host pages and guest records against independent decoding."""
+
+import argparse
+from hashlib import sha256
+from pathlib import Path
+from statistics import median
+import subprocess
+
+from catalogue_v2_verify import normalise
+from preference_reference import inventory, profiles, select
+from preference_guest import runs
+from search_indexes import TERMS
+
+extra = ["ISHAR3", "AMBERMOON", "SOCCERKID", "ACEBALL", "1869"]
+edits = ["-", "L", "next", "LO", "LOT", "LOTU", "LOTUS", "LOTU", "LOT"]
+
+
+class Oracle:
+    def __init__(self, path):
+        d, groups = inventory(path)
+        self.names = [a["name"].decode("latin1") for a in d["archives"]]
+        self.first = [t["first_variant"] for t in d["titles"]]
+        self.spellings = [
+            (normalise(t["raw"]), normalise(t["display"])) for t in d["titles"]
+        ]
+        self.wins = [select(groups, p) for p in profiles.values()]
+        self.wins.append(dict.fromkeys(range(len(groups)), 65535))
+        self.memo = {}
+
+    def rows(self, p, term, mode=1):
+        key = p, term, mode
+        if key not in self.memo:
+            q = b"" if term == "-" else normalise(term.encode())
+
+            def match(s):
+                return (s.startswith(q), q in s, s == q)[mode]
+
+            self.memo[key] = [
+                (i, j)
+                for i, j in self.wins[p].items()
+                if any(map(match, self.spellings[i]))
+            ]
+        return self.memo[key]
+
+
+def host(path, exe):
+    digest = sha256(path.read_bytes()).digest()
+    oracle = Oracle(path)
+    for method, index, dense in [
+        (0, 0, 0),
+        (0, 4, 0),
+        (1, 0, 0),
+        (1, 1, 0),
+        (1, 4, 0),
+        (2, 4, 0),
+        (3, 4, 0),
+        (1, 4, 1),
+        (2, 1, 1),
+    ]:
+        for size in (1, 10, 20):
+            args = [exe, path, str(method), str(index), str(dense), str(size)]
+            proc = subprocess.run(args, stdout=subprocess.PIPE)
+            if proc.returncode:
+                raise ValueError((args, proc.stdout[-300:]))
+            lines = iter(proc.stdout.decode("latin1").splitlines())
+            p = 0
+            changes = 0
+            count = 0
+            blank = 0
+            for line in lines:
+                if line.startswith("CHANGE "):
+                    p = int(line.split()[1])
+                    changes += 1
+                elif line.startswith("Q "):
+                    _, mode, term, total = line.split()
+                    if p == len(profiles) - 1 and term == "-":
+                        blank += 1
+                        if blank == 3:
+                            p = 1 if "debug" in str(exe) else 0
+                    elif blank == 3 and term == "-":
+                        p = 0
+                    expected = oracle.rows(p, term, int(mode))
+                    assert int(total) == len(expected), (
+                        args,
+                        p,
+                        term,
+                        total,
+                        len(expected),
+                    )
+                    for i, j in expected:
+                        actual = next(lines)
+                        assert actual == f"R {i} {j}", (args, p, term, i, j, actual)
+                    count += 1
+                elif not line.startswith(("MEM ", "READY ", "CLOSE ", "DONE")):
+                    raise ValueError(line)
+            assert changes == len(profiles) - 1 and count >= 65 and line == "DONE"
+    assert sha256(path.read_bytes()).digest() == digest
+    print(path.name, "27 passes", flush=True)
+
+
+def guest_sample(path, oracle, method, index, dense):
+    lines = path.read_text(encoding="latin1").splitlines()
+    assert lines[-1] == "DONE", path
+    tag, *fields = lines[0].split()
+    hz, opened, built, prepare, ready, payload, mapping, members, selected = map(
+        int, fields
+    )
+    assert (
+        tag == "READY"
+        and hz > 0
+        and selected == index
+        and ready == opened + built + prepare
+    )
+    assert members == (len(oracle.wins[0]) if method > 0 else 0)
+    assert mapping == 2 * members * dense
+    assert payload <= {0: 0, 1: 16384, 4: 81920}[index]
+    result = dict(hz=hz, bytes=payload, map=mapping)
+
+    def record(prefix, values, labels):
+        for value, label in zip(values, labels.split(), strict=True):
+            result[prefix + label] = 1000 * int(value) / hz
+
+    record("", [opened, built, prepare, ready], "open filter prepare ready")
+    p = -1 if method < 0 else 0
+    rows = []
+    labels = TERMS + extra + edits
+    switches = [] if p < 0 else [0, 2, 1, 3, 0]
+    seq = labels + ["ISHAR3"] * len(switches)
+    seen, changes = 0, 0
+    for line in lines[1:-1]:
+        tag, *fields = line.split()
+        if tag == "R":
+            rows.append(tuple(map(int, fields[:2])))
+        elif tag == "CHANGE":
+            p, cold, reindex, n, size = map(int, fields)
+            assert p == switches[changes] and seen == len(labels) + changes
+            assert n == (len(oracle.wins[p]) if method else 0)
+            record(f"switch{changes}.", [cold, reindex], "profile index")
+            result[f"switch{changes}.bytes"] = size
+            changes += 1
+        elif tag == "Q":
+            term, total, *times = fields[:7]
+            assert term == seq[seen], (path, term, seen)
+            expected = oracle.rows(p, "L" if term == "next" else term)
+            offset = 20 if term == "next" else 0
+            assert (
+                len(expected) == int(total) and rows == expected[offset : offset + 20]
+            ), (path, term, p, total, len(expected), rows[:3], expected[:3])
+            name = "-"
+            if rows:
+                i, j = rows[0]
+                name = oracle.names[oracle.first[i] if p < 0 else j]
+            assert name == " ".join(fields[7:]), (path, term, name, fields[7:])
+            assert sum(map(int, times[:3])) <= int(times[3])
+            record(f"q{seen}.", times, "count page winners flush inspect")
+            rows = []
+            seen += 1
+        elif tag == "MEM":
+            result.update(
+                zip(("live", "peak", "largest", "alloc"), map(int, fields), strict=True)
+            )
+        elif tag == "CLOSE":
+            peak, largest, live, errors = map(int, fields)
+            assert not live and not errors
+            result.update(finalpeak=peak, largest=largest)
+        else:
+            raise ValueError((path, line))
+    assert not rows and seen == len(seq) and changes == len(switches)
+    assert ("finalpeak" in result) == path.name.startswith("mem")
+    result["fresh"] = sum(result[f"q{i}.count"] for i in range(len(TERMS)))
+    return result
+
+
+def guest(root, partial):
+    from search_edits import GAMES
+    import json
+
+    assert sha256((root / "games").read_bytes()).hexdigest() == GAMES
+    oracle = Oracle(root / "games")
+    results = {}
+    for name, args in runs.items():
+        if partial and (
+            not (root / name).exists()
+            or not (root / name).read_bytes().rstrip().endswith(b"DONE")
+        ):
+            continue
+        r = guest_sample(root / name, oracle, *args)
+        results[name] = r
+        print(
+            name,
+            *[
+                round(r[k], 2)
+                for k in ("open", "filter", "prepare", "ready", "fresh", "bytes", "map")
+            ],
+        )
+    if partial:
+        return
+    assert (root / "done").stat().st_size
+    assert len({v["hz"] for v in results.values()}) == 1
+    (root / "results.json").write_text(json.dumps(results, indent=2))
+    with (root / "summary.tsv").open("w") as f:
+        print("cache", "metric", "n", "median", "min", "max", sep="\t", file=f)
+        for cache in (1, 2):
+            data = [results[f"p{cache}{i}"] for i in range(6)]
+            for metric in data[0]:
+                values = [r[metric] for r in data]
+                print(
+                    cache,
+                    metric,
+                    len(values),
+                    median(values),
+                    min(values),
+                    max(values),
+                    sep="\t",
+                    file=f,
+                )
+    with (root / "SHA256SUMS").open("w") as f:
+        for path in sorted(root.iterdir()):
+            if path.is_file() and path.name != "SHA256SUMS":
+                print(
+                    sha256(path.read_bytes()).hexdigest(), path.name, sep="  ", file=f
+                )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("root", type=Path)
+    parser.add_argument("--host", type=Path)
+    parser.add_argument("--partial", action="store_true")
+    args = parser.parse_args()
+    if args.host:
+        for path in sorted(args.root.glob("*.v2.cat")):
+            host(path, args.host)
+    else:
+        guest(args.root, args.partial)
