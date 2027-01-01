@@ -81,6 +81,8 @@ def verify(directory, repeated):
         runs = [sample(directory, "r" + str(i), k, REPEAT, reference)
                 for i, k in enumerate(ORDER) if kind == k]
         for j, cmd in enumerate(TYPE, 2):
+            if cmd == "inspect 1":
+                continue
             for metric in (["indices"] if cmd == "next" else ["count", "flush"]):
                 times = [r[f"{j + n * len(TYPE):02} {cmd} {metric}"] for r in runs for n in range(3)]
                 print(kind, j, cmd, metric, *(round(f(times), 1) for f in (min, median, max)))
