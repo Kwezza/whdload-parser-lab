@@ -5,6 +5,13 @@ Milestone 6 title search/browsing are implemented on the memory/logging/job
 foundation. Production profiles, ranking and selection remain deferred.
 The active development branch is `rewrite/whdfetch`.
 
+## 5E.1G.3 | 1 January 2027
+
+The [refined selector](CATALOGUE_V2_STAGE5E1G3.md) passed five host packs
+and both Games pairs. Initial evaluation fell from 8.16 to 3.13 s median.
+READY gains varied. One tracked return exceeded two seconds. Carry the
+candidate and control into 5E.1H qualification. Production unchanged.
+
 ## 5E.1G.2 | 1 January 2027
 
 The [precomputed index trial](CATALOGUE_V2_STAGE5E1G2.md) passed five

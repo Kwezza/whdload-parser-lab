@@ -710,3 +710,11 @@ Both [Games pairs](CATALOGUE_V2_STAGE5E1G2.md) saved over 18 seconds
 including validation. Retain the experiment for combined evaluation and
 5E.1H. Keep runtime construction as control and v2 unchanged. Require
 explicit approval before adding a production file lifecycle and loader.
+
+## 1 January 2027 | Qualify main-profile reuse and selective decoding
+
+The [refined membership trial](CATALOGUE_V2_STAGE5E1G3.md) reduced both
+evaluation samples and eight release returns for one extra bitmap on
+departure. Keep the loaded control because READY gains varied and a tracked
+switch stalled. Require qualification and explicit approval before exposing
+reader internals or integrating selector caches. Keep settings out of v2.

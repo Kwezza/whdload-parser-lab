@@ -8,11 +8,11 @@ Use this file in the repository root to hand work between chats. The repository 
 |---|---|
 | Updated | 1 January 2027 |
 | Branch | rewrite/whdfetch |
-| Last completed | 5E.1G.2 — precomputed indexes, e79cf2c, b819497, 9b66f2e |
-| Active work | None. Optional file shortlisted for 5E.1H. Production integration deferred. |
-| Next task | **5E.1G.3 — initial compatibility evaluation and profile restoration** |
+| Last completed | 5E.1G.3 - initial evaluation and profile restoration, ed063a7 and 17fe336 |
+| Active work | None. Refined selector and optional index shortlisted. Production deferred. |
+| Next task | **5E.1H - final comparative qualification** |
 | Blockers | None known for the isolated experiment. |
-| Main performance issue | Games median READY 48.51 s runtime, 29.55 s loaded. Open and session 16.83 s and evaluation 6.46 s on loaded path. |
+| Main performance issue | Games loaded READY median 29.10 s control, 27.28 s refined. Open 14.54-18.43 s. Investigate tracked 2.19 s return. |
 
 ## Start a new chat
 
@@ -155,15 +155,26 @@ lazy baseline. Defer profile restoration and production changes.
 
 Targets remain under 10 s READY, 2 s initial evaluation, 100 ms cached switches, 50 ms typical counts and 250 ms worst tested counts.
 
-## Next | 5E.1G.3 — initial evaluation and profile restoration
+## Completed | 5E.1G.3 — initial evaluation and profile restoration
 
 Use fresh ignored build/e1g3. Read the [index results](docs/CATALOGUE_V2_STAGE5E1G2.md)
 and [selector trial](docs/CATALOGUE_V2_STAGE5E1F3.md). Preserve the plain
 reader, one-map lazy control, production defaults and catalogue bytes.
 
-- [ ] Separate initial evaluation and restoration costs. Compare selective updates or recent-profile reuse where justified. Include build cost and memory.
-- [ ] Implement an isolated candidate. Check all five packs, profile changes, winners, counts, failure and cleanup. Run make verify.
-- [ ] Measure paired Games launches on WinUAE6804 including combined READY with the shortlisted load path. Record adoption decision, risks and evidence.
+- [x] Separate initial evaluation and restoration costs. Compare selective updates or recent-profile reuse where justified. Include build cost and memory.
+- [x] Implement an isolated candidate. Check all five packs, profile changes, winners, counts, failure and cleanup. Run make verify.
+- [x] Measure paired Games launches on WinUAE6804 including combined READY with the shortlisted load path. Record adoption decision, risks and evidence.
+
+## Next | 5E.1H - final comparative qualification
+
+Read the [evaluation trial](docs/CATALOGUE_V2_STAGE5E1G3.md) and
+[index results](docs/CATALOGUE_V2_STAGE5E1G2.md). Use fresh ignored
+build/e1h. Keep production, catalogue bytes and defaults unchanged.
+
+- [ ] Compare runtime and loaded one-map controls with the refined loaded selector. Check full result and winner parity across five packs, fallback and stale data.
+- [ ] Exercise low memory, fragmentation, cancellation, allocation failure, stack and cleanup. Flag untested configurations.
+- [ ] Repeat paired Games timings on WinUAE6804. Report READY, peaks, count and switch distributions. Investigate the tracked lane 4 return outlier if repeated.
+- [ ] Record qualification decisions and exact approvals needed for any integration. Do not integrate in this stage.
 
 ## Forward queue
 
@@ -175,9 +186,9 @@ The following order is proposed. Revise it as evidence changes. Earlier notes us
 | Done | 5E.1G.1 | [Open and validation profile](docs/CATALOGUE_V2_STAGE5E1G1.md). |
 | Done | 5E.1G.1A | [Validation trial](docs/CATALOGUE_V2_STAGE5E1G1A.md). Retain plain reader. Revisit at 5E.1H only if validation remains dominant. |
 | Done | 5E.1G.2 | [Precomputed index trial](docs/CATALOGUE_V2_STAGE5E1G2.md). Shortlist optional file for 5E.1H. |
-| Next | 5E.1G.3 | Reduce initial compatibility evaluation and profile restoration costs. Compare selective updates and recent-profile caching if justified. |
+| Done | 5E.1G.3 | [Refined membership and returns](docs/CATALOGUE_V2_STAGE5E1G3.md) shortlisted for qualification. |
 | Conditional | Reader and index integration | After qualification seek approval for optional index generation, versioning, install verification, replacement and loader fallback. Integrate and rerun parity, failure and READY checks before claiming delivery. Record unresolved approvals at qualification. |
-| Planned | 5E.1H | Final comparative qualification of shortlisted options. Cover low memory, fragmentation, cancellation, stack, full result parity and reproducible 68000 timings. Flag untested configurations. |
+| Next | 5E.1H | Final comparative qualification of shortlisted options. Cover low memory, fragmentation, cancellation, stack, full result parity and reproducible 68000 timings. Flag untested configurations. |
 | Deferred | Production milestone 6 | Once authorised, integrate profile binding, explanations, selection, manual alternatives and owned plans. Confirm settings and defaults with evidence. |
 | Deferred | Release and extensions | Reconcile outstanding importer, recovery and constrained-machine checks against the specification. Package and validate before separately scoped UI, publishing or installed-state work. |
 | Later version only | WHDLoad requirements data | Potential verified archive-to-slave evidence from WHDLoad. No website lookup, supplementary database or loader in V2. Distinct from search index experiments. |
@@ -275,3 +286,14 @@ Report and raw evidence |
 Remaining risks or blockers |
 Next task or exact resume point |
 ~~~
+
+**1 January 2027 | 5E.1G.3 complete.** Baseline f75166f. Rejected
+sentinel-only pilot ed063a7. Shortlisted refinement 17fe336.
+[Commands and evidence](docs/CATALOGUE_V2_STAGE5E1G3.md) under build/e1g3
+and its refined directory. make verify and python tools/recent_trial.py
+host, pilot and guest passed. Five packs, twelve WinUAE6804 launches,
+clean tracked closes, turn released. Loaded Games evaluation median
+8.16 to 3.13 s, READY 29.10 to 27.28 s with one 42 ms regression.
+Peak 418904 to 419267 bytes. Release returns 8.98-12.09 ms, tracked
+outlier 2186.84 ms. No production change. Next 5E.1H before seeking
+approval for reader, optional index lifecycle or selector integration.
