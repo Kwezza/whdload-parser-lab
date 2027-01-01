@@ -15,7 +15,8 @@ typedef enum WHDF_SearchV2Index {
     WHDF_INDEX_NONE = 0,
     WHDF_INDEX_CHARS,
     WHDF_INDEX_PAIRS,
-    WHDF_INDEX_TEXT
+    WHDF_INDEX_TEXT,
+    WHDF_INDEX_BOTH
 } WHDF_SearchV2Index;
 
 typedef struct WHDF_SearchV2IndexInfo {

@@ -134,8 +134,10 @@ int main(int argc, char **argv)
             WHDF_SearchV2IndexInfo info;
             WHDF_SearchV2Index kind = !strcmp(argv[2], "chars") ?
                 WHDF_INDEX_CHARS : !strcmp(argv[2], "pairs") ?
-                WHDF_INDEX_PAIRS : WHDF_INDEX_TEXT;
-            ok = whdf_search_v2_prepare_index(s, kind, 131072UL, &info)
+                WHDF_INDEX_PAIRS : !strcmp(argv[2], "both") ?
+                WHDF_INDEX_BOTH : !strcmp(argv[2], "text") ?
+                WHDF_INDEX_TEXT : WHDF_INDEX_NONE;
+            ok = kind && whdf_search_v2_prepare_index(s, kind, 131072UL, &info)
                      == WHDF_CAT_OK && info.selected == kind;
         }
         ok = ok && replay(cat, s);

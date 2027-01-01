@@ -572,6 +572,19 @@ static int contiguous_hit(const unsigned char *text, unsigned long length,
     return 0;
 }
 
+/* Prepare the same bounded matcher for a full scan or index survivors. */
+static const unsigned char *prepare_shifts(const WHDF_SearchV2Session *s,
+                                           unsigned char shifts[256])
+{
+    size_t n = s->query_length, i;
+    if (n < (MATCH_TRIAL == 4 ? 4 : MATCH_TRIAL == 5 ? 2 : 3))
+        return NULL;
+    memset(shifts, (int)n, 256);
+    for (i = 1; i < n; ++i)
+        shifts[s->query[i - 1]] = (unsigned char)(n - i);
+    return shifts;
+}
+
 /* Walk validated records in ordinal order without decoding variant data. */
 static WHDF_CatalogueCode scan_titles(
     WHDF_SearchV2Session *search, unsigned long skip,
@@ -588,14 +601,8 @@ static WHDF_CatalogueCode scan_titles(
     const unsigned char *row =
         whdf_v2_title_span(search->catalogue, &left, &plain);
     plain = plain && MATCH_TRIAL >= 2 && n && n <= 32;
-    if (plain && n >= (MATCH_TRIAL == 4 ? 4 :
-                       MATCH_TRIAL == 5 ? 2 : 3)) {
-        size_t i;
-        memset(shifts, (int)n, sizeof(shifts));
-        for (i = 1; i < n; ++i)
-            shifts[search->query[i - 1]] = (unsigned char)(n - i);
-        shift = shifts;
-    }
+    if (plain)
+        shift = prepare_shifts(search, shifts);
     index = 0;
     if (!store && skip && skip == search->resume_rank) {
         unsigned long offset;
@@ -993,6 +1000,10 @@ static int can_narrow(const WHDF_SearchV2Session *search,
         return 1;
     if (mode == WHDF_SEARCH_STARTS_WITH)
         return search->query_length >= 2;
+    if (next_length == 2 && search->index &&
+        (search->index->kind == WHDF_INDEX_PAIRS ||
+         search->index->kind == WHDF_INDEX_BOTH))
+        return 0;
     return search->total <= whdf_catalogue_v2_title_count(search->catalogue) / 8;
 }
 

@@ -46,6 +46,10 @@ static WHDF_CatalogueCode index_pass(WHDF_SearchV2Session *s,
     int plain;
     const unsigned char *row = whdf_v2_title_span(s->catalogue, &bytes, &plain);
     unsigned char *out = idx->data;
+    IndexEntry *pairs = idx->entries;
+    int chars = idx->kind == WHDF_INDEX_CHARS || idx->kind == WHDF_INDEX_BOTH;
+    if (pairs && idx->kind == WHDF_INDEX_BOTH)
+        pairs += idx->alphabet;
     for (ordinal = 0; ordinal < count; ++ordinal) {
         unsigned long raw = ((unsigned long)row[4] << 8) | row[5];
         unsigned long payload = ((unsigned long)row[10] << 8) | row[11];
@@ -86,7 +90,9 @@ static WHDF_CatalogueCode index_pass(WHDF_SearchV2Session *s,
                     if (pass == DISCOVER) {
                         if (!key)
                             idx->code[c] = (unsigned char)++idx->alphabet;
-                    } else if (idx->kind == WHDF_INDEX_CHARS) {
+                        continue;
+                    }
+                    if (chars && pass == FILL_INDEX) {
                         IndexEntry *entry = idx->entries + key - 1;
                         unsigned char *cell = idx->data + entry->offset +
                                               (ordinal >> 3);
@@ -95,9 +101,10 @@ static WHDF_CatalogueCode index_pass(WHDF_SearchV2Session *s,
                             *cell |= (unsigned char)bit;
                             ++entry->count;
                         }
-                    } else {
+                    }
+                    if (idx->kind != WHDF_INDEX_CHARS) {
                         if (previous) {
-                            IndexEntry *entry = idx->entries +
+                            IndexEntry *entry = pairs +
                                 (previous - 1) * idx->alphabet + key - 1;
                             if (pass == COUNT_PAIRS) {
                                 if (entry->cursor != ordinal + 1) {
@@ -135,7 +142,7 @@ static WHDF_CatalogueCode index_pass(WHDF_SearchV2Session *s,
 static WHDF_CatalogueCode build_index(WHDF_SearchV2Session *s,
     TitleIndex *idx, size_t ceiling, size_t *used)
 {
-    size_t bytes = 0, entries = 0, i;
+    size_t bytes = 0, entries = 0, char_entries = 0, i;
     WHDF_CatalogueCode code = index_pass(s, idx, DISCOVER, &bytes);
     if (code != WHDF_CAT_OK)
         return code;
@@ -143,15 +150,19 @@ static WHDF_CatalogueCode build_index(WHDF_SearchV2Session *s,
         entries = idx->alphabet;
         if (!entries)
             return WHDF_CAT_UNSUPPORTED;
-        if (idx->kind == WHDF_INDEX_PAIRS)
-            entries *= idx->alphabet;
+        /* Combined indexing shares discovery and both posting passes.
+         * Its character directory precedes the dense pair directory. */
+        if (idx->kind != WHDF_INDEX_PAIRS)
+            char_entries = idx->alphabet;
+        if (idx->kind != WHDF_INDEX_CHARS)
+            entries = char_entries + (size_t)idx->alphabet * idx->alphabet;
         if (entries > (ceiling - *used) / sizeof(IndexEntry))
             return WHDF_CAT_MEMORY;
         idx->entries = whdf_calloc(entries, sizeof(IndexEntry));
         if (!idx->entries)
             return WHDF_CAT_MEMORY;
         *used += entries * sizeof(IndexEntry);
-        if (idx->kind == WHDF_INDEX_PAIRS) {
+        if (idx->kind != WHDF_INDEX_CHARS) {
             code = index_pass(s, idx, COUNT_PAIRS, &bytes);
             if (code != WHDF_CAT_OK)
                 return code;
@@ -160,11 +171,13 @@ static WHDF_CatalogueCode build_index(WHDF_SearchV2Session *s,
             IndexEntry *entry = idx->entries + i;
             if (!(i & 63U) && search_cancelled(s))
                 return WHDF_CAT_CANCELLED;
-            if (idx->kind == WHDF_INDEX_CHARS) {
+            if (i < char_entries) {
                 if (bytes > 65535UL)
                     return WHDF_CAT_UNSUPPORTED;
                 entry->offset = (unsigned short)bytes;
                 bytes += idx->stride;
+                if (i + 1 == char_entries && idx->kind == WHDF_INDEX_BOTH)
+                    bytes += bytes & 1U;
             } else {
                 if (!entry->count)
                     continue;
@@ -197,7 +210,7 @@ WHDF_CatalogueCode whdf_search_v2_prepare_index(
     TitleIndex *idx;
     WHDF_CatalogueCode code;
     if (!s || !info || s->index || s->query_valid || !s->accelerated ||
-        (unsigned int)kind > WHDF_INDEX_TEXT)
+        (unsigned int)kind > WHDF_INDEX_BOTH)
         return WHDF_CAT_ARGUMENT;
     memset(info, 0, sizeof(*info));
     if (kind == WHDF_INDEX_NONE)
@@ -258,12 +271,15 @@ static WHDF_CatalogueCode scan_index(
     size_t n = s->query_length, k, map_count = 0;
     int plain, exact = 0;
     unsigned int mask = 0;
+    unsigned char shifts[256];
+    const unsigned char *shift = NULL;
     if (search_cancelled(s))
         return WHDF_CAT_CANCELLED;
     titles = whdf_v2_title_span(s->catalogue, &bytes, &plain);
     if (idx->kind == WHDF_INDEX_TEXT) {
         text = idx->data;
-    } else if (idx->kind == WHDF_INDEX_CHARS) {
+    } else if (idx->kind == WHDF_INDEX_CHARS ||
+               (idx->kind == WHDF_INDEX_BOTH && n == 1)) {
         /* More maps can only reject additional candidates. Cap scratch
          * independently of the query length and still verify every hit. */
         for (k = 0; k < n; ++k) {
@@ -276,7 +292,10 @@ static WHDF_CatalogueCode scan_index(
         }
         exact = n == 1;
     } else {
+        const IndexEntry *pairs = idx->entries;
         unsigned int previous = idx->code[q[0]];
+        if (idx->kind == WHDF_INDEX_BOTH)
+            pairs += idx->alphabet;
         if (!previous)
             return WHDF_CAT_OK;
         for (k = 1; k < n; ++k) {
@@ -284,7 +303,7 @@ static WHDF_CatalogueCode scan_index(
             const IndexEntry *entry;
             if (!key)
                 return WHDF_CAT_OK;
-            entry = idx->entries + (previous - 1) * idx->alphabet + key - 1;
+            entry = pairs + (previous - 1) * idx->alphabet + key - 1;
             if (!entry->count)
                 return WHDF_CAT_OK;
             if (!best || entry->count < best->count)
@@ -312,6 +331,9 @@ static WHDF_CatalogueCode scan_index(
             return WHDF_CAT_OK;
         }
     }
+    plain = plain && !exact && !text && MATCH_TRIAL >= 2 && n <= 32;
+    if (plain)
+        shift = prepare_shifts(s, shifts);
     i = 0;
     if (!store && skip && skip == s->resume_rank && !text) {
         if (list && exact)
@@ -351,8 +373,21 @@ static WHDF_CatalogueCode scan_index(
                      i < s->resume_title))
                     continue;
             }
-            if (!exact)
+            if (plain) {
+                const unsigned char *row =
+                    titles + whdf_v2_title_offset(s->catalogue, ordinal);
+                unsigned long raw = ((unsigned long)row[4] << 8) | row[5];
+                if (raw <= 1024) {
+                    hit = contiguous_hit(row + 12, raw, q, n, shift);
+                    if (!hit && row[8] == 3)
+                        hit = text_matches(s, row + 12 + raw,
+                            ((unsigned long)row[10] << 8) | row[11]);
+                } else {
+                    hit = candidate_hit(s, titles, ordinal);
+                }
+            } else if (!exact) {
                 hit = candidate_hit(s, titles, ordinal);
+            }
         }
         if (hit < 0)
             return WHDF_CAT_CANCELLED;

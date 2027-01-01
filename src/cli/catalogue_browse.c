@@ -879,7 +879,7 @@ static int usage(void)
             "usage: catalogue_browse [--v2] [--page-size 1..20] "
             "[--cache 0..2147483647] "
             "[--cache-policy auto|disabled|page|packed|bitmap] "
-            "[--index chars|pairs|text --index-budget bytes] "
+            "[--index chars|pairs|text|both --index-budget bytes] "
             "[--timing-file file.jsonl] file.cat\n"
             "commands: query <literal>, mode starts|contains|exact, clear, "
             "next, restart, inspect <row>, pack <name-or-file>, quit\n");
@@ -921,6 +921,8 @@ int main(int argc, char **argv)
                 client.index_kind = WHDF_INDEX_PAIRS;
             else if (!strcmp(kind, "text"))
                 client.index_kind = WHDF_INDEX_TEXT;
+            else if (!strcmp(kind, "both"))
+                client.index_kind = WHDF_INDEX_BOTH;
             else
                 return usage();
         } else if (!strcmp(argv[index], "--index-budget") &&
