@@ -15,3 +15,4 @@
 /Makefile text eol=lf
 
 /assets/defs/*.csv text eol=lf
+/benchmarks/validation.run text eol=lf
