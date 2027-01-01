@@ -207,7 +207,7 @@ def verify():
         evidence["catalogue_tests"][mode]["v2"] = run(
             [Path(f"build/host/{mode}/catalogue_v2_test.exe").resolve()])
         evidence["browser"][mode] = run([
-            make, "TARGET=host", *flags, "browse-test", "search-v2-test",
+            make, "TARGET=host", *flags, "browse-test", "search-v2-test", "index-test",
             "search-benchmark-tools-test"])
         from search_verify import main as run_search
         evidence["search_tests"][mode] = run_search(
