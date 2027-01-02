@@ -328,3 +328,12 @@ $(BUILD)/index_file_test$(EXT): $(SEARCH_V2) $(BUILD)/tests/index_file_test.o
 index-test: index-check $(BUILD)/index_file_test$(EXT) $(CATALOGUE_BROWSE) $(CATALOGUE_BUILD_V2)
 	$(PYTHON) tools/index_verify.py $(BUILD)
 endif
+ifeq ($(TARGET),amiga)
+.PHONY: gui-demo
+gui-demo: $(BUILD)/WHDFetchDemo
+
+$(BUILD)/WHDFetchDemo: $(SEARCH_V2) $(CLIENT) $(BUILD)/gui_demo/main.o
+	$(CC) $(LDFLAGS) $^ -o $@
+
+$(BUILD)/gui_demo/main.o: include/catalogue.h include/search.h include/search_v2.h include/memory.h
+endif

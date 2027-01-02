@@ -5,6 +5,23 @@ Milestone 6 title search/browsing are implemented on the memory/logging/job
 foundation. Production profiles, ranking and selection remain deferred.
 The active development branch is `rewrite/whdfetch`.
 
+## Workbench 3 database test | 2 January 2027
+
+The [GadTools demo](../gui_demo/README.md) uses the public V2 reader and
+search session. It unloads before switching packs and keeps only the
+requested prefix in the list to limit simultaneous memory use. Release,
+debug and profile cross-builds target the original 68000.
+
+A temporary profile driver on WinUAE6804 (Workbench 3.1, 2 MiB Chip and
+8 MiB Fast) opened the window, exercised all eight limits on 797 Demos
+titles, switched to Games (2,904 titles), found three Lotus titles and
+decoded five archives. Cleanup left zero live project blocks. Games open
+took 21.86 s and Contains Lotus 960 ms in this single emulator run.
+Physical A500+ and A600 interaction, Workbench icon launch and constrained
+memory behaviour remain for manual testing. Long operations block input.
+Future consideration if hardware testing warrants it is progress feedback
+during validation.
+
 ## 5E.1I | 1 January 2027
 
 [Optional WIX2 installation and loading](CATALOGUE_V2_STAGE5E1I.md)
